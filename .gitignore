@@ -1,0 +1,28 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+.DS_Store
+__MACOSX/
+
+# Local secrets and environment configuration
+.env
+.env.*
+!.env.example
+
+# Garmin exports and private local data
+*.FIT
+*.fit
+data/
+Data/
+processed/*
+!processed/.gitkeep
+*.sqlite
+*.sqlite-*
+reports/*
+!reports/.gitkeep
+
+# Editor and runtime files
+.idea/
+.vscode/
+*.log

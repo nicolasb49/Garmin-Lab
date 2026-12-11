@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "garmin-lab"
+version = "0.1.0"
+description = "Lokale, reproduzierbare Analyse persönlicher Garmin-FIT-Daten"
+requires-python = ">=3.11"
+dependencies = ["fitdecode==0.11.0", "numpy>=2.0,<3", "pandas>=2.2,<4", "plotly>=6,<8", "streamlit>=1.45,<2"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10"]
+
+[project.scripts]
+garmin-lab = "garmin_lab.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["garmin_lab*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
