@@ -6,8 +6,9 @@ from io import BytesIO
 from math import isfinite
 
 import fitdecode
+from fitdecode import profile
 
-from .metrics import exposure
+from .metrics import active_integral, exposure
 
 
 def number(*values):
@@ -47,6 +48,24 @@ def unpack(blob):
         if sum(f.file_size for f in files) > 128 * 1024**2:
             raise ValueError("Oversized original")
         return [archive.read(f) for f in files]
+
+
+def exercise_name(row):
+    """Use only the first paired FIT category/subtype. Never merge by category alone."""
+
+    def first(value):
+        if isinstance(value, (tuple, list)):
+            return value[0] if value else None
+        return value
+
+    category = first(row.get("category"))
+    if isinstance(category, int):
+        category = profile.FIELD_TYPES["exercise_category"].enum.get(category)
+    subtype = first(row.get("category_subtype"))
+    choices = profile.FIELD_TYPES.get(f"{category}_exercise_name")
+    if choices and choices.enum and subtype in choices.enum:
+        return choices.enum[subtype]
+    return None
 
 
 def parse_fit(blob):
@@ -119,7 +138,13 @@ def split_sessions(rows):
             points.setdefault(stamp, item)
         series = [points[t] for t in sorted(points)]
         events = [e for e in rows["event"] if inside(e.get("timestamp"))]
-        histogram, gaps = exposure(series, events, start.timestamp(), end.timestamp())
+        histogram, gaps = exposure(
+            series,
+            events,
+            start.timestamp(),
+            end.timestamp(),
+            mark_pauses=sport in ("running", "cycling"),
+        )
         pool = number(session.get("pool_length")) if sport == "swimming" else None
         laps = []
         for kind in ("lap", "set", "length"):
@@ -156,6 +181,8 @@ def split_sessions(rows):
                             }
                         )
                     )
+                    if kind == "set" and (exercise := exercise_name(lap)):
+                        laps[-1]["exercise"] = exercise
                     if sport == "swimming" and kind in ("length", "lap"):
                         part = laps[-1]
                         if kind == "length":
@@ -192,6 +219,19 @@ def split_sessions(rows):
                 "gaps": gaps,
             }
         )
+        if sport in ("running", "cycling"):
+            stats["variant"] = str(session.get("sub_sport") or sport)
+            temp = session.get("avg_temperature")
+            if isinstance(temp, (float, int)) and isfinite(temp):
+                stats["temperature"] = temp
+            timer = session.get("total_timer_time")
+            if timer and elapsed - timer > 2:
+                # A stop at the very end does not account for a missing mid-run pause.
+                active, _ = active_integral(
+                    [end.timestamp()], events, start.timestamp(), end.timestamp()
+                )
+                if abs(active[0] - timer) > 2:
+                    stats["unlocatedPause"] = True
         if sport == "swimming":
             stats.update(
                 clean(

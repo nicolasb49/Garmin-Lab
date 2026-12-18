@@ -3,11 +3,14 @@
 import json
 import zlib
 from datetime import UTC, datetime, timedelta
+from math import isfinite
 
 from .db import encode, now
 from .fit import clean, number, parse_fit, sport_name, unpack
 from .garmin import DETAIL, DOWNLOAD, GarminError
 from .swimming import summarize_swim
+
+ANALYSIS_VERSION = 3
 
 
 def normalize(summary, detail, parsed):
@@ -66,6 +69,14 @@ def normalize(summary, detail, parsed):
         for leg in parsed:
             leg["start"] = start + (leg["start"] - first)
     for leg in parsed:
+        leg["stats"]["analysisVersion"] = ANALYSIS_VERSION
+        if len(parsed) == 1 and leg["sport"] in ("running", "cycling"):
+            variant = (summary.get("activityType") or {}).get("typeKey")
+            if variant and variant != leg["sport"]:
+                leg["stats"]["variant"] = variant
+            temp = dto.get("averageTemperature")
+            if isinstance(temp, (int, float)) and isfinite(temp):
+                leg["stats"]["temperature"] = temp
         if leg["sport"] != "swimming":
             continue
         values = leg["stats"]
@@ -223,12 +234,15 @@ def sync_activities(db, api, report):
     return updated
 
 
-def refresh_swimming(db):
-    """Rebuild only older swim summaries from their private Garmin originals."""
-    sources = db.execute("""SELECT DISTINCT g.id FROM sources g JOIN sessions s ON s.source=g.id
-        WHERE s.sport='swimming' AND json_extract(s.stats,'$.swimSource') IS NULL""").fetchall()
+def refresh_analysis(db):
+    """Upgrade derived fields once from local originals. Preserve plans and source data."""
+    sources = db.execute(
+        """SELECT DISTINCT source FROM sessions
+        WHERE coalesce(json_extract(stats,'$.analysisVersion'),0)<?""",
+        (ANALYSIS_VERSION,),
+    ).fetchall()
     for (aid,) in sources:
-        tag = f"Swim analysis {aid}"
+        tag = f"Local analysis {aid}"
         raw = db.execute(
             "SELECT summary,detail,original FROM sources WHERE id=?", (aid,)
         ).fetchone()
@@ -239,15 +253,32 @@ def refresh_swimming(db):
                 json.loads(raw["summary"]), json.loads(raw["detail"] or "null"), parsed
             )
             with db:
+                if (
+                    len(legs)
+                    != db.execute(
+                        "SELECT COUNT(*) FROM sessions WHERE source=?", (aid,)
+                    ).fetchone()[0]
+                ):
+                    raise ValueError("Session count changed")
                 for i, leg in enumerate(legs):
-                    if leg["sport"] == "swimming":
-                        updated = db.execute(
-                            "UPDATE sessions SET stats=?,laps=? WHERE id=? AND sport='swimming'",
-                            (encode(leg["stats"]), encode(leg["laps"]), f"{aid}-{i}"),
-                        )
-                        if not updated.rowcount:
-                            raise ValueError("Swim session index changed")
+                    updated = db.execute(
+                        """UPDATE sessions SET stats=?,laps=?,series=?
+                        WHERE id=? AND sport=?""",
+                        (
+                            encode(leg["stats"]),
+                            encode(leg["laps"]),
+                            zlib.compress(encode(leg["series"]).encode()),
+                            f"{aid}-{i}",
+                            leg["sport"],
+                        ),
+                    )
+                    if not updated.rowcount:
+                        raise ValueError("Session identity changed")
                 db.execute("DELETE FROM issues WHERE item=?", (tag,))
-        except Exception as error:  # noqa: BLE001 - preserve the original for a later retry
+        except Exception as error:  # noqa: BLE001 - retain prior analysis, surface without exposing FIT data
             with db:
-                issue(db, tag, "Could not rebuild swim data · " + type(error).__name__)
+                issue(
+                    db,
+                    tag,
+                    "Could not rebuild local analysis · " + type(error).__name__,
+                )

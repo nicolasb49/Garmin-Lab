@@ -8,6 +8,7 @@ from .swimming import swim_metrics
 
 def active_integral(times, events, start, end):
     """Integral of timer-active time at arbitrary timestamps; exact pause overlap."""
+    times = np.asarray(times)
     changes = []
     for e in events:
         if e.get("event") == "timer" and e.get("event_type") in (
@@ -37,7 +38,7 @@ def active_integral(times, events, start, end):
     return out, bool(changes)
 
 
-def exposure(points, events, start, end):
+def exposure(points, events, start, end, *, mark_pauses=False):
     if not points:
         return {}, 0
     secs = np.array([p["t"] + start for p in points])
@@ -45,6 +46,9 @@ def exposure(points, events, start, end):
     gaps = until - secs
     before, _ = active_integral(secs, events, start, end)
     after, _ = active_integral(until, events, start, end)
+    if mark_pauses:
+        for i in np.flatnonzero(after - before < gaps - 0.001):
+            points[i]["pauseAfter"] = True
     weights = np.where((gaps > 0) & (gaps <= 10), np.maximum(after - before, 0), 0)
     hr = np.array([p.get("hr", 0) for p in points], dtype=int)
     hist = np.bincount(hr, weights=weights)

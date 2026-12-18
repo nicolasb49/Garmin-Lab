@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from garmin_lab import db
-from garmin_lab.activities import normalize, refresh_swimming
+from garmin_lab.activities import normalize, refresh_analysis
 from garmin_lab.fit import split_sessions
 from garmin_lab.metrics import calculate, weekly
 from garmin_lab.sync import health_coverage
@@ -143,10 +143,10 @@ def test_refresh_is_local_and_idempotent(monkeypatch):
         conn.execute(
             "INSERT INTO sessions VALUES ('1-0',1,'2026-01-01','swimming','Test',104,75,'{}','{}',NULL,'[]')"
         )
-        refresh_swimming(conn)
+        refresh_analysis(conn)
         first = tuple(conn.execute("SELECT stats,laps FROM sessions").fetchone())
         assert json.loads(first[0])["activeTime"] == 79
-        refresh_swimming(conn)
+        refresh_analysis(conn)
         assert (
             tuple(conn.execute("SELECT stats,laps FROM sessions").fetchone()) == first
         )

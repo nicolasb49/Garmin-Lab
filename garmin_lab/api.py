@@ -1,7 +1,7 @@
 import json
 import zlib
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, timedelta
 from threading import Thread
 from typing import Literal
 
@@ -11,10 +11,12 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import db
-from .activities import refresh_swimming
+from .activities import refresh_analysis
+from .comparison import compare, selected_sessions
 from .garmin import ROOT
 from .metrics import calculate, weekly
 from .planning import Plan, Profile
+from .review import review
 from .sync import Sync
 
 sync = Sync()
@@ -24,7 +26,7 @@ sync = Sync()
 async def lifespan(app):
     db.init()
     with db.connect() as conn:
-        refresh_swimming(conn)
+        refresh_analysis(conn)
     sync.stop.clear()
     timer = Thread(target=sync.schedule, daemon=True)
     timer.start()
@@ -102,6 +104,34 @@ def log():
             "activities": list(sessions(conn, profile)),
             "days": days(conn),
         }
+
+
+@app.get("/api/review")
+def training_review(end: date | None = None):
+    last = date.today() - timedelta(days=1)
+    if end and (end > last or end.year < 1990):
+        raise HTTPException(422, "Choose a completed date from 1990 onwards")
+    with db.connect() as conn:
+        return review(
+            sessions(conn, db.get(conn, "profile", {})), days(conn), end or last
+        )
+
+
+@app.get("/api/comparison")
+def comparisons(
+    sport: Literal["running", "cycling", "swimming", "strength"],
+    weeks: Literal["4", "12", "26", "52", "104"],
+    mode: Literal["progress", "efficiency"] = "progress",
+    match_temperature: bool = False,
+):
+    today = date.today()
+    start = today - timedelta(weeks=int(weeks) - 1, days=today.weekday())
+    with db.connect() as conn:
+        return compare(
+            selected_sessions(conn, sport, start, today),
+            mode == "efficiency",
+            match_temperature,
+        )
 
 
 @app.get("/api/trends")
