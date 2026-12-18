@@ -28,7 +28,7 @@ def test_timer_gap_and_load():
 
 def test_sport_metrics():
     assert calculate("running", 300, 1000, {}, {}, {})["pace"] == 300
-    swim = calculate("swimming", 1000, 1000, {}, {}, {"css": 90})
+    swim = calculate("swimming", 1200, 1000, {"activeTime": 1000}, {}, {"css": 90})
     assert swim["cssPct"] == 90 and swim["pace"] == 100
     bike = calculate("cycling", 3600, 30000, {"power": 200}, {}, {"ftp": 250})
     assert bike["ftpPct"] == 80 and bike["kph"] == pytest.approx(30)

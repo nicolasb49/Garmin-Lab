@@ -248,9 +248,21 @@ export function ActivityTable({
                   </span>
                 </button>
               </td>
-              <td>{duration(a.duration)}</td>
+              <td>
+                {duration(a.duration)}
+                {a.sport === "swimming" && (
+                  <small>
+                    {a.activeTime
+                      ? duration(a.activeTime) + " active"
+                      : "Active time unavailable"}
+                  </small>
+                )}
+              </td>
               <td>{dist(a.distance)}</td>
-              <td>{pace(a)}</td>
+              <td>
+                {pace(a)}
+                {a.sport === "swimming" && a.pace && <small>Swim pace</small>}
+              </td>
               <td>{num(a.hr, " bpm")}</td>
               <td>
                 <ArrowUpRight size={15} />

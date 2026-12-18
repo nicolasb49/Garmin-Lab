@@ -1,11 +1,56 @@
 """A single in-process local sync worker, shared by timer and manual requests."""
 
+import json
+from datetime import date, timedelta
 from threading import Event, Lock, Thread
 
 from . import db
 from .activities import issue, sync_activities
 from .garmin import Garmin, GarminError, read_key
 from .health import sync_health
+
+
+def health_coverage(conn):
+    """Report contiguous gaps within observed history, separately from sparse metrics."""
+    daily = {
+        "sleep": "Sleep",
+        "hrv": "HRV",
+        "resting": "Resting HR",
+        "battery": "Body Battery",
+        "steps": "Steps",
+        "stress": "Stress",
+    }
+    counts = dict.fromkeys([*daily, "spo2", "hydration"], 0)
+    gaps = []
+    previous = None
+    missing = 0
+    for stamp, body in conn.execute("SELECT day,metrics FROM days ORDER BY day"):
+        day = date.fromisoformat(stamp)
+        if previous and (day - previous).days > 1:
+            missing += (day - previous).days - 1
+            gaps.append(
+                {
+                    "from": (previous + timedelta(days=1)).isoformat(),
+                    "to": (day - timedelta(days=1)).isoformat(),
+                    "missing": ["No daily measurements"],
+                }
+            )
+        metrics = json.loads(body)
+        for key in counts:
+            counts[key] += int(metrics.get(key) is not None)
+        absent = [name for key, name in daily.items() if metrics.get(key) is None]
+        if absent:
+            if (
+                gaps
+                and gaps[-1]["missing"] == absent
+                and previous
+                and gaps[-1]["to"] == previous.isoformat()
+            ):
+                gaps[-1]["to"] = stamp
+            else:
+                gaps.append({"from": stamp, "to": stamp, "missing": absent})
+        previous = day
+    return {"coverage": counts, "missingDates": missing, "gaps": gaps}
 
 
 class Sync:
@@ -84,12 +129,6 @@ class Sync:
                 "SELECT COUNT(*) AS days,min(day) AS healthFirst,max(day) AS healthLast FROM days"
             ).fetchone()
         )
-        coverage = dict(
-            conn.execute("""SELECT count(json_extract(metrics,'$.sleep')) AS sleep,
-            count(json_extract(metrics,'$.hrv')) AS hrv,
-            count(json_extract(metrics,'$.resting')) AS resting,
-            count(json_extract(metrics,'$.battery')) AS battery FROM days""").fetchone()
-        )
         issues = [
             dict(r) for r in conn.execute("SELECT * FROM issues ORDER BY at DESC")
         ]
@@ -103,7 +142,7 @@ class Sync:
             **summary,
             **data,
             **health,
-            coverage=coverage,
+            **health_coverage(conn),
             issues=issues,
             feeds=feeds,
             configured=bool(read_key()),

@@ -37,6 +37,16 @@ export type Activity = {
   power?: number;
   cadence?: number;
   pace?: number;
+  elapsedPace?: number;
+  elapsedSpeed?: number;
+  activeTime?: number;
+  restTime?: number;
+  elapsedTime?: number;
+  swimSpeed?: number;
+  activeLengths?: number;
+  poolLength?: number;
+  swimSource?: "lengths" | "moving" | "unavailable";
+  lengthMismatch?: boolean;
   kph?: number;
   sets?: number;
   reps?: number;
@@ -93,9 +103,20 @@ export type Status = {
   last?: string;
   healthFirst?: string;
   healthLast?: string;
+  missingDates: number;
+  gaps: { from: string; to: string; missing: string[] }[];
   noHR: number;
   noSeries: number;
-  coverage: { sleep: number; hrv: number; resting: number; battery: number };
+  coverage: {
+    steps: number;
+    stress: number;
+    spo2: number;
+    hydration: number;
+    sleep: number;
+    hrv: number;
+    resting: number;
+    battery: number;
+  };
   issues: { item: string; message: string; at: string }[];
   feeds: { kind: string; windows: number; checked: string }[];
 };

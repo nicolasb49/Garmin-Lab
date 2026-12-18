@@ -3,6 +3,8 @@
 import numpy as np
 import pandas as pd
 
+from .swimming import swim_metrics
+
 
 def active_integral(times, events, start, end):
     """Integral of timer-active time at arbitrary timestamps; exact pause overlap."""
@@ -53,14 +55,13 @@ def exposure(points, events, start, end):
 
 def calculate(sport, duration, distance, stats, histogram, profile):
     data = dict(stats)
-    if duration and distance and sport in ("running", "swimming", "cycling"):
-        speed = distance / duration
+    if sport == "swimming":
+        swim_metrics(data, distance, profile.get("css"))
+    elif duration and distance:
         if sport == "cycling":
-            data["kph"] = speed * 3.6
-        else:
-            data["pace"] = (100 if sport == "swimming" else 1000) / speed
-            if sport == "swimming" and profile.get("css"):
-                data["cssPct"] = 100 * profile["css"] / data["pace"]
+            data["kph"] = distance / duration * 3.6
+        elif sport == "running":
+            data["pace"] = 1000 * duration / distance
     if sport == "cycling" and profile.get("ftp") and data.get("power") is not None:
         data["ftpPct"] = 100 * data["power"] / profile["ftp"]
     if histogram:
@@ -113,9 +114,10 @@ def weekly(sessions, days, sport, weeks, today):
                 else None
             )
 
-        pairs = [s for s in group if s.get("distance") and s.get("duration")]
+        time_key = "activeTime" if sport == "swimming" else "duration"
+        pairs = [s for s in group if s.get("distance") and s.get(time_key)]
         speed = (
-            sum(s["distance"] for s in pairs) / sum(s["duration"] for s in pairs)
+            sum(s["distance"] for s in pairs) / sum(s[time_key] for s in pairs)
             if pairs
             else None
         )
@@ -123,6 +125,10 @@ def weekly(sessions, days, sport, weeks, today):
             {
                 "day": a,
                 "duration": total("duration"),
+                "activeTime": total("activeTime"),
+                "elapsedTime": total("elapsedTime"),
+                "restTime": total("restTime"),
+                "swimSpeed": speed if sport == "swimming" else None,
                 "distance": total("distance"),
                 "count": len(group),
                 "load": total("load"),

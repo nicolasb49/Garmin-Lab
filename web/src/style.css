@@ -1059,3 +1059,23 @@ dd {
     font-size: 12px;
   }
 }
+.swim-time {
+  margin: 20px 0;
+}
+.swim-highlight {
+  color: #60c6ff;
+}
+.time-track {
+  height: 8px;
+  background: #444d52;
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 9px 0 10px;
+}
+.time-track > div {
+  height: 100%;
+  background: #60c6ff;
+}
+.laplist tr.picked {
+  background: #60c6ff1a;
+}

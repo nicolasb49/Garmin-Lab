@@ -155,10 +155,15 @@ export function Settings({
               ["Unavailable FIT files", s.activities - s.fit],
               ["Missing average HR", s.noHR],
               ["No usable HR stream", s.noSeries],
+              ["Missing calendar days", s.healthFirst ? s.missingDates : "—"],
               ["Days with sleep", s.coverage.sleep + " / " + s.days],
               ["Days with HRV", s.coverage.hrv + " / " + s.days],
               ["Days with resting HR", s.coverage.resting + " / " + s.days],
               ["Days with Body Battery", s.coverage.battery + " / " + s.days],
+              ["Days with steps", s.coverage.steps + " / " + s.days],
+              ["Days with stress", s.coverage.stress + " / " + s.days],
+              ["Days with SpO₂", s.coverage.spo2 + " / " + s.days],
+              ["Days with hydration", s.coverage.hydration + " / " + s.days],
             ].map(([k, v]) => (
               <div key={k}>
                 <dt>{k}</dt>
@@ -166,6 +171,37 @@ export function Settings({
               </div>
             ))}
           </dl>
+          {s.days > 0 && (
+            <details className="mb-5">
+              <summary>
+                Daily data gaps · {s.gaps.length}{" "}
+                {s.gaps.length === 1 ? "period" : "periods"}
+              </summary>
+              {s.gaps.length ? (
+                <dl className="laplist">
+                  {s.gaps.map((gap) => (
+                    <div key={gap.from}>
+                      <dt>
+                        {gap.from}
+                        {gap.to !== gap.from ? " – " + gap.to : ""}
+                      </dt>
+                      <dd>{gap.missing.join(", ")}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p>
+                  All six daily indicators are present throughout the imported
+                  period.
+                </p>
+              )}
+              <small>
+                Within the first and last imported days. Checks cover sleep,
+                HRV, resting HR, Body Battery, steps and stress. Missing
+                readings can occur without a sync error.
+              </small>
+            </details>
+          )}
           <small>
             To replace your key, edit GARMIN_API_KEY in .env and run Sync now.
             Original files and health records stay on this computer.

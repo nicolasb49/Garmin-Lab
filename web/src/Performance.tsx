@@ -29,7 +29,12 @@ const names: Record<string, string> = {
   duration: "Training time",
   distance: "Distance",
   hr: "Heart rate · bpm",
-  pace: "Pace",
+  pace: "Pace · min/km",
+  swimPace: "Active pace · min/100 m",
+  swimSpeed: "Active speed · m/s",
+  activeTime: "Active swim",
+  restTime: "Rest & pauses",
+  elapsedTime: "Elapsed time",
   kph: "Speed · km/h",
   power: "Power · W",
   sets: "Sets",
@@ -42,13 +47,13 @@ const names: Record<string, string> = {
   vo2: "VO₂ max · estimated",
 };
 const fmt = (key: string, n: number) =>
-  ["duration", "sleep"].includes(key)
+  ["duration", "sleep", "activeTime", "elapsedTime", "restTime"].includes(key)
     ? duration(n)
     : key === "distance"
       ? dist(n)
-      : key === "pace"
+      : key === "pace" || key === "swimPace"
         ? clock(n)
-        : num(n, "", 1);
+        : num(n, "", key === "swimSpeed" ? 2 : 1);
 function Trend({
   data,
   title,
@@ -65,6 +70,9 @@ function Trend({
   const key = present.includes(chosen) ? chosen : present[0];
   const bars = [
     "duration",
+    "activeTime",
+    "elapsedTime",
+    "restTime",
     "distance",
     "load",
     "garminLoad",
@@ -174,8 +182,10 @@ export function Performance({ activities, profile, go, days }: View) {
       : sport === "cycling"
         ? ["power", "kph", "hr", "vo2"]
         : sport === "swimming"
-          ? ["pace", "hr"]
+          ? ["swimPace", "swimSpeed", "hr"]
           : ["pace", "hr", "vo2"];
+  const swimming = sport === "swimming";
+  const usableSwims = rows.filter((a) => a.pace != null).length;
   const visibleDays = days.filter((d) => data.length && d.day >= data[0].day);
   const zoneColors = [
     "#707d82",
@@ -216,8 +226,15 @@ export function Performance({ activities, profile, go, days }: View) {
       {error && <p role="alert">{error}</p>}
       <div className="metrics">
         <Metric
-          name="Training time"
-          value={duration(sum(rows.map((a) => a.duration)))}
+          name={swimming ? "Active swim" : "Training time"}
+          value={duration(
+            sum(rows.map((a) => (swimming ? a.activeTime : a.duration))),
+          )}
+          hint={
+            swimming
+              ? "Timer · " + duration(sum(rows.map((a) => a.duration)))
+              : undefined
+          }
         />
         <Metric
           name={sport === "strength" ? "Reps" : "Distance"}
@@ -229,20 +246,43 @@ export function Performance({ activities, profile, go, days }: View) {
         />
         <Metric name="Sessions" value={rows.length || "—"} />
         <Metric
-          name="HR coverage"
-          value={duration(sum(rows.map((a) => a.hrSeconds)))}
+          name={swimming ? "Rest & pauses" : "HR coverage"}
+          value={duration(
+            sum(rows.map((a) => (swimming ? a.restTime : a.hrSeconds))),
+          )}
+          hint={
+            swimming
+              ? "Elapsed · " + duration(sum(rows.map((a) => a.elapsedTime)))
+              : undefined
+          }
         />
       </div>
+      {swimming && rows.length > 0 && (
+        <small>
+          Swim pace excludes rests and timer stops · {usableSwims} of{" "}
+          {rows.length} sessions with usable swim time and distance.
+        </small>
+      )}
       <div className="two">
         <Trend
           title="Weekly volume"
           data={data}
-          keys={["duration", "distance"]}
+          keys={
+            swimming
+              ? [
+                  "activeTime",
+                  "distance",
+                  "restTime",
+                  "elapsedTime",
+                  "duration",
+                ]
+              : ["duration", "distance"]
+          }
           lineColor={color(sport)}
         />
         <Trend
           title={label(sport) + " trends"}
-          data={data}
+          data={swimming ? data.map((d) => ({ ...d, swimPace: d.pace })) : data}
           keys={mainKeys}
           lineColor={color(sport)}
         />
@@ -255,7 +295,7 @@ export function Performance({ activities, profile, go, days }: View) {
         <section>
           <div className="section-title">
             <h2>Intensity distribution</h2>
-            <small>Active HR time</small>
+            <small>Timer-on HR time</small>
           </div>
           {!profile.zones.length ? (
             <Blank action="Configure zones" run={() => go("Settings")}>
@@ -347,11 +387,12 @@ export function Performance({ activities, profile, go, days }: View) {
       <details>
         <summary>Methods and limitations</summary>
         <p>
-          Weeks start Monday. Time and distance sum available sessions. Pace
-          uses total time divided by total distance for sessions with both, per
-          100 m swimming or per km running. Weekly HR and power use
-          duration-weighted averages. Recovery and VO₂ max use available daily
-          means. Garmin estimates may be missing.
+          Weeks start Monday. Time and distance sum available sessions. Swimming
+          pace uses total active time per 100 m, from FIT lengths or Garmin
+          moving time. Running pace uses timer time per km. Both include only
+          sessions with valid distance and time. Swim rests include timer stops.
+          Weekly HR and power use duration-weighted averages. Recovery and VO₂
+          max use available daily means. Garmin estimates may be missing.
         </p>
         <p>
           Zone load is an Edwards-style estimate. Each active minute in a

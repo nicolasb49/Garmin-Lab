@@ -120,6 +120,7 @@ def split_sessions(rows):
         series = [points[t] for t in sorted(points)]
         events = [e for e in rows["event"] if inside(e.get("timestamp"))]
         histogram, gaps = exposure(series, events, start.timestamp(), end.timestamp())
+        pool = number(session.get("pool_length")) if sport == "swimming" else None
         laps = []
         for kind in ("lap", "set", "length"):
             for lap in rows.get(kind, []):
@@ -155,6 +156,27 @@ def split_sessions(rows):
                             }
                         )
                     )
+                    if sport == "swimming" and kind in ("length", "lap"):
+                        part = laps[-1]
+                        if kind == "length":
+                            part["type"] = str(lap.get("length_type", "unknown"))
+                            if part["type"] == "active" and pool:
+                                part["distance"] = pool
+                            elif part["type"] == "idle":
+                                part.pop("distance", None)
+                                part.pop("strokes", None)
+                        elif lap.get("num_active_lengths") == 0:
+                            part["type"] = "idle"
+                        if part["type"] != "idle":
+                            if lap.get("swim_stroke"):
+                                part["stroke"] = str(lap["swim_stroke"])
+                            if (
+                                kind == "length"
+                                and part["type"] == "active"
+                                and part.get("duration")
+                                and part.get("distance")
+                            ):
+                                part["pace"] = 100 * part["duration"] / part["distance"]
         stats = clean(
             {
                 "hr": number(session.get("avg_heart_rate")),
@@ -170,6 +192,17 @@ def split_sessions(rows):
                 "gaps": gaps,
             }
         )
+        if sport == "swimming":
+            stats.update(
+                clean(
+                    {
+                        "poolLength": pool,
+                        "activeLengths": number(session.get("num_active_lengths")),
+                        "elapsedTime": number(session.get("total_elapsed_time")),
+                        "movingTime": number(session.get("total_moving_time")),
+                    }
+                )
+            )
         if sport == "running" and "cadence" in stats:
             stats["cadence"] *= 2
         output.append(

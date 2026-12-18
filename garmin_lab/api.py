@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import db
+from .activities import refresh_swimming
 from .garmin import ROOT
 from .metrics import calculate, weekly
 from .planning import Plan, Profile
@@ -22,6 +23,8 @@ sync = Sync()
 @asynccontextmanager
 async def lifespan(app):
     db.init()
+    with db.connect() as conn:
+        refresh_swimming(conn)
     sync.stop.clear()
     timer = Thread(target=sync.schedule, daemon=True)
     timer.start()

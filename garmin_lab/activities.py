@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from .db import encode, now
 from .fit import clean, number, parse_fit, sport_name, unpack
 from .garmin import DETAIL, DOWNLOAD, GarminError
+from .swimming import summarize_swim
 
 
 def normalize(summary, detail, parsed):
@@ -50,7 +51,7 @@ def normalize(summary, detail, parsed):
         "laps": [],
     }
     if not parsed:
-        return [base]
+        parsed = [base]
     if len(parsed) == 1:
         record = parsed[0]
         if sport in ("running", "cycling", "swimming", "strength"):
@@ -64,6 +65,29 @@ def normalize(summary, detail, parsed):
         first = parsed[0]["start"]
         for leg in parsed:
             leg["start"] = start + (leg["start"] - first)
+    for leg in parsed:
+        if leg["sport"] != "swimming":
+            continue
+        values = leg["stats"]
+        moving = values.pop("movingTime", None)
+        if len(parsed) == 1:
+            moving = number(
+                summary.get("movingDuration"), dto.get("movingDuration"), moving
+            )
+            values.update(
+                clean(
+                    {
+                        "elapsedTime": number(
+                            summary.get("elapsedDuration"), dto.get("elapsedDuration")
+                        ),
+                        "activeLengths": number(
+                            summary.get("activeLengths"),
+                            dto.get("numberOfActiveLengths"),
+                        ),
+                    }
+                )
+            )
+        summarize_swim(leg, moving)
     return parsed
 
 
@@ -197,3 +221,33 @@ def sync_activities(db, api, report):
             if isinstance(error, GarminError) and error.status in (401, 429):
                 raise
     return updated
+
+
+def refresh_swimming(db):
+    """Rebuild only older swim summaries from their private Garmin originals."""
+    sources = db.execute("""SELECT DISTINCT g.id FROM sources g JOIN sessions s ON s.source=g.id
+        WHERE s.sport='swimming' AND json_extract(s.stats,'$.swimSource') IS NULL""").fetchall()
+    for (aid,) in sources:
+        tag = f"Swim analysis {aid}"
+        raw = db.execute(
+            "SELECT summary,detail,original FROM sources WHERE id=?", (aid,)
+        ).fetchone()
+        try:
+            files = unpack(raw["original"]) if raw["original"] else []
+            parsed = [leg for f in files for leg in parse_fit(f)]
+            legs = normalize(
+                json.loads(raw["summary"]), json.loads(raw["detail"] or "null"), parsed
+            )
+            with db:
+                for i, leg in enumerate(legs):
+                    if leg["sport"] == "swimming":
+                        updated = db.execute(
+                            "UPDATE sessions SET stats=?,laps=? WHERE id=? AND sport='swimming'",
+                            (encode(leg["stats"]), encode(leg["laps"]), f"{aid}-{i}"),
+                        )
+                        if not updated.rowcount:
+                            raise ValueError("Swim session index changed")
+                db.execute("DELETE FROM issues WHERE item=?", (tag,))
+        except Exception as error:  # noqa: BLE001 - preserve the original for a later retry
+            with db:
+                issue(db, tag, "Could not rebuild swim data · " + type(error).__name__)
