@@ -1,0 +1,210 @@
+import { useState, type FormEvent } from "react";
+import { RefreshCw, Check } from "lucide-react";
+import { api, type Profile, type Status, stamp } from "./model";
+import { Metric } from "./components";
+
+export function Settings({
+  profile,
+  status: s,
+  reload,
+  sync,
+}: {
+  profile: Profile;
+  status: Status;
+  reload: () => Promise<void>;
+  sync: () => void;
+}) {
+  const [p, setP] = useState(profile),
+    [error, setError] = useState(""),
+    [saved, setSaved] = useState(false);
+  async function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError("");
+    const form = new FormData(e.currentTarget);
+    const zones = Array.from({ length: 5 }, (_, i) =>
+      Number(form.get("z" + i)),
+    ).filter(Boolean);
+    try {
+      await api("profile", "PUT", { ...p, zones });
+      await reload();
+      setSaved(true);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  return (
+    <>
+      <div className="pagehead">
+        <h1>Settings</h1>
+      </div>
+      <div className="two">
+        <form onChange={() => setSaved(false)} onSubmit={save} className="form">
+          <h2>Athlete profile</h2>
+          <label>
+            Display name
+            <input
+              value={p.name}
+              onChange={(e) => setP({ ...p, name: e.target.value })}
+              maxLength={60}
+            />
+          </label>
+          <label>
+            Season focus
+            <input
+              value={p.focus}
+              maxLength={200}
+              onChange={(e) => setP({ ...p, focus: e.target.value })}
+            />
+          </label>
+          <h3>Manual thresholds</h3>
+          <div className="formgrid">
+            <label>
+              Cycling FTP · watts
+              <input
+                type="number"
+                min={1}
+                max={2000}
+                value={p.ftp ?? ""}
+                onChange={(e) =>
+                  setP({ ...p, ftp: Number(e.target.value) || null })
+                }
+              />
+            </label>
+            <label>
+              Swim CSS · seconds / 100 m
+              <input
+                type="number"
+                min={1}
+                max={1800}
+                value={p.css ?? ""}
+                onChange={(e) =>
+                  setP({ ...p, css: Number(e.target.value) || null })
+                }
+              />
+            </label>
+          </div>
+          <h3>Heart rate zones · bpm</h3>
+          <div className="grid grid-cols-5 gap-2">
+            {Array.from({ length: 5 }, (_, i) => (
+              <label key={i}>
+                Z{i + 1}
+                <input
+                  type="number"
+                  name={"z" + i}
+                  min={30}
+                  max={240}
+                  defaultValue={p.zones[i] ?? ""}
+                />
+              </label>
+            ))}
+          </div>
+          <small>
+            Enter the lower limit of each zone in ascending order, or leave all
+            five empty. These values apply to the entire training history.
+          </small>
+          {error && <p role="alert">{error}</p>}
+          <div className="flex items-center gap-3">
+            <button className="primary">Save profile</button>
+            {saved && (
+              <span className="flex items-center gap-2">
+                <Check size={16} />
+                Saved
+              </span>
+            )}
+          </div>
+        </form>
+        <div className="min-w-0">
+          <div className="section-title">
+            <h2>Garmin Connect</h2>
+            <button
+              className="secondary"
+              disabled={!s.configured || s.running}
+              onClick={sync}
+            >
+              <RefreshCw className={s.running ? "animate-spin" : ""} />
+              {s.running ? "Syncing" : "Sync now"}
+            </button>
+          </div>
+          <p>
+            {!s.configured
+              ? "Set GARMIN_API_KEY in the local .env file."
+              : s.running
+                ? s.phase || "Connecting…"
+                : s.issues.length
+                  ? "Needs attention"
+                  : s.success
+                    ? "Connected · Automatic sync every hour"
+                    : "Key configured · Ready to sync"}
+          </p>
+          <div className="metrics">
+            <Metric name="Activities" value={s.activities} />
+            <Metric name="FIT imports" value={s.fit} />
+            <Metric name="Health days" value={s.days} />
+          </div>
+          <dl>
+            {[
+              ["Last successful sync", stamp(s.success)],
+              ["Last attempt", stamp(s.started)],
+              ["New or updated", s.updated ?? "—"],
+              ["Activity history", s.first ? s.first + " – " + s.last : "—"],
+              [
+                "Health history",
+                s.healthFirst ? s.healthFirst + " – " + s.healthLast : "—",
+              ],
+              ["Sessions", s.sessions],
+              ["Unavailable FIT files", s.activities - s.fit],
+              ["Missing average HR", s.noHR],
+              ["No usable HR stream", s.noSeries],
+              ["Days with sleep", s.coverage.sleep + " / " + s.days],
+              ["Days with HRV", s.coverage.hrv + " / " + s.days],
+              ["Days with resting HR", s.coverage.resting + " / " + s.days],
+              ["Days with Body Battery", s.coverage.battery + " / " + s.days],
+            ].map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <small>
+            To replace your key, edit GARMIN_API_KEY in .env and run Sync now.
+            Original files and health records stay on this computer.
+          </small>
+          {s.issues.length > 0 && (
+            <section>
+              <h3 role="alert">{s.issues.length} sync issues</h3>
+              <div className="laplist">
+                {s.issues.map((i) => (
+                  <div className="issue" key={i.item}>
+                    <b>{i.item}</b>
+                    <p>
+                      {i.message} · {stamp(i.at)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          <details>
+            <summary>Health and performance feeds</summary>
+            {s.feeds.length ? (
+              <dl>
+                {s.feeds.map((f) => (
+                  <div key={f.kind}>
+                    <dt>{f.kind}</dt>
+                    <dd>
+                      {f.windows} checks · {stamp(f.checked)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <small>No feeds checked yet.</small>
+            )}
+            <small>Checks include empty responses from Garmin.</small>
+          </details>
+        </div>
+      </div>
+    </>
+  );
+}

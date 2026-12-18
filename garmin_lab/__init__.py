@@ -1,1 +1,1 @@
-"""Garmin Lab: Rohdaten lesen, Qualität prüfen, nachvollziehbar analysieren."""
+"""Local, single-user triathlon training log."""

@@ -1,111 +1,74 @@
 # Garmin Lab
 
-Ein lokales Data-Science-Projekt für persönliche Garmin-FIT-Dateien. Der Schwerpunkt liegt auf nachvollziehbaren Messreihen, Datenqualität und sportartspezifischen Vergleichen. Die Anwendung arbeitet ohne Garmin-Login und ohne Cloud-Datenbank.
+A local training log and season planner for one triathlete. Garmin Connect Personal API supplies the recordings. Workouts, races, training blocks, threshold settings and athlete preferences belong to the local planner.
 
-## Direkt starten
+## Start
 
-Die virtuelle Python-Umgebung und der erste Import sind bereits eingerichtet:
+Use Python 3.11 or newer and a current Node.js LTS with pnpm (tested with Node 24 and pnpm 11) or npm. The first launch installs dependencies, builds the interface and creates an empty database. Subsequent launches reuse the local environment and build.
 
-```bash
-cd /Users/nicolas/dev/garmin
-./start.sh
-```
+1. For a new installation, copy `.env.example` to `.env` **only if .env does not already exist**. Keep the file readable only by your user, for example with `chmod 600 .env`.
+2. Create a key in [Garmin Connect](https://connect.garmin.com/app/settings/personalApiToken) and put the value after `GARMIN_API_KEY=` in the root `.env`. Use a text editor. Never paste the key into a terminal command, issue, commit or browser form in this app.
+3. From the repository root, run
 
-Danach [Dashboard öffnen](http://127.0.0.1:8501). Beenden mit `Ctrl+C` im Terminal. Alternativ auf macOS `Start Garmin Lab.command` doppelklicken.
+   ```sh
+   ./start.sh
+   ```
 
-Der Start aktualisiert zuerst den Import und die Berichte. Bei beschädigten Einzeldateien bleiben erfolgreich importierte Aktivitäten verfügbar. Importhinweise stehen im Dashboard unter **Datenqualität**.
+4. Open [Garmin Lab](http://127.0.0.1:8000). Leave the terminal running. Stop with Ctrl+C. On macOS, `Start Garmin Lab.command` launches the same script.
 
-## Neue Aktivitäten hinzufügen
+No key is required to plan. To replace a key, edit the existing line and use **Settings → Sync now**. The backend rereads it on the next run. An environment variable of the same name is a fallback when the file has no such line. Keep using the same Garmin account. Switching owners in one database would mix histories.
 
-1. Weitere `.fit`-Dateien in den bestehenden Ordner `data` / `Data` kopieren. Die vorhandene Schreibweise bleibt erhalten; auf diesem Mac sind beide Pfade derselbe Ordner. Unterordner und `.FIT` werden unterstützt.
-2. Im laufenden Dashboard **Daten aktualisieren** klicken oder `./update.sh` ausführen. Auch `./start.sh` aktualisiert vor dem Start.
-3. Neue Aktivitäten erscheinen in allen Filtern, Kennzahlen und Berichten. Es gibt keinen Hintergrunddienst und kein zeitgesteuertes Scannen.
+## Daily use
 
-Rohdateien werden nie überschrieben, verschoben oder gelöscht. Jeder Aktualisierungslauf liest zur Integritäts-/Duplikatprüfung die Dateiinhalte für SHA-256, dekodiert aber nur unbekannte Inhalte. Eine gleichnamige Datei mit neuem Inhalt wird erkannt, eine umbenannte Kopie nicht doppelt gezählt.
+| View | What you can do |
+| --- | --- |
+| Overview | Browse weeks, check today's sessions, recovery readings, plans and races, and open recent sessions. |
+| Training | Switch month or week, click a date to build a workout, and add ordered steps with minutes, repeats and targets. Click any plan to change or delete it. Add race targets with A/B/C priority or date-bounded season blocks. |
+| Activities | Filter by name, discipline or local date. Open a recording for measurements, time-series zoom, laps, lengths and sets. Select two to compare summaries and switch between their recordings. |
+| Performance | Choose a discipline and 4–104 weeks. Change the measure in each chart. Review weekly volume, sport trends, load, HR intensity, recovery and daily health. |
+| Settings | Edit name, focus, FTP in watts, CSS in seconds per 100 m and five HR zone floors. Review counts, date coverage, feed checks, errors and sync progress. |
 
-Ein abweichender Zweitexport mit gleichem Sessionstart, Sport und Subsport erhält den Status `conflict`. Die zuerst importierte Session bleibt erhalten. Das ist absichtlich konservativ: Eine veränderte Datei überschreibt nicht stillschweigend Daten. Bei einem gewünschten Ersatz die Originalexporte außerhalb des Projekts sichern, den gewünschten Bestand im Eingangsordner bereitstellen und eine **neue** Datenbank erstellen (siehe unten). Einträge bleiben erhalten, wenn Rohdateien später aus dem Eingang entfernt werden; es gibt keinen automatischen Löschabgleich.
+Plans stay local. The calendar displays plans separately from completed Garmin sessions. A scheduled workout never counts as completed training. Sport and threshold settings affect local calculations only. The application does not send workouts or profile changes to Garmin.
 
-## Oberfläche
+## Synchronization
 
-- **Trainingsrhythmus:** täglicher Umfang, rollierende 7-/28-Tage-Summen, Sportverteilung, zeitgewichtete HF-Bänder und HF-Exposition.
-- **Laufentwicklung:** Gesamtpace/HF, Meter pro Herzschlag in flachen gleichmäßigen Minuten, Pace bei ähnlichem Puls und bedingt berechenbare Entkopplung.
-- **Aktivität im Detail:** HF-/Tempoverlauf, Höhenprofil, lokale GPS-Spur ohne externen Kartenanbieter, Laufdynamik, Garmin-Runden, CSV-Download.
-- **Datenqualität:** zeitgewichtete Abdeckung, Messlücken, doppelte Zeitstempel, Importstatus und vollständiges Feldinventar.
-- **Methodik:** Definitionen, Ausschlussregeln und Grenzen direkt in der Anwendung.
+The backend runs one sync at startup and every hour while the application is open. Manual sync runs the same code and refreshes the recent wellness window immediately. Concurrent runs are rejected. Closing the app stops automatic work. Successful records and windows are durable checkpoints.
 
-Die aktuelle Historie umfasst nur 14 Tage. Es wird kein ML-Modell trainiert und keine langfristige Fitnessänderung behauptet. Radleistung, Kraftvolumen und individuelle Schwellen werden nicht erfunden.
+- Token exchange uses the [official Personal API instructions](https://developer.garmin.com/gc-developer-program/personal/personal-api/). A server-side POST obtains a bearer token. Tokens stay in memory for the run, renew after 23 hours, and renew once on HTTP 401. Garmin's [FAQ](https://developer.garmin.com/gc-developer-program/personal/personal-faq/) explains expiration and key replacement.
+- Every run pages the entire activity index to catch historical edits and late uploads. Only new, changed, failed or 30-day-old entries fetch details, performed workouts and originals. The API has no documented modification cursor. An edit invisible in the list can therefore take up to 30 days to refresh. Local history is retained if an activity disappears from the remote index.
+- Garmin activity ID is the unique source key. Multisport parents produce distinct FIT sessions, excluding duplicate child summaries. A changed recording replaces its sessions in one transaction. Compressed originals, Garmin JSON and normalized sessions stay in SQLite. FIT CRC checks run before normalization. Unavailable or unreadable files retain a visible summary and a status. A corrupt refresh preserves a previously valid recording.
+- Daily summary and weight discovery scan from the FIT epoch through the local current date in windows of at most 360 days. Other ranges start at the earliest discovered activity or health day, covering at least the last 28 days. The app revisits windows touching the last seven days hourly and older windows every 30 days. Date-specific detail requests depend on evidence in the daily feeds. The [endpoint inventory](docs/garmin.md) lists the exact routes, conditions and limits.
+- Failures during one import are recorded in Settings. Network failures, HTTP 408, 425, 429 and server errors have bounded retries, honoring Retry-After or using exponential backoff. Persistent authorization and rate-limit failures stop the run. Check the key or network and retry. Earlier successful commits survive. A feed check can succeed with an empty response.
+- Settings distinguishes activity count from session count, original FIT coverage, normalized health days, missing HR streams, errors and history boundaries. A gap may indicate an unworn device, a missing sensor, unavailable data, or an import failure. The app does not infer a rest day or a zero measurement from missing data.
 
-## Installation auf einem neuen Rechner
+## Interpreting the numbers
 
-Python 3.11 oder neuer (hier getestet: 3.13). Die Installation braucht Internet; Import und Dashboard danach nicht.
+- **Recorded** values come from Garmin summaries and FIT samples. Movement and heart-rate charts use recorded samples. Time is elapsed from the start of the FIT session. Running cadence converts cycles to steps when derived from FIT. Timer time is preferred, with elapsed time as a fallback. The activity's Garmin local start date assigns it to a calendar day. Weeks begin on Monday and include the current partial week.
+- **Calculated** weekly volume sums available durations and distances. Pace uses total duration divided by total distance for sessions with both quantities, scaled per 100 m for swimming and per km for running. Cycling speed uses the inverse ratio in km/h. Session means for HR and power are duration-weighted for weekly trends. Health series average only available daily observations. Garmin's generic VO₂ max series appears under running and its cycling series under cycling.
+- **Manually configured** thresholds have no inferred defaults. Cycling power / FTP is average watts divided by FTP. Swim speed / CSS is CSS pace divided by recorded pace. Ratios are percentages. These comparisons do not account for terrain, current, drafting or intermittent work. Changes recalculate all history.
+- **Zone load** is a local Edwards-style estimate in arbitrary units. For each adjacent pair of unique FIT timestamps, credit the first valid HR reading for up to the next reading or session end. Ignore gaps longer than 10 seconds, HR outside 30–240 bpm and time stopped by timer events. Without timer events, pauses cannot be identified precisely. Each zone includes its lower bound. Multiply active minutes in zones 1–5 by 1–5 and sum. Below Z1 adds no load. The customizable boundaries differ from fixed maximum-HR percentages. See [training load methods and limitations](https://pmc.ncbi.nlm.nih.gov/articles/PMC12418198/). Sensor gaps lower the estimate. HR can lag intervals and does not capture strength or mechanical stress well.
+- **Garmin estimates** include Garmin load, training effect, sleep, Body Battery and VO₂ max. They are distinct from the local load scale. Sparklines cover 14 days. Recovery measures apply to the whole athlete. No composite readiness score, medical conclusion or training prescription is inferred.
 
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements-lock.txt
-./start.sh
-```
+## Data ownership and privacy
 
-`requirements-lock.txt` hält die konkret getesteten Versionen fest. Alternativ für eine neue Umgebung mit kompatiblen Versionsbereichen:
+Everything is served by one FastAPI process on loopback. Use one process and one user. This is a local, unauthenticated application. Do not bind it to a public interface, forward the port or share the computer with untrusted users. Host and origin checks, a custom write header, same-origin content policy and disabled access logs reduce exposure. Fonts are bundled locally. No remote analytics, maps, file imports, other data providers or AI processing are included. Permission for AI use under the Personal API terms has not been established.
 
-```bash
+`private/lab.sqlite3` includes **sensitive health records, account metadata, original files and GPS coordinates**. The database is protected by file permissions and is not encrypted by the app. Use disk encryption and protect any backups. Stop the app before copying the whole private directory, including SQLite sidecars. Keep backups outside the repository. The frontend receives selected measurements and local plans, never credentials, raw responses, archives or coordinates. Git ignores the database, private directory, exports, credentials, text files, caches and build output. Never force-add these files.
+
+## Code and verification
+
+- `garmin_lab/garmin.py`, `activities.py`, `health.py` and `fit.py` isolate the provider and parsing. `sync.py` manages the background thread.
+- `db.py` owns SQLite tables. `metrics.py` uses NumPy and Pandas for analysis. `planning.py` validates athlete settings and plans. `api.py` exposes the local API and built application.
+- `web/src` contains React and TypeScript views, Tailwind styling and Recharts. The built UI is served from `web/dist`. For frontend development run `pnpm --dir web dev` with the backend running. Vite proxies local API requests.
+
+After the first launch, run the checks from the repository root.
+
+```sh
 .venv/bin/python -m pip install -e '.[dev]'
-```
-
-Windows: entsprechende Befehle mit `.venv\Scripts\python.exe` und `.venv\Scripts\streamlit.exe` ausführen. Die Shell-Starter sind für macOS/Linux.
-
-## Kommandozeile
-
-```bash
-# Inkrementeller Import + alle Berichte neu berechnen
-.venv/bin/python -m garmin_lab.cli update
-
-# Nur Analysen neu berechnen, ohne FIT-Dateien neu zu dekodieren
-.venv/bin/python -m garmin_lab.cli report
-
-# Nach Parserkorrektur fehlerhafte Dateien erneut versuchen
-.venv/bin/python -m garmin_lab.cli update --retry-errors
-
-# Separater Datenbestand oder vollständiger Neuaufbau, bestehende DB bleibt erhalten
-.venv/bin/python -m garmin_lab.cli update --data data --db processed/rebuilt.sqlite --reports reports/rebuilt
-
-# Tests
 .venv/bin/python -m pytest -q
+.venv/bin/ruff check garmin_lab tests
+pnpm --dir web install --frozen-lockfile
+pnpm --dir web run build
 ```
 
-Die Standardanwendung verwendet `processed/garmin.sqlite`. Nach Prüfung einer neu aufgebauten Datenbank den Pfad in `garmin_lab/config.py` anpassen. Nicht während eines laufenden Imports Datenbanken austauschen. Bei Schema-/Parseränderungen wird der Neuaufbau in eine neue Datei empfohlen; reine Featureänderungen benötigen nur `report` bzw. Aktualisieren.
-
-Ein neuer Parsefehler ergibt CLI-Exitcode 1, der Rest des Imports und die Berichterstellung werden trotzdem abgeschlossen. Bereits bekannte Fehler bleiben im Protokoll und werden standardmäßig nicht erneut versucht. CRC-defekte oder unvollständige Dateien werden nicht teilweise importiert. Kopieren vollständig abschließen, dann aktualisieren.
-
-## Projektstruktur und Datenfluss
-
-```text
-data/                         unveränderte private FIT-Rohdaten
-  ↓ SHA-256, CRC, Session-/Duplikatprüfung
-garmin_lab/ingest.py           inkrementeller, transaktionaler Import
-processed/garmin.sqlite        Sessions, Record-Felder, Runden, Events, Importmanifest
-  ↓ Zeitgewichte, Pausen, Plausibilitäts-/Vergleichsfilter
-garmin_lab/analysis.py         reine, testbare Analysefunktionen
-  ├─ app.py                   Streamlit + Plotly
-  └─ garmin_lab/report.py      reproduzierbare Exporte
-reports/activities.csv         eine Zeile pro Session, Features und Qualität
-reports/field_inventory.csv    alle FIT-Nachrichtentypen/Felder, Häufigkeiten, Einheiten
-reports/import_status.json     Quelle, SHA-256, Status und Fehler
-reports/findings.md            automatisch erzeugter Datenbefund
-reports/initial_probe.json     einmalige detaillierte Erstinventur
-reports/initial_raw_sha256.json Rohdaten-Hashes vor der Implementierung
-docs/METHODS.md                Formeln und fachliche Grenzen
-docs/DATA_DICTIONARY.md        Tabellen und analysierte Felder
-tests/                        Mathematik, Import und Dashboard
-```
-
-SQLite ist die maßgebliche abgeleitete Datenquelle. Importtransaktionen verhindern halbfertige Sessions; SHA und natürliche Session-ID verhindern Doppelzählung. Ein vollständiger Feature-/Report-Neulauf nach dem inkrementellen Import ist bei dieser Datenmenge günstig und sorgt dafür, dass auch rückwirkend ergänzte Aktivitäten sämtliche Trends aktualisieren. Es werden keine veralteten Modellergebnisse gespeichert. Streamlit lädt Analysen über einen Cache, dessen Schlüssel der letzte Aktualisierungszeitpunkt ist.
-
-CSV und Markdown werden pro Datei atomar ersetzt. Die Berichte sind jederzeit aus SQLite neu erzeugbar; mehrere Berichtsdateien sind keine gemeinsame Transaktion. Nicht mehrere Aktualisierungen gleichzeitig starten. SQLite sperrt parallele Schreibzugriffe mit 60 s Timeout.
-
-## Tests und Datenschutz
-
-Die Tests prüfen zeitgewichtete HF, exakte Pausenüberlappung, Datenlücken, ungültige HF, kontrollierte Effizienz/Entkopplung, Kalenderfenster, echte FIT-Zeitgrenzen, idempotenten Import, Kopien, semantische Duplikate, beschädigte Dateien, unveränderte Rohdaten und alle Sportfilter der Oberfläche. Tests mit echten FIT-Daten werden ohne private Rohdaten übersprungen; der App-Test benötigt einen importierten Bestand.
-
-Der Server bindet nur an `127.0.0.1`; Streamlit-Nutzungsstatistik ist deaktiviert. GPS wird optional als relative Spur ohne Kartenserver dargestellt. Daten und Berichte sind durch `.gitignore` von einer üblichen Git-Versionierung ausgeschlossen. CSVs, SQLite und FIT-Dateien enthalten trotzdem persönliche Daten und teilweise exakte Positionen – sie werden durch dieses Projekt nicht anonymisiert oder verschlüsselt.
-
-Technische Grundlagen: [fitdecode-Dokumentation](https://fitdecode.readthedocs.io/en/latest/reference/reader.html) und [Streamlit-Caching](https://docs.streamlit.io/develop/api-reference/caching-and-state/st.cache_data). Die konkreten sportlichen Auswahlregeln sind in [Methodik](docs/METHODS.md) dokumentiert.
+Tests use temporary databases, generated FIT bytes and mocked HTTP transports. They block live Garmin calls. The initial local validation included a real key exchange, historical activity and wellness backfill, rate-limit recovery, repeated sync, independent oldest-first pagination, database integrity, a clean installation and desktop/mobile browser checks. No personal measurements or identifiers are published here. Key expiry, forced authentication failures, corrupt updates and synthetic multisport boundaries were tested offline. Conditional feeds and all possible devices cannot be verified with one account. See [verification scope](docs/garmin.md#verification-scope).

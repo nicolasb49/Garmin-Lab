@@ -1,0 +1,367 @@
+import { useEffect, useState } from "react";
+import {
+  CartesianGrid,
+  ComposedChart,
+  Bar,
+  Line,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+} from "recharts";
+import {
+  api,
+  type View,
+  color,
+  label,
+  num,
+  clock,
+  duration,
+  dist,
+  dateText,
+  sum,
+  sports,
+} from "./model";
+import { axis, grid, tooltip, Blank, Metric, Sport } from "./components";
+
+type Point = { day: string; [key: string]: string | number | null };
+const names: Record<string, string> = {
+  duration: "Training time",
+  distance: "Distance",
+  hr: "Heart rate · bpm",
+  pace: "Pace",
+  kph: "Speed · km/h",
+  power: "Power · W",
+  sets: "Sets",
+  reps: "Reps",
+  load: "Zone load · AU",
+  garminLoad: "Garmin load",
+  sleep: "Sleep",
+  hrv: "Overnight HRV · ms",
+  resting: "Resting HR · bpm",
+  vo2: "VO₂ max · estimated",
+};
+const fmt = (key: string, n: number) =>
+  ["duration", "sleep"].includes(key)
+    ? duration(n)
+    : key === "distance"
+      ? dist(n)
+      : key === "pace"
+        ? clock(n)
+        : num(n, "", 1);
+function Trend({
+  data,
+  title,
+  keys,
+  lineColor,
+}: {
+  data: Point[];
+  title: string;
+  keys: string[];
+  lineColor: string;
+}) {
+  const [chosen, setChosen] = useState("");
+  const present = keys.filter((k) => data.some((d) => d[k] != null));
+  const key = present.includes(chosen) ? chosen : present[0];
+  const bars = [
+    "duration",
+    "distance",
+    "load",
+    "garminLoad",
+    "sets",
+    "reps",
+  ].includes(key);
+  return (
+    <section>
+      <div className="section-title flex-wrap">
+        <h2>{title}</h2>
+        {key && (
+          <select
+            aria-label={title}
+            value={key}
+            onChange={(e) => setChosen(e.target.value)}
+          >
+            {present.map((k) => (
+              <option key={k} value={k}>
+                {names[k]}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      {!key ? (
+        <Blank>No measurements in this period.</Blank>
+      ) : (
+        <div className="chart">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart
+              data={data}
+              margin={{ top: 8, right: 18, bottom: 3, left: 3 }}
+            >
+              <XAxis
+                {...axis}
+                dataKey="day"
+                tickFormatter={(v) => dateText(v)}
+                minTickGap={18}
+              />
+              <YAxis
+                {...axis}
+                domain={bars ? [0, "auto"] : ["auto", "auto"]}
+                width={70}
+                tickFormatter={(v) => fmt(key, v)}
+              />
+              <CartesianGrid {...grid} />
+              <Tooltip
+                {...tooltip}
+                labelFormatter={(v) => "Week of " + dateText(String(v))}
+                formatter={(v) => [fmt(key, Number(v)), names[key]]}
+              />
+              {bars ? (
+                <Bar
+                  dataKey={key}
+                  fill={lineColor}
+                  radius={[4, 4, 0, 0]}
+                  maxBarSize={38}
+                  isAnimationActive={false}
+                />
+              ) : (
+                <Line
+                  dataKey={key}
+                  stroke={lineColor}
+                  strokeWidth={2}
+                  dot={{ r: 2 }}
+                  isAnimationActive={false}
+                />
+              )}
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+    </section>
+  );
+}
+export function Performance({ activities, profile, go, days }: View) {
+  const [sport, setSport] = useState("running"),
+    [weeks, setWeeks] = useState("12"),
+    [data, setData] = useState<Point[]>([]),
+    [error, setError] = useState("");
+  useEffect(() => {
+    let stale = false;
+    setError("");
+    setData([]);
+    api<Point[]>("trends?sport=" + sport + "&weeks=" + weeks)
+      .then((d) => {
+        if (!stale) setData(d);
+      })
+      .catch((e) => {
+        if (!stale) setError(e.message);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [sport, weeks, activities]);
+  const rows = activities.filter(
+    (a) => a.sport === sport && data.length && a.start >= data[0].day,
+  );
+  const zones = Array.from(
+    { length: 6 },
+    (_, i) => sum(rows.map((a) => a.zones?.[i])) ?? 0,
+  );
+  const total = zones.reduce((s, n) => s + n, 0);
+  const mainKeys =
+    sport === "strength"
+      ? ["reps", "sets", "duration", "hr"]
+      : sport === "cycling"
+        ? ["power", "kph", "hr", "vo2"]
+        : sport === "swimming"
+          ? ["pace", "hr"]
+          : ["pace", "hr", "vo2"];
+  const visibleDays = days.filter((d) => data.length && d.day >= data[0].day);
+  const zoneColors = [
+    "#707d82",
+    "#7cbde0",
+    "#82d8c0",
+    "#c5ef66",
+    "#f8bf60",
+    "#ff896e",
+  ];
+  return (
+    <>
+      <div className="pagehead">
+        <h1>Performance</h1>
+        <select
+          aria-label="Period"
+          value={weeks}
+          onChange={(e) => setWeeks(e.target.value)}
+        >
+          {[4, 12, 26, 52, 104].map((n) => (
+            <option key={n} value={n}>
+              {n} weeks
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="tabs">
+        {sports.map((s) => (
+          <button
+            key={s}
+            onClick={() => setSport(s)}
+            aria-pressed={s === sport}
+          >
+            <Sport sport={s} />
+            {label(s)}
+          </button>
+        ))}
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <div className="metrics">
+        <Metric
+          name="Training time"
+          value={duration(sum(rows.map((a) => a.duration)))}
+        />
+        <Metric
+          name={sport === "strength" ? "Reps" : "Distance"}
+          value={
+            sport === "strength"
+              ? num(sum(rows.map((a) => a.reps)))
+              : dist(sum(rows.map((a) => a.distance)))
+          }
+        />
+        <Metric name="Sessions" value={rows.length || "—"} />
+        <Metric
+          name="HR coverage"
+          value={duration(sum(rows.map((a) => a.hrSeconds)))}
+        />
+      </div>
+      <div className="two">
+        <Trend
+          title="Weekly volume"
+          data={data}
+          keys={["duration", "distance"]}
+          lineColor={color(sport)}
+        />
+        <Trend
+          title={label(sport) + " trends"}
+          data={data}
+          keys={mainKeys}
+          lineColor={color(sport)}
+        />
+        <Trend
+          title="Training load"
+          data={data}
+          keys={["load", "garminLoad"]}
+          lineColor={color(sport)}
+        />
+        <section>
+          <div className="section-title">
+            <h2>Intensity distribution</h2>
+            <small>Active HR time</small>
+          </div>
+          {!profile.zones.length ? (
+            <Blank action="Configure zones" run={() => go("Settings")}>
+              Set five zone floors to calculate load.
+            </Blank>
+          ) : !total ? (
+            <Blank>No usable heart rate samples for this period.</Blank>
+          ) : (
+            <>
+              {zones.map((v, i) => (
+                <div className="zone" key={i}>
+                  <span>{i ? "Z" + i : "Below"}</span>
+                  <div>
+                    <div
+                      style={{
+                        width: (v / total) * 100 + "%",
+                        background: zoneColors[i],
+                      }}
+                    />
+                  </div>
+                  <b>{duration(v)}</b>
+                  <span>{num((v / total) * 100, "%")}</span>
+                </div>
+              ))}
+              <small>
+                Calculated from FIT samples ·{" "}
+                {rows.filter((a) => a.zones).length} of {rows.length} sessions
+              </small>
+            </>
+          )}
+        </section>
+        <Trend
+          title="Recovery · all sports"
+          data={data}
+          keys={["hrv", "resting", "sleep"]}
+          lineColor="#b39af8"
+        />
+        <section>
+          <div className="section-title">
+            <h2>Daily health</h2>
+            <small>Garmin</small>
+          </div>
+          {visibleDays.length ? (
+            <div className="tablewrap laplist">
+              <table>
+                <thead>
+                  <tr>
+                    {[
+                      "Date",
+                      "Sleep",
+                      "HRV",
+                      "RHR",
+                      "Stress",
+                      "Battery",
+                      "Steps",
+                      "SpO₂",
+                      "Sleep score",
+                      "Hydration",
+                      "Weight",
+                    ].map((k) => (
+                      <th key={k}>{k}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleDays.map((d) => (
+                    <tr key={d.day}>
+                      <td>{dateText(d.day)}</td>
+                      <td>{duration(d.sleep)}</td>
+                      <td>{num(d.hrv, " ms")}</td>
+                      <td>{num(d.resting, " bpm")}</td>
+                      <td>{num(d.stress)}</td>
+                      <td>{num(d.battery)}</td>
+                      <td>{num(d.steps)}</td>
+                      <td>{num(d.spo2, "%")}</td>
+                      <td>{num(d.score)}</td>
+                      <td>{num(d.hydration, " ml")}</td>
+                      <td>{num(d.weight, " kg", 1)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Blank>No health records in this period.</Blank>
+          )}
+        </section>
+      </div>
+      <details>
+        <summary>Methods and limitations</summary>
+        <p>
+          Weeks start Monday. Time and distance sum available sessions. Pace
+          uses total time divided by total distance for sessions with both, per
+          100 m swimming or per km running. Weekly HR and power use
+          duration-weighted averages. Recovery and VO₂ max use available daily
+          means. Garmin estimates may be missing.
+        </p>
+        <p>
+          Zone load is an Edwards-style estimate. Each active minute in a
+          configured zone earns its zone number in arbitrary units. Samples
+          below Z1, timer pauses and gaps over 10 seconds contribute nothing.
+          Missing HR lowers coverage. Heart rate can lag short intervals and is
+          a poor measure of strength work. Garmin load uses a separate scale.
+          Neither predicts readiness or injury.
+        </p>
+      </details>
+    </>
+  );
+}
