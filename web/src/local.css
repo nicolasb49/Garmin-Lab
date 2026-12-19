@@ -1,0 +1,241 @@
+.local-source {
+  color: var(--accent);
+  font-size: 11px;
+}
+.volume-note {
+  margin-top: 16px;
+}
+.journal summary svg,
+.reuse-row svg {
+  display: inline;
+  vertical-align: -3px;
+  margin: 0 4px;
+}
+.journal-row,
+.workout-time {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(0, 3fr);
+  gap: 12px;
+}
+.workout-time {
+  grid-template-columns: 1.45fr 1fr 1fr;
+}
+.workout-detail {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.workout-detail .section-title {
+  margin-bottom: 14px;
+}
+.exercise-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 5px 16px;
+  align-items: baseline;
+  color: var(--dim);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  padding-block: 10px;
+}
+.exercise-summary + .exercise-summary {
+  border-top: 1px solid var(--line);
+}
+.exercise-summary p {
+  white-space: pre-wrap;
+  grid-column: 2;
+}
+.link-workout {
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 12px;
+  margin-top: 12px;
+}
+.link-workout button {
+  margin-top: 6px;
+  white-space: normal;
+  text-align: left;
+}
+.strength-editor {
+  gap: 16px;
+}
+.strength-editor h2 {
+  margin-top: 6px;
+}
+.strength-editor h3 {
+  margin-top: 0;
+}
+.reuse-row {
+  padding: 14px;
+  background: var(--bg);
+  border-radius: 10px;
+  gap: 12px;
+}
+.strength-editor input,
+.strength-editor select {
+  padding: 8px 10px;
+}
+.movement {
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+}
+.movement-name,
+.lift-actions,
+.previous-sets {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.movement-name input {
+  font-weight: 600;
+}
+.previous-sets {
+  margin-top: 10px;
+}
+.lift-row {
+  display: grid;
+  grid-template-columns: 28px 1fr 1fr 42px 32px 32px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 7px;
+}
+.lift-row > span,
+.lift-row > abbr {
+  font-size: 12px;
+  color: var(--muted);
+}
+.lift-row > abbr {
+  text-decoration: none;
+}
+.lift-row input[type="checkbox"],
+.lift-row > abbr {
+  justify-self: center;
+}
+.lift-row input:disabled {
+  background: var(--bg);
+}
+.lift-labels {
+  margin-top: 14px;
+}
+.effort-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 10px;
+  padding: 10px;
+  background: var(--bg);
+  border-radius: 8px;
+  margin-top: 6px;
+}
+.effort-fields label.inline-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-block: 10px;
+}
+.effort-label {
+  margin: 4px 0 2px 36px;
+  color: var(--accent);
+  font-size: 12px;
+}
+.lift-actions {
+  margin-top: 10px;
+}
+.movement textarea {
+  margin-top: 8px;
+}
+.template-tools {
+  margin-top: 0;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.template-tools summary {
+  font-size: 13px;
+}
+.template-tools small {
+  color: #08745c;
+}
+@media (max-width: 760px) {
+  .sport-head:has(.actions .secondary) .actions {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .sport-head:has(.actions .secondary) select {
+    flex-basis: 100%;
+  }
+  .sport-head .actions .secondary,
+  .sport-head .actions .primary {
+    flex: 1;
+  }
+  .journal-row,
+  .exercise-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .exercise-summary p {
+    grid-column: 1;
+  }
+  .strength-editor .reuse-row {
+    padding: 10px;
+    gap: 8px;
+  }
+  .strength-editor .reuse-row svg {
+    display: none;
+  }
+  .strength-editor select {
+    padding: 6px;
+  }
+  .strength-editor .workout-time {
+    gap: 8px;
+    grid-template-columns: 1.45fr 1fr 0.85fr;
+  }
+  .movement {
+    padding: 10px;
+  }
+  .lift-row {
+    grid-template-columns: 20px 1fr 1fr 28px 28px 26px;
+    gap: 5px;
+  }
+  .movement .icon {
+    width: 26px;
+  }
+  .lift-row input {
+    padding: 6px;
+  }
+  .effort-fields {
+    gap: 6px;
+    padding: 6px;
+  }
+  .effort-fields label.inline-check {
+    gap: 3px;
+    font-size: 11px;
+  }
+  .strength-editor .effort-fields input {
+    padding: 6px;
+  }
+  .effort-label {
+    margin-left: 25px;
+  }
+  .movement-name input {
+    font-size: 13px;
+  }
+}
+@media (max-width: 400px) {
+  .strength-editor .workout-time {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .strength-editor .workout-time label:first-child {
+    grid-column: 1/-1;
+  }
+  .lift-row {
+    grid-template-columns: 24px 1fr 1fr 24px 24px 22px;
+    gap: 3px;
+  }
+  .lift-row .icon {
+    width: 22px;
+  }
+  .reuse-row span {
+    font-size: 11px;
+  }
+}

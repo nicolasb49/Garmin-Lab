@@ -10,6 +10,7 @@ from statistics import median
 import numpy as np
 
 from .efficiency import half_comparison, steady_blocks
+from .strength import estimated_max, exercise_key, external_volume, working_sets
 
 
 def title(key):
@@ -197,7 +198,7 @@ def strength_efforts(s, efficiency=False):
     exercises = defaultdict(list)
     for lap in s["laps"]:
         if lap["kind"] == "set" and lap["type"] == "active" and lap.get("exercise"):
-            exercises[lap["exercise"]].append(lap)
+            exercises[exercise_key(lap["exercise"])].append(lap)
     for exercise, sets in exercises.items():
         name = title(exercise)
         if efficiency:
@@ -210,10 +211,13 @@ def strength_efforts(s, efficiency=False):
                         {
                             "value": lap["weight"],
                             "effort": lap["reps"],
-                            "offset": lap["t"],
+                            "offset": lap.get("t"),
                         },
                     )
             continue
+        estimates = [value for lap in sets if (value := estimated_max(lap)) is not None]
+        if estimates:
+            yield name, "Estimated 1RM", "estimated", {"value": max(estimates)}
         if not all(l.get("reps") for l in sets):
             continue
         reps = sum(l["reps"] for l in sets)
@@ -221,12 +225,13 @@ def strength_efforts(s, efficiency=False):
         point = {"sets": len(sets), "reps": reps, "weight": max(loads, default=None)}
         yield (name, "Recorded reps", "reps", dict(point, value=reps))
         yield (name, "Working sets", "sets", dict(point, value=len(sets)))
-        if len(loads) == len(sets):
+        volume = external_volume(sets)
+        if volume is not None:
             yield (
                 name,
                 "External volume",
                 "volume",
-                dict(point, value=sum(l["reps"] * l["weight"] for l in sets)),
+                dict(point, value=volume),
             )
 
 
@@ -260,13 +265,17 @@ def summarize(rows, unit):
 
 def selected_sessions(conn, sport, start, end):
     for r in conn.execute(
-        """SELECT id,start,sport,distance,duration,stats,laps,series FROM sessions
+        """SELECT id,start,sport,distance,duration,stats,laps,exercises,
+            CASE WHEN sport IN ('running','cycling') THEN series END AS series FROM training_sessions
             WHERE sport=? AND start>=? AND start<? ORDER BY start""",
         (sport, str(start), str(end + timedelta(days=1))),
     ):
         row = dict(r)
         row.update(json.loads(row.pop("stats")))
-        row["laps"] = json.loads(row["laps"])
+        local = row.pop("exercises")
+        row["laps"] = (
+            working_sets(json.loads(local)) if local else json.loads(row["laps"])
+        )
         blob = row.pop("series")
         if sport in ("running", "cycling"):
             row["samples"] = json.loads(zlib.decompress(blob)) if blob else []

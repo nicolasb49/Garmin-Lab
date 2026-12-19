@@ -1,7 +1,10 @@
 import { lazy, Suspense, useState } from "react";
-import { Columns2, Search } from "lucide-react";
+import { Journal } from "./Journal";
+import { StrengthDetails, type LocalActions } from "./StrengthDetails";
+import { Columns2, Search, Dumbbell } from "lucide-react";
 import {
   type View,
+  originLabel,
   type Activity,
   sports,
   label,
@@ -18,6 +21,7 @@ export function Activities({
   activities,
   open,
   initialSport,
+  logStrength,
 }: View & { initialSport?: string }) {
   const [q, setQ] = useState(""),
     [sport, setSport] = useState(
@@ -25,7 +29,7 @@ export function Activities({
     ),
     [from, setFrom] = useState(""),
     [to, setTo] = useState(""),
-    [ids, setIds] = useState<string[]>([]),
+    [selection, setIds] = useState<string[]>([]),
     [visible, setVisible] = useState(25);
   const rows = activities.filter(
     (a) =>
@@ -34,19 +38,26 @@ export function Activities({
       (!to || a.start.slice(0, 10) <= to) &&
       (a.name + " " + a.sport).toLowerCase().includes(q.trim().toLowerCase()),
   );
-  const selected = activities.filter((a) => ids.includes(a.id));
+  const selected = activities.filter((a) => selection.includes(a.id));
+  const ids = selected.map((a) => a.id);
   return (
     <>
       <div className="pagehead">
         <h1>Activities</h1>
-        <button
-          className="primary"
-          disabled={selected.length !== 2}
-          onClick={() => open(selected)}
-        >
-          <Columns2 />
-          Compare {ids.length}/2
-        </button>
+        <div className="actions">
+          <button className="secondary" onClick={() => logStrength({})}>
+            <Dumbbell />
+            Log strength
+          </button>
+          <button
+            className="primary"
+            disabled={selected.length !== 2}
+            onClick={() => open(selected)}
+          >
+            <Columns2 />
+            Compare {ids.length}/2
+          </button>
+        </div>
       </div>
       <section className="panel activity-log">
         <div className="filters">
@@ -131,7 +142,7 @@ export function Activities({
           <Blank>
             {activities.length
               ? "No sessions match these filters."
-              : "No activities synced from Garmin yet."}
+              : "No recorded activities yet."}
           </Blank>
         )}
         {visible < rows.length && (
@@ -172,6 +183,7 @@ const details: Record<string, (a: Activity) => string> = {
   Strokes: (a) => num(a.strokes),
   Sets: (a) => num(a.sets),
   Reps: (a) => num(a.reps),
+  "External volume": (a) => num(a.volume, " kg·reps", 1),
   "Power / FTP": (a) => num(a.ftpPct, "%"),
   "Speed / CSS": (a) => num(a.cssPct, "%"),
   "HR coverage": (a) => duration(a.hrSeconds),
@@ -218,11 +230,17 @@ function SwimTime({ a }: { a: Activity }) {
 export function Details({
   rows,
   close,
-}: {
+  ...local
+}: LocalActions & {
   rows: Activity[];
   close: () => void;
 }) {
   const [active, setActive] = useState(0);
+  const [changes, setChanges] = useState<Record<string, boolean>>({});
+  const unsaved = Object.values(changes).some(Boolean);
+  function dismiss() {
+    if (!unsaved || confirm("Discard unsaved journal changes?")) close();
+  }
   const [recording, setRecording] = useState(false);
   const essentials = new Set([
     "Timer",
@@ -233,6 +251,7 @@ export function Details({
     "Active swim",
     "Sets",
     "Reps",
+    "External volume",
     "Average power",
   ]);
   const entries = Object.entries(details).filter(([, fn]) =>
@@ -257,7 +276,7 @@ export function Details({
   }
   const more = facts(false);
   return (
-    <Modal close={close} wide>
+    <Modal close={dismiss} wide>
       <p className="eyebrow">
         {rows.length === 2 ? "Comparison" : "Activity details"}
       </p>
@@ -268,7 +287,7 @@ export function Details({
             <div>
               <h2>{a.name}</h2>
               <small>
-                {label(a.sport)} ·{" "}
+                {originLabel(a)} · {label(a.sport)} ·{" "}
                 {dateText(a.start, {
                   day: "numeric",
                   month: "short",
@@ -281,6 +300,41 @@ export function Details({
         ))}
       </div>
       {facts(true)}
+      {rows.length === 2 && (
+        <div className="switch">
+          {rows.map((a, i) => (
+            <button
+              key={a.id}
+              aria-pressed={i === active}
+              onClick={() => setActive(i)}
+            >
+              {dateText(a.start)} · {a.name}
+            </button>
+          ))}
+        </div>
+      )}
+      {rows[active].sport === "strength" && (
+        <StrengthDetails
+          key={rows[active].id}
+          {...local}
+          journalDirty={unsaved}
+          activity={rows[active]}
+        />
+      )}
+      {rows.map((a, i) => (
+        <div key={a.id} hidden={i !== active}>
+          <Journal
+            id={a.id}
+            changed={(dirty) => {
+              setChanges((previous) =>
+                previous[a.id] === dirty
+                  ? previous
+                  : { ...previous, [a.id]: dirty },
+              );
+            }}
+          />
+        </div>
+      ))}
       {more && (
         <details>
           <summary>More measurements</summary>
@@ -291,30 +345,23 @@ export function Details({
           </small>
         </details>
       )}
-      <details onToggle={(e) => setRecording(e.currentTarget.open)}>
-        <summary>Recording and intervals</summary>
-        {recording && (
-          <>
-            {rows.length === 2 && (
-              <div className="switch mt-6">
-                {rows.map((a, i) => (
-                  <button
-                    key={a.id}
-                    aria-pressed={i === active}
-                    onClick={() => setActive(i)}
-                  >
-                    {dateText(a.start)} · {a.name}
-                  </button>
-                ))}
-              </div>
-            )}
-            <SwimTime a={rows[active]} />
-            <Suspense fallback={<p>Loading recording…</p>}>
-              <Recording key={rows[active].id} a={rows[active]} />
-            </Suspense>
-          </>
-        )}
-      </details>
+      {rows[active].origin !== "manual" && (
+        <details onToggle={(e) => setRecording(e.currentTarget.open)}>
+          <summary>
+            {rows[active].origin === "enriched"
+              ? "Original Garmin recording and intervals"
+              : "Recording and intervals"}
+          </summary>
+          {recording && (
+            <>
+              <SwimTime a={rows[active]} />
+              <Suspense fallback={<p>Loading recording…</p>}>
+                <Recording key={rows[active].id} a={rows[active]} />
+              </Suspense>
+            </>
+          )}
+        </details>
+      )}
     </Modal>
   );
 }

@@ -25,7 +25,8 @@ const names: Record<string, string> = {
   kph: "Speed · km/h",
   power: "Power · W",
   count: "Sessions",
-  sets: "Sets",
+  sets: "Working sets",
+  volume: "External volume · kg·reps",
   reps: "Reps",
   load: "Zone load · AU",
   garminLoad: "Garmin load",
@@ -68,6 +69,7 @@ export default function TrendChart({
     "load",
     "garminLoad",
     "sets",
+    "volume",
     "count",
     "reps",
   ].includes(key);

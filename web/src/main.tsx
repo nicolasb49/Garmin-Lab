@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   RefreshCw,
@@ -33,6 +33,10 @@ import { RecoveryHistory } from "./Recovery";
 import "./analysis.css";
 import { Settings } from "./Settings";
 
+import type { EditorRequest } from "./strength";
+import "./local.css";
+
+const StrengthEditor = lazy(() => import("./StrengthEditor"));
 const navigation = [
   ["overview", "Overview", LayoutDashboard],
   ["activities", "Activities", Pulse],
@@ -153,13 +157,22 @@ function App() {
     [log, setLog] = useState<Log>(),
     [status, setStatus] = useState<Status>(),
     [err, setErr] = useState("");
+  const [editor, logStrength] = useState<EditorRequest>();
   const [plan, edit] = useState<Plan>(),
     [detail, open] = useState<Activity[]>();
   function go(p: string) {
     location.hash = p.toLowerCase();
   }
   async function reload() {
-    setLog(await api<Log>("log"));
+    const data = await api<Log>("log");
+    setLog(data);
+  }
+  async function workoutSaved(id?: string) {
+    const data = await api<Log>("log");
+    setLog(data);
+    logStrength(undefined);
+    const saved = data.activities.find((a) => a.id === id);
+    open(saved ? [saved] : undefined);
   }
   async function sync() {
     try {
@@ -179,6 +192,7 @@ function App() {
       setPage(readRoute());
       window.scrollTo(0, 0);
       edit(undefined);
+      logStrength(undefined);
       open(undefined);
     }
     async function check() {
@@ -209,7 +223,7 @@ function App() {
       window.removeEventListener("hashchange", navigate);
     };
   }, []);
-  const view = log && { ...log, edit, open, go };
+  const view = log && { ...log, edit, open, go, logStrength };
   return (
     <>
       <Navigation page={page} status={status} />
@@ -264,7 +278,24 @@ function App() {
                 />
               )}
               {detail && (
-                <Details rows={detail} close={() => open(undefined)} />
+                <Details
+                  key={detail.map((a) => a.id).join("/")}
+                  rows={detail}
+                  close={() => open(undefined)}
+                  activities={view.activities}
+                  logStrength={logStrength}
+                  done={workoutSaved}
+                />
+              )}
+              {editor && (
+                <Suspense fallback={<p>Loading workout…</p>}>
+                  <StrengthEditor
+                    {...editor}
+                    activities={view.activities}
+                    close={() => logStrength(undefined)}
+                    done={workoutSaved}
+                  />
+                </Suspense>
               )}
             </>
           ) : (

@@ -8,6 +8,7 @@ import {
   duration,
   label,
   num,
+  originLabel,
   plus,
   today,
   sports,
@@ -351,6 +352,7 @@ export function Review({ activities, profile, open, go }: View) {
                             onClick={() => open([a])}
                           >
                             {a.name}
+                            {a.origin !== "garmin" && " · " + originLabel(a)}
                             <ArrowUpRight />
                           </button>
                         ))}

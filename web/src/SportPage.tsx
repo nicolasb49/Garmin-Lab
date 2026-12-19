@@ -1,5 +1,5 @@
 import { lazy, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Dumbbell } from "lucide-react";
 import {
   type View,
   type Activity,
@@ -10,6 +10,7 @@ import {
   dateText,
   sportMetrics,
   sum,
+  num,
   duration,
   sportName,
 } from "./model";
@@ -35,6 +36,13 @@ function Summary({ sport, rows }: { sport: string; rows: Activity[] }) {
           <Metric key={m.name} {...m} />
         ))}
       </div>
+      {sport === "strength" && rows.some((a) => a.volume != null) && (
+        <small className="volume-note">
+          External volume · {num(sum(rows.map((a) => a.volume)), " kg·reps", 1)}{" "}
+          across {rows.filter((a) => a.volume != null).length} of {rows.length}{" "}
+          sessions
+        </small>
+      )}
       {sport === "swimming" && (
         <details>
           <summary>Swim time and breaks</summary>
@@ -86,11 +94,17 @@ export function SportPage({
         <div className="actions">
           <Period weeks={weeks} change={setWeeks} />
           <button
-            className="primary"
+            className={sport === "strength" ? "secondary" : "primary"}
             onClick={() => view.edit({ ...create("workout"), sport })}
           >
             <Plus /> Plan workout
           </button>
+          {sport === "strength" && (
+            <button className="primary" onClick={() => view.logStrength({})}>
+              <Dumbbell />
+              Log strength
+            </button>
+          )}
         </div>
       </div>
       <nav className="analysis-nav" aria-label="Sport analysis">

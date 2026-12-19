@@ -18,6 +18,7 @@ import {
   color,
   dateText,
   num,
+  originLabel,
 } from "./model";
 import { axis, grid, tooltip, Blank, Metric } from "./components";
 
@@ -63,6 +64,7 @@ type Result = {
   eligible: number;
   excluded: Record<string, number>;
   groups: Group[];
+  records?: Record<string, Record<string, Effort>>;
 };
 type Props = Pick<Actions, "open"> & {
   sport: string;
@@ -79,6 +81,8 @@ const units: Record<string, string> = {
   sets: "Sets",
   reps: "Reps",
   volume: "Volume",
+  estimated: "Estimated 1RM",
+  bodyReps: "Bodyweight reps",
 };
 const suffix: Record<string, string> = {
   watts: " W",
@@ -86,6 +90,8 @@ const suffix: Record<string, string> = {
   sets: " sets",
   reps: " reps",
   volume: " kg·reps",
+  estimated: " kg",
+  bodyReps: " reps",
   swim: " /100 m",
   pace: " /km",
 };
@@ -106,7 +112,7 @@ const methods: Record<string, string> = {
   swimming:
     "Continuous sets of the same distance, stroke and pool length, matched by preceding idle time. Opening sets stand alone. Mixed strokes, drills, unknown breaks and rests over two minutes are excluded. SWOLF is mean seconds plus strokes per length.",
   strength:
-    "Totals require an identified exercise variant with reps on every active set. External volume sums kg × reps and requires a recorded positive weight on every included set. More work does not by itself establish more strength.",
+    "Totals use working sets with recorded reps. Volume sums kg × reps when each external load is known. Bodyweight sets count toward reps and sets only. Estimated 1RM uses the Epley formula for weighted sets of 2–10 reps marked RPE 9–10 or RIR 0–1. It is an estimate, separate from a recorded lift.",
 };
 const groupName: Record<string, string> = {
   running: "Distance",
@@ -161,7 +167,11 @@ function EffortChart({
         <div className="chart-key">
           <span>
             <i style={{ background: c }} />{" "}
-            {scatter ? "All matching effort bands" : "Recorded efforts"}
+            {scatter
+              ? "All matching effort bands"
+              : g.unit === "estimated"
+                ? "Estimated 1RM"
+                : "Recorded efforts"}
           </span>
           {hasMedian && (
             <span>
@@ -358,6 +368,7 @@ function PointTable({
                       <b className="block truncate">{a.name}</b>
                       <small>
                         {dayOf(ts(p.day))}
+                        {a.origin !== "garmin" && " · " + originLabel(a)}
                         {p.set ? " · Set " + p.set : ""}
                       </small>
                     </button>
@@ -565,7 +576,9 @@ export default function Comparison(props: Props) {
               </select>
             </label>
             <label>
-              Comparison group
+              {sport === "strength" && !efficiency
+                ? "Measure"
+                : "Comparison group"}
               <select
                 aria-label="Comparison group"
                 value={g.condition}
@@ -593,7 +606,13 @@ export default function Comparison(props: Props) {
             <Metric
               name="Best in period"
               value={format(g.best, g.unit)}
-              hint={timeUnit(g.unit) ? "Lower is faster" : "Highest recorded"}
+              hint={
+                timeUnit(g.unit)
+                  ? "Lower is faster"
+                  : g.unit === "estimated"
+                    ? "Highest estimate"
+                    : "Highest recorded"
+              }
             />
             <Metric
               name={timeUnit(g.unit) ? "Time change" : "Median change"}
@@ -609,7 +628,7 @@ export default function Comparison(props: Props) {
               value={g.daily.length}
               hint={
                 g.points.length +
-                " efforts · " +
+                (g.points.length === 1 ? " effort · " : " efforts · ") +
                 g.sessions +
                 " of " +
                 total +
@@ -636,6 +655,36 @@ export default function Comparison(props: Props) {
             : "No sessions for this sport in the selected weeks."}
         </Blank>
       )}
+      {g &&
+        result.records?.[current] &&
+        Object.keys(result.records[current]).length > 0 && (
+          <details className="record-list">
+            <summary>Personal records · all time</summary>
+            {Object.entries(result.records[current]).map(([unit, p]) => {
+              const activity = activities.find((a) => a.id === p.id);
+              return (
+                <button
+                  className="listrow"
+                  key={unit}
+                  disabled={!activity}
+                  onClick={() => activity && props.open([activity])}
+                >
+                  <span className="flex-1">
+                    {unit === "kg" ? "Heaviest lift" : units[unit]}
+                    <small>
+                      {dayOf(ts(p.day))}
+                      {p.weight != null
+                        ? " · " + num(p.weight, " kg", 2) + " × " + p.reps
+                        : ""}
+                    </small>
+                  </span>
+                  <b>{format(p.value, unit)}</b>
+                  <ArrowUpRight size={14} />
+                </button>
+              );
+            })}
+          </details>
+        )}
       <details className="match-info">
         <summary>
           How sessions match · {eligible} / {total} usable across all groups

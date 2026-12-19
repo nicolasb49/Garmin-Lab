@@ -6,6 +6,7 @@ import {
   ArrowDown,
   Check,
   Flag,
+  Dumbbell,
   Layers,
 } from "lucide-react";
 import {
@@ -71,6 +72,7 @@ export function Training({
   edit,
   open,
   week,
+  logStrength,
 }: View & { week?: string }) {
   const validWeek =
     week &&
@@ -99,12 +101,23 @@ export function Training({
     <>
       <div className="pagehead">
         <h1>Calendar</h1>
-        <button
-          className="primary"
-          onClick={() => edit(create("workout", cursor))}
-        >
-          <Plus /> Plan workout
-        </button>
+        <div className="actions">
+          <button
+            className="secondary"
+            onClick={() =>
+              logStrength({ day: cursor > today() ? today() : cursor })
+            }
+          >
+            <Dumbbell />
+            Log strength
+          </button>
+          <button
+            className="primary"
+            onClick={() => edit(create("workout", cursor))}
+          >
+            <Plus /> Plan workout
+          </button>
+        </div>
       </div>
       <section className="panel planner">
         <div className="section-title flex-wrap">
@@ -216,6 +229,11 @@ export function Training({
                     >
                       <Check />
                       {a.name} · {duration(a.duration)}
+                      {a.origin === "manual"
+                        ? " · Manual"
+                        : a.origin === "enriched"
+                          ? " · Local sets"
+                          : ""}
                     </button>
                   ))}
                 </div>

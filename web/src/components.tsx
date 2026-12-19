@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import {
   color,
+  originLabel,
   dateText,
   duration,
   dist,
@@ -97,7 +98,10 @@ export function Modal({
     <dialog
       ref={ref}
       aria-label="Details"
-      onCancel={close}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
       className={wide ? "wide" : ""}
       onClick={(e) => {
         if (e.target === ref.current) close();
@@ -309,6 +313,9 @@ export function ActivityTable({
                             })}{" "}
                       · {a.start.slice(11, 16)}
                     </small>
+                    {a.origin !== "garmin" && (
+                      <small className="local-source">{originLabel(a)}</small>
+                    )}
                   </span>
                 </button>
               </td>

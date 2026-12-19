@@ -1,6 +1,6 @@
 # Garmin Lab
 
-A local training log and season planner for one triathlete. Garmin Connect Personal API supplies the recordings. Workouts, races, training blocks, threshold settings and athlete preferences belong to the local planner.
+A local training log, journal and season planner for one triathlete. Garmin Connect Personal API is the only external data source. Manual strength sessions, exercise edits, templates, journal entries and plans stay on this computer.
 
 ## Start
 
@@ -16,7 +16,7 @@ Use Python 3.11 or newer and a current Node.js LTS with pnpm (tested with Node 2
 
 4. Open [Garmin Lab](http://127.0.0.1:8000). Leave the terminal running. Stop with Ctrl+C. On macOS, `Start Garmin Lab.command` launches the same script.
 
-No key is required to plan. To replace a key, edit the existing line and use **Settings → Sync now**. The backend rereads it on the next run. An environment variable of the same name is a fallback when the file has no such line. Keep using the same Garmin account. Switching owners in one database would mix histories.
+You can plan, log strength and write journal entries without a key. To replace a key, edit the existing line and use **Settings → Sync now**. The backend rereads it on the next run. An environment variable of the same name is a fallback when the file has no such line. Keep using the same Garmin account. Switching owners in one database would mix histories.
 
 ## Daily use
 
@@ -28,7 +28,26 @@ No key is required to plan. To replace a key, edit the existing line and use **S
 | Swimming, Cycling, Running and Strength | Each sport opens with a summary for the selected period, recent activities and upcoming plans. Choose **Weekly trends** for a metric or heart rate zones. Choose **Progress** or **Efficiency** for comparable efforts. The period selector covers 4–104 weeks, including the current week. |
 | Settings | Edit name, focus, FTP in watts, CSS in seconds per 100 m and five HR zone floors. Run a sync or expand the coverage, gap and feed details. |
 
-Plans stay local. The calendar displays plans separately from completed Garmin sessions. A scheduled workout never counts as completed training. Sport and threshold settings affect local calculations only. The application does not send workouts or profile changes to Garmin.
+The calendar displays plans separately from completed sessions. A scheduled workout never counts as completed training. Sport and threshold settings affect local calculations only. The application does not send workouts, notes or profile changes to Garmin.
+
+### After a workout
+
+- **With a Garmin strength recording**, open the activity and choose **Log exercises**. Check any imported sets, correct the list and save. **Garmin + local sets** uses the recording's timing and sensors and your complete set list. Expand **Original Garmin recording and intervals** to see the original data. **Restore Garmin sets** removes the override and keeps your journal.
+- **Without a recording**, choose **Log strength** in Strength, Activities or Calendar. Enter the local start and duration in minutes. Save to add a completed **Manual** session. Open it again to edit or delete it. Deleting a manual workout also deletes its exercises and journal.
+- **For any sport**, open the activity and expand **Training journal**. Notes, session RPE from 1 to 10, feedback and comma-separated tags are all optional. Use **Save journal** to update the entry. Clear every field and save to remove it. In a comparison, select the session first.
+
+If Garmin recorded strength on that date, choose the matching recording or explicitly log a separate session. Two strength sessions cannot be entered manually with the same start minute. If a recording arrives later, open the manual workout and choose **Link to** for the matching unedited recording on the same day. Until you link them they remain separate sessions. Linking keeps Garmin's name and time, moves your sets and any journal, and removes the separate manual session. If both have journals, combine your notes and clear one before linking.
+
+### Faster strength entry
+
+Choose an exercise from the suggestions or type a new name. The library includes saved workouts and templates. **Use sets** copies the last recorded weights and reps. **Add set** repeats the previous reps and load. Enter external weight in kilograms, select **BW** for bodyweight or leave the load blank if unknown. Use **…** to mark warm-ups or record either set RPE (1–10) or repetitions in reserve (RIR, 0–10). Exercise notes belong to that exercise.
+
+Use **Save as template** to keep an exercise list, including loads, reps, warm-ups and exercise notes. Choose it at the top of the editor and expand **Manage template** to update, copy or delete it. Alternatively choose **Previous workouts** or **Duplicate** in an activity. Previous workouts omit notes. Neither path copies actual effort ratings or journals. Templates alone never count as training.
+
+**Strength → Progress** groups exercises by name, ignoring case, underscores and extra spaces. Use consistent names for distinct variants. Select a measure to see history and open **Personal records** for the heaviest recorded set, most bodyweight reps in a set and highest eligible estimate for that exercise. Each record links to the activity. **Efficiency** compares loads at a fixed rep count.
+
+- Working sets and reps exclude marked warm-ups. Bodyweight contributes to both but adds no external load. Volume sums kg × reps. An unknown external load or rep count makes that total unavailable. Period and weekly volume sum sessions with usable totals. A session with only bodyweight work has no external volume.
+- Estimated 1RM uses the [Epley formula](https://www.rcp.ac.uk/media/j1llw4ul/pr_faqs_v51_aug_2025.pdf#page=18), weight × (1 + reps / 30). Garmin Lab limits estimates to weighted working sets of 2–10 reps rated RPE 9–10 or RIR 0–1. Session RPE is independent. Estimates are displayed separately from actual lifts.
 
 ## Synchronization
 
@@ -64,7 +83,7 @@ The backend runs one sync at startup and every hour while the application is ope
 | Swimming | Active seconds per 100 m for sets with the same distance, stroke, pool length and preceding rest band. Opening sets form their own group. | Same conditions, plus two-stroke bands of average strokes per length. Mean [SWOLF](https://support.garmin.com/en-US/?faq=z7QHGpBDDH7wDJsSKjxRi9) combines seconds and strokes per length. |
 | Cycling | Highest time-weighted watts per ride over 5, 20 and 60 continuous minutes, separated by ride type. Measured zeros count. | Watts in steady five-minute blocks at similar heart rates. |
 | Running | Fastest continuous 5 and 10 km per run. Start at recorded samples and interpolate the finish. Group by type and whole-run ascent per km (under 5, 5 to under 15, 15 or more, unknown or indoor). | Pace in steady five-minute blocks at similar heart rates. Outdoor blocks require elevation, absolute net grade at most 1% and absolute grade at most 3% each minute. |
-| Strength | Working sets, reps and sum of kg × reps per exact recorded exercise variant per session. Totals require complete reps. Volume requires a positive weight for every set. | Recorded weight at the same exercise and rep count. Bodyweight, range of motion and technique can vary. |
+| Strength | Working sets, reps, external volume and eligible 1RM estimates per exercise per session. | Recorded weight at the same exercise and rep count. Range of motion and technique can vary. |
 
 Only complete pool lengths qualify. Mixed strokes, drills, unknown strokes and uncertain breaks are excluded. Prior recorded idle time is grouped at upper limits of 15, 30, 60 and 120 seconds. Sets with longer rests or timing discrepancies over two seconds between lengths or across a rest are skipped. A moving-time fallback can support an activity summary but cannot establish sets.
 
@@ -90,11 +109,14 @@ In **Activities**, choose Swimming and open a session. Active pace, speed and th
 
 Everything is served by one FastAPI process on loopback. Use one process and one user. This is a local, unauthenticated application. Do not bind it to a public interface, forward the port or share the computer with untrusted users. Host and origin checks, a custom write header, same-origin content policy and disabled access logs reduce exposure. Fonts are bundled locally. No remote analytics, maps, file imports, other data providers or AI processing are included. Permission for AI use under the Personal API terms has not been established.
 
-`private/lab.sqlite3` includes **sensitive health records, account metadata, original files and GPS coordinates**. The database is protected by file permissions and is not encrypted by the app. Use disk encryption and protect any backups. Stop the app before copying the whole private directory, including SQLite sidecars. Keep backups outside the repository. The frontend receives selected measurements and local plans, never credentials, raw responses, archives or coordinates. Git ignores the database, private directory, exports, credentials, text files, caches and build output. Never force-add these files.
+`private/lab.sqlite3` includes **sensitive health records, personal notes, account metadata, original files and GPS coordinates**. The database is protected by file permissions and is not encrypted by the app. Use disk encryption and protect any backups. Stop the app before copying the whole private directory, including SQLite sidecars. Keep backups outside the repository. The frontend receives selected measurements and local entries, never credentials, raw responses, archives or coordinates. Journal content loads only when opened. Git ignores the database, private directory, exports, credentials, text files, caches and build output. Never force-add these files.
+
+**Upgrading** requires only a restart with the updated code. Startup adds `manual_strength`, `strength_entries`, `strength_templates`, `journals` and the read-only `training_sessions` view if absent. Existing tables stay intact. Local data uses independent manual IDs or the Garmin activity ID and session index. Garmin imports can replace normalized sessions without deleting local entries. The view selects a single effective exercise list per session. Settings continues to report Garmin import coverage only.
 
 ## Code and verification
 
 - `garmin_lab/garmin.py`, `activities.py`, `health.py` and `fit.py` isolate the provider and parsing. `sync.py` manages the background thread.
+- `local.py` validates and saves local strength and journal entries. `strength.py` calculates effective sets, volume, estimates and records. `tests/test_local.py` covers upgrades, reimports, linking, validation, history and deletion against temporary databases.
 - `db.py` owns SQLite tables. `metrics.py` uses NumPy and Pandas for weekly analysis. `review.py`, `comparison.py` and `efficiency.py` calculate the three performance views from normalized records. `planning.py` validates athlete settings and plans. `api.py` exposes the local API and built application.
 - `web/src` contains React and TypeScript views, Tailwind styling and Recharts. The built UI is served from `web/dist`. For frontend development run `pnpm --dir web dev` with the backend running. Vite proxies local API requests.
 

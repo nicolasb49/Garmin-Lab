@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import db
+from . import db, local, strength
 from .activities import refresh_analysis
 from .comparison import compare, selected_sessions
 from .garmin import ROOT
@@ -38,6 +38,7 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(local.router)
 app.add_middleware(
     TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]"]
 )
@@ -66,16 +67,22 @@ async def local_only(request: Request, call_next):
 
 
 def sessions(conn, profile):
-    rows = conn.execute("""SELECT s.id,s.name,s.start,s.sport,s.duration,s.distance,s.stats,s.histogram,g.fit_status
-        FROM sessions s JOIN sources g ON s.source=g.id ORDER BY start DESC""")
+    rows = conn.execute("""SELECT id,name,start,sport,duration,distance,stats,histogram,fit_status,origin,
+        exercises, CASE WHEN sport='strength' THEN laps END AS strength_laps
+        FROM training_sessions ORDER BY start DESC""")
     for row in rows:
         rec = dict(row)
+        sets = rec.pop("exercises")
+        laps = rec.pop("strength_laps")
+        stats = json.loads(rec.pop("stats"))
+        if rec["sport"] == "strength":
+            strength.summary(sets, laps, stats)
         rec.update(
             calculate(
                 rec["sport"],
                 rec["duration"],
                 rec["distance"],
-                json.loads(rec.pop("stats")),
+                stats,
                 json.loads(rec.pop("histogram")),
                 profile,
             )
@@ -127,11 +134,16 @@ def comparisons(
     today = date.today()
     start = today - timedelta(weeks=int(weeks) - 1, days=today.weekday())
     with db.connect() as conn:
-        return compare(
+        result = compare(
             selected_sessions(conn, sport, start, today),
             mode == "efficiency",
             match_temperature,
         )
+        if sport == "strength" and mode == "progress":
+            result["records"] = strength.records(
+                selected_sessions(conn, sport, date.min, today)
+            )
+        return result
 
 
 @app.get("/api/trends")
@@ -153,11 +165,11 @@ def trends(
 def activity(session_id: str):
     with db.connect() as conn:
         row = conn.execute(
-            "SELECT series,laps FROM sessions WHERE id=?", (session_id,)
+            "SELECT series,laps FROM training_sessions WHERE id=?", (session_id,)
         ).fetchone()
         if not row:
             raise HTTPException(404, "Session not found")
-        series = json.loads(zlib.decompress(row["series"]))
+        series = json.loads(zlib.decompress(row["series"])) if row["series"] else []
         return {"series": series, "laps": json.loads(row["laps"])}
 
 

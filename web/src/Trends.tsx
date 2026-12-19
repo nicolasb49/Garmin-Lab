@@ -73,7 +73,7 @@ export function WeeklyTrends({
   const swimming = sport === "swimming";
   const keys =
     sport === "strength"
-      ? ["sets", "reps", "duration", "hr"]
+      ? ["sets", "reps", "volume", "duration", "hr"]
       : sport === "cycling"
         ? ["distance", "power", "kph", "duration", "hr", "vo2"]
         : swimming
@@ -102,6 +102,12 @@ export function WeeklyTrends({
         lineColor={color(sport)}
       />
       <small>Weeks start on Monday and include the current week so far.</small>
+      {sport === "strength" && (
+        <small>
+          Volume counts external weight × reps for sessions with complete loads.
+          Warm-ups and bodyweight sets add no external weight.
+        </small>
+      )}
       <details>
         <summary>Heart rate zones</summary>
         {!profile.zones.length ? (

@@ -1,3 +1,4 @@
+import type { EditorRequest, Lift } from "./strength";
 export type Profile = {
   name: string;
   focus: string;
@@ -31,6 +32,8 @@ export type Activity = {
   sport: string;
   name: string;
   fit_status: string;
+  origin: "garmin" | "enriched" | "manual";
+  volume?: number | null;
   duration?: number;
   distance?: number;
   hr?: number;
@@ -121,6 +124,7 @@ export type Status = {
   feeds: { kind: string; windows: number; checked: string }[];
 };
 export type Actions = {
+  logStrength: (request: EditorRequest) => void;
   edit: (plan: Plan) => void;
   open: (activities: Activity[]) => void;
   go: (page: string) => void;
@@ -137,6 +141,12 @@ export const colors: Record<string, string> = {
   other: "#75859c",
   triathlon: "#b77916",
 };
+export const originLabel = (activity: Pick<Activity, "origin">) =>
+  activity.origin === "manual"
+    ? "Manual"
+    : activity.origin === "enriched"
+      ? "Garmin + local sets"
+      : "Garmin";
 export const color = (key: string) => colors[key] ?? colors.other;
 export const label = (key: string) =>
   key.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
@@ -194,6 +204,18 @@ export const num = (v?: number | null, unit = "", digits = 0) =>
   v == null
     ? "—"
     : v.toLocaleString("en-GB", { maximumFractionDigits: digits }) + unit;
+export function setText(s: Lift) {
+  const load = s.bodyweight ? "BW" : s.weight ? num(s.weight, " kg", 3) : "";
+  const effort =
+    s.rpe != null ? "RPE " + s.rpe : s.rir != null ? s.rir + " RIR" : "";
+  return [
+    s.warmup ? "Warm-up" : "",
+    load ? load + " × " + num(s.reps) : num(s.reps, " reps"),
+    effort,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 export function duration(sec?: number | null) {
   if (sec == null) return "—";
   let min = Math.round(sec / 60);

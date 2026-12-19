@@ -145,6 +145,7 @@ def weekly(sessions, days, sport, weeks, today):
                 "kph": speed * 3.6 if speed and sport == "cycling" else None,
                 "reps": total("reps"),
                 "sets": total("sets"),
+                "volume": total("volume"),
                 "sleep": avg("sleep"),
                 "hrv": avg("hrv"),
                 "resting": avg("resting"),

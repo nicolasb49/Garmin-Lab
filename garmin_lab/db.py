@@ -52,6 +52,29 @@ def init():
             item TEXT PRIMARY KEY,message TEXT NOT NULL,at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS plans(
             id INTEGER PRIMARY KEY, day TEXT NOT NULL, body TEXT NOT NULL);
+
+        -- Garmin refresh replaces sessions. Never cascade local data from them.
+        CREATE TABLE IF NOT EXISTS manual_strength(
+            id TEXT PRIMARY KEY, start TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL, duration INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS strength_entries(
+            session_id TEXT PRIMARY KEY, exercises TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS strength_templates(
+            id INTEGER PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE NOT NULL,
+            exercises TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS journals(
+            session_id TEXT PRIMARY KEY, body TEXT NOT NULL);
+
+        CREATE VIEW IF NOT EXISTS training_sessions AS
+            SELECT s.id,s.name,s.start,s.sport,s.duration,s.distance,s.stats,
+                s.histogram,s.laps,s.series,g.fit_status,e.exercises,
+                CASE WHEN e.session_id IS NULL THEN 'garmin' ELSE 'enriched' END AS origin
+            FROM sessions s JOIN sources g ON s.source=g.id
+            LEFT JOIN strength_entries e ON e.session_id=s.id AND s.sport='strength'
+            UNION ALL
+            SELECT m.id,m.name,m.start,'strength',m.duration,NULL,'{}','{}',
+                '[]',NULL,'Manual',e.exercises,'manual'
+            FROM manual_strength m JOIN strength_entries e ON e.session_id=m.id;
         """)
         DATABASE.chmod(0o600)
 
