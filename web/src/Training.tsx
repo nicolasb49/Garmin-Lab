@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { lazy, Suspense, useState, type FormEvent } from "react";
 import {
   Plus,
   Trash2,
@@ -28,9 +28,61 @@ import {
 } from "./model";
 import { Pager, PlanList, Blank, Modal } from "./components";
 
-export function Training({ activities, plans, edit, open }: View) {
-  const [cursor, setCursor] = useState(today()),
-    [month, setMonth] = useState(true);
+const VolumeChart = lazy(() => import("./VolumeChart"));
+
+function DailyVolume({
+  days,
+  activities,
+}: {
+  days: string[];
+  activities: View["activities"];
+}) {
+  const groups = new Set<string>();
+  const chart = days.map((day) => {
+    const totals: Record<string, number> = {};
+    for (const a of activities) {
+      if (!a.start.startsWith(day) || !a.duration) continue;
+      const key = sports.includes(a.sport) ? a.sport : "other";
+      totals[key] = (totals[key] ?? 0) + a.duration;
+      groups.add(key);
+    }
+    return { day, ...totals };
+  });
+  return groups.size ? (
+    <Suspense fallback={<p>Loading daily totals…</p>}>
+      <VolumeChart chart={chart} groups={[...groups]} />
+      <div className="legend">
+        {[...groups].map((sport) => (
+          <span key={sport}>
+            <i style={{ background: color(sport) }} />
+            {label(sport)}
+          </span>
+        ))}
+      </div>
+    </Suspense>
+  ) : (
+    <Blank>No timed sessions this week.</Blank>
+  );
+}
+
+export function Training({
+  activities,
+  plans,
+  edit,
+  open,
+  week,
+}: View & { week?: string }) {
+  const validWeek =
+    week &&
+    /^\d{4}-\d{2}-\d{2}$/.test(week) &&
+    Number.isFinite(Date.parse(week));
+  const [cursor, setCursor] = useState(
+      validWeek && week !== monday(today()) ? week : today(),
+    ),
+    [showVolume, setShowVolume] = useState(Boolean(validWeek)),
+    [month, setMonth] = useState(
+      () => !validWeek && !window.matchMedia("(max-width: 760px)").matches,
+    );
   const first = cursor.slice(0, 7) + "-01";
   const next = (n: number) => {
     const d = new Date(first + "T12:00");
@@ -46,7 +98,7 @@ export function Training({ activities, plans, edit, open }: View) {
   return (
     <>
       <div className="pagehead">
-        <h1>Training</h1>
+        <h1>Calendar</h1>
         <button
           className="primary"
           onClick={() => edit(create("workout", cursor))}
@@ -54,103 +106,135 @@ export function Training({ activities, plans, edit, open }: View) {
           <Plus /> Plan workout
         </button>
       </div>
-      <div className="section-title flex-wrap">
-        <Pager
-          text={
-            month
-              ? dateText(first, { month: "long", year: "numeric" })
-              : dateText(start) + " – " + dateText(last)
-          }
-          onMove={(n) => setCursor(month ? next(n) : plus(cursor, 7 * n))}
-          reset={() => setCursor(today())}
-        />
-        <div className="switch">
-          <button aria-pressed={!month} onClick={() => setMonth(false)}>
-            Week
-          </button>
-          <button aria-pressed={month} onClick={() => setMonth(true)}>
-            Month
-          </button>
+      <section className="panel planner">
+        <div className="section-title flex-wrap">
+          <Pager
+            text={
+              month
+                ? dateText(first, { month: "long", year: "numeric" })
+                : dateText(start) +
+                  " – " +
+                  dateText(last, {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })
+            }
+            onMove={(n) => setCursor(month ? next(n) : plus(cursor, 7 * n))}
+            reset={() => setCursor(today())}
+          />
+          <div className="switch">
+            <button aria-pressed={!month} onClick={() => setMonth(false)}>
+              Week
+            </button>
+            <button aria-pressed={month} onClick={() => setMonth(true)}>
+              Month
+            </button>
+          </div>
         </div>
-      </div>
-      <div className="calendarwrap">
-        <div className={"calendar " + (month ? "" : "week")}>
-          {days.slice(0, 7).map((d) => (
-            <div className="weekday" key={d}>
-              {dateText(d, { weekday: "short" })}
-            </div>
-          ))}
-          {days.map((day) => {
-            const recorded = activities.filter((a) => a.start.startsWith(day));
-            const scheduled = plans.filter(
-              (p) =>
-                p.day === day ||
-                (p.kind === "block" && p.day <= day && p.end && p.end >= day),
-            );
-            return (
-              <div
-                key={day}
-                className={
-                  "calday " +
-                  (day === today() ? "current " : "") +
-                  (month && day.slice(0, 7) !== first.slice(0, 7)
-                    ? "outside"
-                    : "")
-                }
-              >
-                <button
-                  className="dayhead"
-                  aria-label={"Plan workout on " + day}
-                  onClick={() => edit(create("workout", day))}
-                >
-                  <span>{Number(day.slice(-2))}</span>
-                  <Plus size={14} />
-                </button>
-                {scheduled.map((p) => (
-                  <button
-                    key={p.id}
-                    className="entry planned"
-                    onClick={() => edit(p)}
-                    style={{ color: color(p.sport) }}
-                  >
-                    {p.kind === "race" ? (
-                      <Flag />
-                    ) : p.kind === "block" ? (
-                      <Layers />
-                    ) : null}
-                    {p.title} {p.duration ? duration(p.duration) : ""}
-                  </button>
-                ))}
-                {recorded.map((a) => (
-                  <button
-                    key={a.id}
-                    onClick={() => open([a])}
-                    className="entry"
-                    style={{
-                      color: color(a.sport),
-                      backgroundColor: color(a.sport) + "12",
-                    }}
-                  >
-                    <Check />
-                    {a.name} · {duration(a.duration)}
-                  </button>
-                ))}
+        {!month && (
+          <details
+            className="daily-volume"
+            open={showVolume}
+            onToggle={(e) => setShowVolume(e.currentTarget.open)}
+          >
+            <summary>Daily training time</summary>
+            {showVolume && <DailyVolume days={days} activities={activities} />}
+          </details>
+        )}
+        <div className="calendarwrap">
+          <div className={"calendar " + (month ? "month" : "week")}>
+            {days.slice(0, 7).map((d) => (
+              <div className="weekday" key={d}>
+                {dateText(d, { weekday: "short" })}
               </div>
-            );
-          })}
+            ))}
+            {days.map((day) => {
+              const recorded = activities.filter((a) =>
+                a.start.startsWith(day),
+              );
+              const scheduled = plans.filter(
+                (p) =>
+                  p.day === day ||
+                  (p.kind === "block" && p.day <= day && p.end && p.end >= day),
+              );
+              return (
+                <div
+                  key={day}
+                  className={
+                    "calday " +
+                    (day === today() ? "current " : "") +
+                    (month && day.slice(0, 7) !== first.slice(0, 7)
+                      ? "outside"
+                      : "")
+                  }
+                >
+                  <button
+                    className="dayhead"
+                    aria-label={"Plan workout on " + day}
+                    onClick={() => edit(create("workout", day))}
+                  >
+                    <span>{Number(day.slice(-2))}</span>
+                    <span className="agenda-weekday">
+                      {dateText(day, { month: "short" })} ·{" "}
+                      {dateText(day, { weekday: "long" })}
+                    </span>
+                    <Plus size={14} />
+                  </button>
+                  {scheduled.map((p) => (
+                    <button
+                      key={p.id}
+                      className="entry planned"
+                      onClick={() => edit(p)}
+                      style={{
+                        color:
+                          "color-mix(in srgb," +
+                          color(p.sport) +
+                          " 68%, #142238)",
+                      }}
+                    >
+                      {p.kind === "race" ? (
+                        <Flag />
+                      ) : p.kind === "block" ? (
+                        <Layers />
+                      ) : null}
+                      {p.title} {p.duration ? duration(p.duration) : ""}
+                    </button>
+                  ))}
+                  {recorded.map((a) => (
+                    <button
+                      key={a.id}
+                      onClick={() => open([a])}
+                      className="entry"
+                      style={{
+                        color:
+                          "color-mix(in srgb," +
+                          color(a.sport) +
+                          " 68%, #142238)",
+                        backgroundColor: color(a.sport) + "12",
+                      }}
+                    >
+                      <Check />
+                      {a.name} · {duration(a.duration)}
+                    </button>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
         </div>
-      </div>
-      <div className="legend mt-4">
-        <span>
-          <Check size={14} />
-          Completed
-        </span>
-        <span>
-          <span className="dash" />
-          Planned
-        </span>
-      </div>
-      <section>
+        <div className="legend mt-4">
+          <span>
+            <Check size={14} />
+            Completed
+          </span>
+          <span>
+            <span className="dash" />
+            Planned
+          </span>
+        </div>
+      </section>
+      <section className="panel season">
         <div className="section-title flex-wrap">
           <h2>Season plan</h2>
           <div className="flex gap-2">

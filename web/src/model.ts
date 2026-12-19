@@ -127,13 +127,15 @@ export type Actions = {
 };
 export type View = Log & Actions;
 export const sports = ["swimming", "cycling", "running", "strength"];
+export const sportName = (sport: string) =>
+  sport === "strength" ? "Strength Training" : label(sport);
 export const colors: Record<string, string> = {
-  swimming: "#60c6ff",
-  cycling: "#c5ef66",
-  running: "#ff9166",
-  strength: "#b39af8",
-  other: "#8d9ba4",
-  triathlon: "#f3d16b",
+  swimming: "#2979eb",
+  cycling: "#0aa787",
+  running: "#f18341",
+  strength: "#8b64dd",
+  other: "#75859c",
+  triathlon: "#b77916",
 };
 export const color = (key: string) => colors[key] ?? colors.other;
 export const label = (key: string) =>
@@ -219,6 +221,84 @@ export const pace = (a: Activity) =>
     : a.kph
       ? num(a.kph, " km/h", 1)
       : num(a.reps, " reps");
+
+// Match metrics.weekly across the entire range. Missing measurements are
+// excluded per metric, so a session without distance can still add time.
+export function sportMetrics(sport: string, rows: Activity[]) {
+  const swimming = sport === "swimming";
+  const time = swimming ? "activeTime" : "duration";
+  function metric(name: string, value: string, count: number) {
+    return {
+      name,
+      value,
+      hint:
+        count < rows.length
+          ? count + " of " + rows.length + " sessions"
+          : undefined,
+    };
+  }
+  function total(
+    name: string,
+    field: "activeTime" | "duration" | "sets" | "reps" | "distance",
+    format: (v?: number) => string,
+  ) {
+    const values = rows.map((a) => a[field]).filter((v) => v != null);
+    return metric(name, format(sum(values)), values.length);
+  }
+  const elapsed = total(
+    swimming ? "Active swim" : "Training time",
+    time,
+    duration,
+  );
+  const sessions = metric("Sessions", num(rows.length), rows.length);
+  if (sport === "strength")
+    return [
+      elapsed,
+      total("Active sets", "sets", num),
+      total("Repetitions", "reps", num),
+      sessions,
+    ];
+
+  let seconds = 0,
+    metres = 0,
+    pairs = 0,
+    wattSeconds = 0,
+    poweredSeconds = 0,
+    powered = 0;
+  for (const a of rows) {
+    const t = a[time];
+    if (a.distance && t) {
+      metres += a.distance;
+      seconds += t;
+      pairs++;
+    }
+    if (sport === "cycling" && a.power != null && a.duration) {
+      wattSeconds += a.power * a.duration;
+      poweredSeconds += a.duration;
+      powered++;
+    }
+  }
+  const speed =
+    sport === "cycling"
+      ? metric(
+          "Avg speed",
+          seconds ? num((3.6 * metres) / seconds, " km/h", 1) : "—",
+          pairs,
+        )
+      : metric(
+          swimming ? "Active pace" : "Avg pace",
+          metres
+            ? clock((seconds * (swimming ? 100 : 1000)) / metres) +
+                (swimming ? " /100 m" : " /km")
+            : "—",
+          pairs,
+        );
+  const output = poweredSeconds
+    ? metric("Avg power", num(wattSeconds / poweredSeconds, " W"), powered)
+    : sessions;
+  return [elapsed, total("Distance", "distance", dist), speed, output];
+}
+
 export async function api<T>(
   url: string,
   method = "GET",

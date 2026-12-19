@@ -11,23 +11,25 @@
   flex-wrap: wrap;
 }
 .analysis-nav {
-  gap: 28px;
+  flex-wrap: nowrap;
+  gap: clamp(12px, 3vw, 34px);
   border-bottom: 1px solid var(--line);
-  margin-bottom: 28px;
+  margin-bottom: 22px;
 }
-.analysis-nav button {
+.analysis-nav a {
+  white-space: nowrap;
+  text-align: center;
   color: var(--muted);
   font-size: 14px;
   font-weight: 560;
   padding: 0 2px 14px;
   border-bottom: 2px solid transparent;
 }
-.analysis-nav button[aria-pressed="true"] {
-  color: var(--bright);
-  border-color: var(--lime);
+.analysis-nav a[aria-current] {
+  color: var(--accent);
+  border-color: var(--accent);
 }
-.review-range,
-.analysis-controls {
+.review-range {
   justify-content: space-between;
 }
 .review-range label,
@@ -51,8 +53,7 @@
   font-size: 12px;
   white-space: nowrap;
 }
-.review-grid > section,
-.heat-section {
+.panel > .review-grid > section {
   border-top: 1px solid var(--line);
   margin-top: 24px;
   padding-top: 24px;
@@ -78,7 +79,7 @@
   display: flex;
   border-radius: 4px;
   overflow: hidden;
-  background: #272c2e;
+  background: #e7ebf3;
   margin: 27px 0 24px;
 }
 .heat-grid {
@@ -110,30 +111,31 @@
   border-radius: 2px;
   margin-right: 6px;
 }
+
 .level-0 {
-  background: transparent;
-  border: 1px dashed #51595e;
-  color: #a6acaf;
+  background: white;
+  border: 1px dashed #b6c2d2;
+  color: var(--muted);
 }
 .level-1 {
-  background: #282e31;
-  color: #c0c6c8;
+  background: #f0f3f8;
+  color: var(--muted);
 }
 .level-2 {
-  background: #365953;
-  color: #f1faf3;
+  background: #c9e2ff;
+  color: #113e6c;
 }
 .level-3 {
-  background: #609d7e;
-  color: #0b1413;
+  background: #8bbefd;
+  color: #132f54;
 }
 .level-4 {
-  background: #9cd77f;
-  color: #142017;
+  background: #356fcb;
+  color: white;
 }
 .level-5 {
-  background: var(--lime);
-  color: #18210e;
+  background: #1b4184;
+  color: white;
 }
 .heat-focus {
   margin-top: 12px;
@@ -150,12 +152,6 @@
   }
 }
 @media (max-width: 600px) {
-  .analysis-nav {
-    gap: 20px;
-  }
-  .analysis-nav button {
-    font-size: 13px;
-  }
   .heat {
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
@@ -167,16 +163,7 @@
     font-size: 11px;
   }
 }
-nav.analysis-nav {
-  height: auto;
-  overflow: visible;
-}
-.sport-tabs {
-  margin-top: -6px;
-}
-.compare-view {
-  padding-top: 24px;
-}
+
 .analysis-controls {
   justify-content: flex-start;
   gap: 18px;
@@ -203,7 +190,7 @@ nav.analysis-nav {
   align-items: center;
 }
 .chart-key b {
-  color: #f4f4ef;
+  color: var(--bright);
 }
 .effort-chart {
   padding: 18px 18px 14px;
@@ -216,9 +203,9 @@ nav.analysis-nav {
 }
 .effort-tooltip {
   border-radius: 8px;
-  border: 1px solid #444d52;
+  border: 1px solid var(--line);
   padding: 12px;
-  background: #1f2426;
+  background: white;
 }
 .match-info {
   margin-top: 14px;
@@ -238,17 +225,6 @@ nav.analysis-nav {
   background: var(--bg);
   z-index: 1;
   padding-top: 9px;
-}
-.compare-view > section {
-  margin-top: 26px;
-}
-.weekly-context > summary {
-  font-size: 16px;
-  letter-spacing: -0.02em;
-  color: var(--bright);
-}
-.weekly-context section {
-  color: var(--bright);
 }
 @media (max-width: 700px) {
   .analysis-metrics {
@@ -283,7 +259,7 @@ nav.analysis-nav {
   max-width: 100%;
 }
 .matched-list td button:hover {
-  color: var(--lime);
+  color: var(--accent);
 }
 .matched-list + small {
   margin-top: 12px;
@@ -311,5 +287,48 @@ nav.analysis-nav {
   }
   .halves td button small {
     white-space: normal;
+  }
+}
+
+.trend .chart {
+  height: 300px;
+}
+.daily-records {
+  max-height: 460px;
+}
+.daily-records th {
+  position: sticky;
+  top: 0;
+  background: white;
+}
+.review-detail h2 {
+  color: var(--bright);
+}
+@media (max-width: 600px) {
+  .analysis-nav {
+    justify-content: space-between;
+    gap: 4px;
+    margin-bottom: 16px;
+  }
+  .analysis-nav a {
+    padding: 0 0 10px;
+    font-size: clamp(11px, 3vw, 13px);
+  }
+  .analysis-metrics .metric strong {
+    font-size: 17px;
+  }
+  .review-metrics .metric small {
+    white-space: normal;
+  }
+  .trend .chart {
+    height: 220px;
+  }
+  .zone.review-zone {
+    grid-template-columns: 34px minmax(0, 1fr) 50px 52px 44px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .review-zone b {
+    font-size: 11px;
   }
 }

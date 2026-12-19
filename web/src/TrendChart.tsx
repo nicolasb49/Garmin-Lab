@@ -1,0 +1,158 @@
+import { useState } from "react";
+import { num, clock, duration, dist, dateText } from "./model";
+import { axis, grid, tooltip, Blank } from "./components";
+import {
+  CartesianGrid,
+  ComposedChart,
+  Bar,
+  Line,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+} from "recharts";
+export type Point = { day: string; [key: string]: string | number | null };
+const names: Record<string, string> = {
+  duration: "Training time",
+  distance: "Distance",
+  hr: "Heart rate · bpm",
+  pace: "Pace · min/km",
+  swimPace: "Active pace · min/100 m",
+  swimSpeed: "Active speed · m/s",
+  activeTime: "Active swim",
+  restTime: "Rest & pauses",
+  elapsedTime: "Elapsed time",
+  kph: "Speed · km/h",
+  power: "Power · W",
+  count: "Sessions",
+  sets: "Sets",
+  reps: "Reps",
+  load: "Zone load · AU",
+  garminLoad: "Garmin load",
+  sleep: "Sleep",
+  battery: "Body Battery",
+  hrv: "Overnight HRV · ms",
+  resting: "Resting HR · bpm",
+  vo2: "VO₂ max · estimated",
+};
+const fmt = (key: string, n: number) =>
+  ["duration", "sleep", "activeTime", "elapsedTime", "restTime"].includes(key)
+    ? duration(n)
+    : key === "distance"
+      ? dist(n)
+      : key === "pace" || key === "swimPace"
+        ? clock(n)
+        : num(n, "", key === "swimSpeed" ? 2 : 1);
+export default function TrendChart({
+  data,
+  title,
+  keys,
+  lineColor,
+  daily = false,
+}: {
+  daily?: boolean;
+  data: Point[];
+  title: string;
+  keys: string[];
+  lineColor: string;
+}) {
+  const [chosen, setChosen] = useState("");
+  const present = keys.filter((k) => data.some((d) => d[k] != null));
+  const key = present.includes(chosen) ? chosen : present[0];
+  const bars = [
+    "duration",
+    "activeTime",
+    "elapsedTime",
+    "restTime",
+    "distance",
+    "load",
+    "garminLoad",
+    "sets",
+    "count",
+    "reps",
+  ].includes(key);
+  return (
+    <section className="trend">
+      <div className="section-title flex-wrap">
+        <h2>{title}</h2>
+        {key && (
+          <select
+            aria-label={title}
+            value={key}
+            onChange={(e) => setChosen(e.target.value)}
+          >
+            {present.map((k) => (
+              <option key={k} value={k}>
+                {names[k]}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      {!key ? (
+        <Blank>No measurements in this period.</Blank>
+      ) : (
+        <div className="chart">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart
+              data={data}
+              margin={{ top: 8, right: 18, bottom: 3, left: 3 }}
+            >
+              <XAxis
+                {...axis}
+                dataKey="day"
+                tickFormatter={(v) =>
+                  dateText(
+                    v,
+                    data.length > 52
+                      ? { month: "short", year: "2-digit" }
+                      : undefined,
+                  )
+                }
+                minTickGap={18}
+              />
+              <YAxis
+                {...axis}
+                domain={bars ? [0, "auto"] : ["auto", "auto"]}
+                reversed={key === "pace" || key === "swimPace"}
+                allowDecimals={!["count", "reps", "sets"].includes(key)}
+                width={70}
+                tickFormatter={(v) => fmt(key, v)}
+              />
+              <CartesianGrid {...grid} />
+              <Tooltip
+                {...tooltip}
+                labelFormatter={(v) =>
+                  (daily ? "" : "Week of ") +
+                  dateText(String(v), {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })
+                }
+                formatter={(v) => [fmt(key, Number(v)), names[key]]}
+              />
+              {bars ? (
+                <Bar
+                  dataKey={key}
+                  fill={lineColor}
+                  radius={[4, 4, 0, 0]}
+                  maxBarSize={38}
+                  isAnimationActive={false}
+                />
+              ) : (
+                <Line
+                  dataKey={key}
+                  stroke={lineColor}
+                  strokeWidth={2}
+                  dot={{ r: 2 }}
+                  isAnimationActive={false}
+                />
+              )}
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+    </section>
+  );
+}

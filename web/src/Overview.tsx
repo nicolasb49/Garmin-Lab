@@ -1,29 +1,14 @@
 import { useState } from "react";
 import {
-  BarChart,
-  ResponsiveContainer,
-  Bar,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-  Tooltip,
-  LineChart,
-  Line,
-} from "recharts";
-import {
   ArrowRight,
-  CalendarDays,
-  HeartPulse,
-  Moon,
-  Activity,
-  BatteryMedium,
-  Flag,
+  ChartNoAxesCombined,
   Plus,
+  ChevronRight,
 } from "lucide-react";
 import {
   type View,
-  type Day,
   type Status,
+  type Activity,
   plus,
   monday,
   dateText,
@@ -37,333 +22,180 @@ import {
   num,
   sum,
 } from "./model";
-import {
-  ActivityTable,
-  PlanList,
-  Blank,
-  Metric,
-  Pager,
-  axis,
-  grid,
-  tooltip,
-} from "./components";
+import { Metric, Pager, SessionsAndPlans, Blank } from "./components";
+import { Recovery } from "./Recovery";
 
-const vitals = [
-  ["sleep", "Sleep", Moon, "#b39af8", ""],
-  ["hrv", "Overnight HRV", Activity, "#c5ef66", " ms"],
-  ["resting", "Resting HR", HeartPulse, "#ff9166", " bpm"],
-  ["battery", "Body Battery", BatteryMedium, "#60c6ff", ""],
-] as const;
-function Recovery({ days }: { days: Day[] }) {
-  const day = days.find((d) => d.day === today());
-  const series = Array.from(
-    { length: 14 },
-    (_, i) => days.find((d) => d.day === plus(today(), i - 13)) ?? {},
-  );
+function TrainingWeek({ activities, plans }: View) {
+  const [selected, setSelected] = useState("");
+  const current = monday(today());
+  const week = selected || current;
+  const latest = activities[0] && monday(activities[0].start.slice(0, 10));
+  const end = plus(week, 6);
+  const inWeek = (day: string) => day >= week && day <= end;
+  const rows = activities.filter((a) => inWeek(a.start.slice(0, 10)));
+  const planned = plans.filter((p) => p.kind === "workout" && inWeek(p.day));
+  const time = (sessions: Activity[]) => sum(sessions.map((a) => a.duration));
+  const total = time(rows);
+  const groups = [...sports, "other"]
+    .map((sport) => {
+      const sessions = rows.filter((a) =>
+        sport === "other" ? !sports.includes(a.sport) : a.sport === sport,
+      );
+      return { sport, count: sessions.length, seconds: time(sessions) };
+    })
+    .filter((g) => g.sport !== "other" || g.count);
+  const timed = groups.filter((g) => g.seconds);
+  const load = rows.filter((a) => a.garminLoad != null);
+  const showYear =
+    week.slice(0, 4) !== today().slice(0, 4) ||
+    end.slice(0, 4) !== today().slice(0, 4);
   return (
-    <section>
+    <section className="panel training-week">
       <div className="section-title">
-        <h2>Recovery</h2>
-        <span className="eyebrow">Today</span>
+        <h2>Training week</h2>
+        <Pager
+          text={
+            dateText(week) +
+            " – " +
+            dateText(end) +
+            (showYear ? " " + end.slice(0, 4) : "")
+          }
+          onMove={(n) => setSelected(plus(week, n * 7))}
+          reset={week !== current ? () => setSelected("") : undefined}
+        />
       </div>
-      <div className="vitals">
-        {vitals.map(([k, name, Icon, c, unit]) => (
-          <div key={k}>
-            <div className="flex items-center gap-2">
-              <Icon size={15} color={c} />
-              {name}
-            </div>
-            <div className="flex items-end justify-between gap-2 mt-2">
-              <strong>
-                {k === "sleep" ? duration(day?.sleep) : num(day?.[k], unit)}
-              </strong>
-              {series.some((d) => k in d) && (
-                <div className="spark">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={series}>
-                      <YAxis hide domain={["auto", "auto"]} />
-                      <Line
-                        isAnimationActive={false}
-                        type="linear"
-                        dataKey={k}
-                        stroke={c}
-                        strokeWidth={1.6}
-                        dot={false}
+      {rows.length ? (
+        <>
+          <div className="week-content">
+            <a className="time-ring" href={"#training/" + week}>
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                {!total ? (
+                  <circle cx="60" cy="60" r="52" stroke="var(--line)" />
+                ) : (
+                  timed.map(({ sport, seconds }, index) => {
+                    const span = (seconds! / total) * 100;
+                    const start =
+                      (timed
+                        .slice(0, index)
+                        .reduce((n, g) => n + g.seconds!, 0) /
+                        total) *
+                      100;
+                    const gap = timed.length > 1 ? Math.min(0.65, span / 2) : 0;
+                    return (
+                      <circle
+                        key={sport}
+                        pathLength="100"
+                        cx="60"
+                        cy="60"
+                        r="52"
+                        stroke={color(sport)}
+                        strokeDasharray={`${span - gap} ${100 - span + gap}`}
+                        strokeDashoffset={-start - gap / 2}
                       />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
+                    );
+                  })
+                )}
+              </svg>
+              <span>Training time</span>
+              <strong>{duration(total)}</strong>
+              <span className="day-link">
+                By day <ChevronRight size={13} />
+              </span>
+            </a>
+            <div className="week-list">
+              {groups.map(({ sport, count, seconds }) => (
+                <a
+                  key={sport}
+                  href={sport === "other" ? "#activities" : "#" + sport}
+                >
+                  <i style={{ background: color(sport) }} />
+                  <b>{label(sport)}</b>
+                  <span>
+                    {count} {count === 1 ? "session" : "sessions"}
+                  </span>
+                  <b>{duration(seconds)}</b>
+                  <ChevronRight size={15} />
+                </a>
+              ))}
             </div>
           </div>
-        ))}
-      </div>
-      <small>
-        {day
-          ? "Garmin estimates · 14-day trends"
-          : "No recovery readings for today."}
-      </small>
+          <div className="week-totals metrics">
+            <Metric name="Sessions" value={num(rows.length)} />
+            <Metric
+              name="Distance"
+              value={dist(sum(rows.map((a) => a.distance)))}
+            />
+            <Metric
+              name="Garmin load"
+              value={num(sum(load.map((a) => a.garminLoad)))}
+              hint={
+                load.length !== rows.length
+                  ? load.length + " of " + rows.length + " sessions"
+                  : undefined
+              }
+            />
+          </div>
+          {rows.some((a) => a.duration == null) && (
+            <small>Time excludes sessions with missing duration.</small>
+          )}
+        </>
+      ) : (
+        <Blank>
+          <span className="block">No recorded sessions this week.</span>
+          {latest && latest !== week && (
+            <button className="link mt-3" onClick={() => setSelected(latest)}>
+              Last active week <ArrowRight />
+            </button>
+          )}
+        </Blank>
+      )}
+      {!!planned.length && (
+        <a className="planned-time link" href={"#training/" + week}>
+          {duration(sum(planned.map((p) => p.duration)))} planned this week{" "}
+          <ArrowRight />
+        </a>
+      )}
     </section>
   );
 }
-export function Overview({
-  activities,
-  plans,
-  days,
-  go,
-  edit,
-  open,
-  status,
-}: View & { status: Status }) {
-  const [week, setWeek] = useState(monday(today()));
-  const end = plus(week, 6),
-    weekdays = Array.from({ length: 7 }, (_, i) => plus(week, i));
-  const rows = activities.filter((a) =>
-    weekdays.includes(a.start.slice(0, 10)),
-  );
-  const upcoming = plans
-    .filter((p) => p.kind === "workout" && p.day >= today())
-    .slice(0, 4);
-  const races = plans
-    .filter((p) => p.kind === "race" && p.day >= today())
-    .slice(0, 3);
-  const groups = [...sports, "other"].filter(
-    (k) => k !== "other" || rows.some((a) => !sports.includes(a.sport)),
-  );
-  const chart = weekdays.map((day) => {
-    const a = rows.filter((s) => s.start.startsWith(day));
-    return {
-      day,
-      ...Object.fromEntries(
-        groups.map((k) => [
-          k,
-          sum(
-            a
-              .filter((s) =>
-                k === "other" ? !sports.includes(s.sport) : s.sport === k,
-              )
-              .map((s) => s.duration),
-          ),
-        ]),
-      ),
-    };
-  });
-  const daily = activities.filter((a) => a.start.startsWith(today()));
-  const planned = plans.filter(
-    (p) => p.kind === "workout" && weekdays.includes(p.day),
-  );
-  const load = sum(rows.map((a) => a.garminLoad));
+
+export function Overview({ status, ...view }: View & { status: Status }) {
   return (
     <>
       <div className="pagehead">
         <div>
-          <p className="eyebrow flex gap-2 items-center">
-            <CalendarDays size={14} />
+          <h1>Overview</h1>
+          <p>
             {dateText(today(), {
               weekday: "long",
               day: "numeric",
               month: "long",
+              year: "numeric",
             })}
           </p>
-          <h1>Overview</h1>
         </div>
-        <button className="primary" onClick={() => edit(create("workout"))}>
-          <Plus />
-          Plan workout
-        </button>
+        <div className="actions">
+          <a className="secondary" href="#review">
+            <ChartNoAxesCombined />
+            Training review
+          </a>
+          <button
+            className="primary"
+            onClick={() => view.edit(create("workout"))}
+          >
+            <Plus /> Plan workout
+          </button>
+        </div>
       </div>
       {!status.configured && (
-        <button className="notice" onClick={() => go("Settings")}>
-          Connect Garmin in Settings to start syncing <ArrowRight />
-        </button>
+        <a className="notice" href="#settings">
+          Connect Garmin in Settings to start syncing <ArrowRight size={16} />
+        </a>
       )}
-      <div className="split">
-        <div className="min-w-0">
-          <section className="weekly">
-            <div className="section-title">
-              <h2>Training week</h2>
-              <Pager
-                text={dateText(week) + " – " + dateText(end)}
-                onMove={(n) => setWeek(plus(week, n * 7))}
-                reset={
-                  week !== monday(today())
-                    ? () => setWeek(monday(today()))
-                    : undefined
-                }
-              />
-            </div>
-            <div className="metrics">
-              <Metric
-                name="Training time"
-                value={duration(sum(rows.map((a) => a.duration)))}
-              />
-              <Metric
-                name="Distance"
-                value={dist(sum(rows.map((a) => a.distance)))}
-              />
-              <Metric name="Sessions" value={rows.length || "—"} />
-              <Metric
-                name="Garmin load"
-                value={num(load)}
-                hint={
-                  load != null
-                    ? "Estimated · " +
-                      rows.filter((a) => a.garminLoad != null).length +
-                      "/" +
-                      rows.length
-                    : "No estimate"
-                }
-              />
-            </div>
-            <div className="chart weeklychart">
-              {!rows.length ? (
-                <div className="weekempty">
-                  <Blank>
-                    {status.running
-                      ? "Syncing activity history…"
-                      : "No recorded sessions this week."}
-                  </Blank>
-                  <div className="weeklabels">
-                    {weekdays.map((d) => (
-                      <span key={d}>{dateText(d, { weekday: "short" })}</span>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={chart}
-                    margin={{ top: 10, left: -8, right: 4, bottom: 3 }}
-                  >
-                    <CartesianGrid {...grid} />
-                    <XAxis
-                      dataKey="day"
-                      {...axis}
-                      tickFormatter={(d) => dateText(d, { weekday: "short" })}
-                    />
-                    <YAxis
-                      {...axis}
-                      width={54}
-                      tickFormatter={(s) => duration(s)}
-                    />
-                    <Tooltip
-                      {...tooltip}
-                      labelFormatter={(d) => dateText(String(d))}
-                      formatter={(v, k) => [
-                        duration(Number(v)),
-                        label(String(k)),
-                      ]}
-                    />
-                    {groups.map((k) => (
-                      <Bar
-                        key={k}
-                        dataKey={k}
-                        stackId="t"
-                        maxBarSize={44}
-                        radius={4}
-                        fill={color(k)}
-                        isAnimationActive={false}
-                      />
-                    ))}
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
-            </div>
-            <div className="legend">
-              {groups.map((k) => (
-                <span key={k}>
-                  <i style={{ background: color(k) }} />
-                  {label(k)}
-                </span>
-              ))}
-              {planned.length > 0 && (
-                <span className="ml-auto">
-                  {duration(sum(planned.map((p) => p.duration)))} planned
-                </span>
-              )}
-            </div>
-          </section>
-          <section>
-            <div className="section-title">
-              <h2>Recent activities</h2>
-              <button className="link" onClick={() => go("Activities")}>
-                View all <ArrowRight />
-              </button>
-            </div>
-            {activities.length ? (
-              <ActivityTable rows={activities.slice(0, 5)} open={open} />
-            ) : (
-              <Blank>Synced sessions will appear here.</Blank>
-            )}
-          </section>
-        </div>
-        <aside>
-          <Recovery days={days} />
-          <section>
-            <div className="section-title">
-              <h2>Today</h2>
-              <span>{duration(sum(daily.map((a) => a.duration)))}</span>
-            </div>
-            {daily.length ? (
-              daily.map((a) => (
-                <button
-                  key={a.id}
-                  onClick={() => open([a])}
-                  className="listrow"
-                >
-                  <i style={{ background: color(a.sport) }} />
-                  <b className="truncate flex-1">{a.name}</b>
-                  {duration(a.duration)}
-                </button>
-              ))
-            ) : (
-              <p>No completed sessions today.</p>
-            )}
-          </section>
-          <section>
-            <div className="section-title">
-              <h2>Upcoming workouts</h2>
-              <button
-                aria-label="Open training calendar"
-                className="icon"
-                onClick={() => go("Training")}
-              >
-                <ArrowRight />
-              </button>
-            </div>
-            {upcoming.length ? (
-              <PlanList list={upcoming} edit={edit} />
-            ) : (
-              <Blank action="Plan workout" run={() => edit(create("workout"))}>
-                Your training calendar is clear.
-              </Blank>
-            )}
-          </section>
-          <section>
-            <div className="section-title">
-              <h2 className="flex items-center gap-2">
-                <Flag size={16} />
-                Race goals
-              </h2>
-              {races.length > 0 && (
-                <button
-                  className="icon"
-                  aria-label="Add race"
-                  onClick={() => edit(create("race"))}
-                >
-                  <Plus />
-                </button>
-              )}
-            </div>
-            {races.length ? (
-              <PlanList list={races} edit={edit} />
-            ) : (
-              <Blank action="Add race" run={() => edit(create("race"))}>
-                No upcoming races.
-              </Blank>
-            )}
-          </section>
-        </aside>
+      <div className="dashboard">
+        <TrainingWeek {...view} />
+        <Recovery days={view.days} />
+        <SessionsAndPlans {...view} />
       </div>
     </>
   );

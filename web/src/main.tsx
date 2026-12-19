@@ -1,6 +1,15 @@
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { RefreshCw, AlertCircle, Settings2 } from "lucide-react";
+import {
+  RefreshCw,
+  AlertCircle,
+  Settings as Cog,
+  LayoutDashboard,
+  CalendarDays,
+  Activity as Pulse,
+  CloudCheck,
+  Cloud,
+} from "lucide-react";
 import "@fontsource-variable/inter";
 import "./style.css";
 import {
@@ -10,21 +19,137 @@ import {
   type Status,
   type Log,
   today,
+  sports,
+  sportName,
+  stamp,
 } from "./model";
 import { Overview } from "./Overview";
 import { Training, Builder } from "./Training";
 import { Activities, Details } from "./Activities";
-import { Performance } from "./Performance";
+import { SportPage } from "./SportPage";
+import { SportIcon } from "./components";
+import { Review } from "./Review";
+import { RecoveryHistory } from "./Recovery";
+import "./analysis.css";
 import { Settings } from "./Settings";
 
-const pages = ["Overview", "Training", "Activities", "Performance", "Settings"];
-function locationPage() {
+const navigation = [
+  ["overview", "Overview", LayoutDashboard],
+  ["activities", "Activities", Pulse],
+  ["training", "Calendar", CalendarDays],
+] as const;
+function readRoute() {
+  const [name, tab] = location.hash.slice(1).toLowerCase().split("/");
+  // Keep old Performance bookmarks pointing to the cross-sport review.
+  const page =
+    name === "performance"
+      ? "review"
+      : [
+            ...navigation.map(([id]) => id),
+            ...sports,
+            "review",
+            "recovery",
+            "settings",
+          ].includes(name)
+        ? name
+        : "overview";
+  return { page, tab };
+}
+function Navigation({ page, status }: { page: string; status?: Status }) {
+  const current = ["review", "recovery"].includes(page) ? "overview" : page;
+  const SyncIcon = status?.running
+    ? RefreshCw
+    : status?.issues.length
+      ? AlertCircle
+      : status?.success
+        ? CloudCheck
+        : Cloud;
   return (
-    pages.find((p) => p.toLowerCase() === location.hash.slice(1)) ?? pages[0]
+    <header className="sidebar">
+      <a href="#overview" className="brand">
+        <svg viewBox="0 0 42 32" width={34} height={28} aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M1 28 16 4h8L9 28zm12 0L28 4l13 24H30l-4-7h4l-2.6-5L20 28z"
+          />
+        </svg>
+        Garmin Lab
+      </a>
+      <nav className="primary-nav" aria-label="Workspace">
+        {navigation.map(([id, name, Icon]) => (
+          <a
+            key={id}
+            href={"#" + id}
+            aria-current={current === id ? "page" : undefined}
+          >
+            <Icon />
+            {name}
+          </a>
+        ))}
+      </nav>
+      <nav className="sport-nav" aria-label="Sports">
+        <span className="eyebrow">Sports</span>
+        {sports.map((sport) => (
+          <a
+            key={sport}
+            href={"#" + sport}
+            aria-label={sportName(sport)}
+            aria-current={current === sport ? "page" : undefined}
+          >
+            <SportIcon sport={sport} />
+            {sport === "strength" ? "Strength" : sportName(sport)}
+          </a>
+        ))}
+      </nav>
+      <nav className="preferences" aria-label="Preferences">
+        <a
+          href="#settings"
+          aria-label="Settings"
+          aria-current={page === "settings" ? "page" : undefined}
+        >
+          <Cog />
+          <span>Settings</span>
+        </a>
+      </nav>
+      {status && (
+        <a
+          className="connection"
+          href="#settings"
+          aria-label="Garmin sync details"
+          title={status.phase || stamp(status.success)}
+        >
+          <SyncIcon
+            className={
+              status.running
+                ? "animate-spin"
+                : status.issues.length
+                  ? "warning"
+                  : status.success
+                    ? "connected"
+                    : ""
+            }
+          />
+          <span>
+            <b>Garmin Connect</b>
+            <small>
+              {status.running
+                ? "Syncing…"
+                : status.issues.length
+                  ? "Sync issues"
+                  : !status.configured
+                    ? "Connect account"
+                    : status.success
+                      ? "Synced " + stamp(status.success)
+                      : "Ready to sync"}
+            </small>
+          </span>
+        </a>
+      )}
+    </header>
   );
 }
 function App() {
-  const [page, setPage] = useState(locationPage),
+  const [{ page, tab }, setPage] = useState(readRoute),
     [log, setLog] = useState<Log>(),
     [status, setStatus] = useState<Status>(),
     [err, setErr] = useState("");
@@ -51,7 +176,7 @@ function App() {
       last = "",
       date = today();
     function navigate() {
-      setPage(locationPage());
+      setPage(readRoute());
       window.scrollTo(0, 0);
       edit(undefined);
       open(undefined);
@@ -87,115 +212,65 @@ function App() {
   const view = log && { ...log, edit, open, go };
   return (
     <>
-      <header>
-        <div className="shell top">
-          <a href="#overview" className="brand">
-            <svg viewBox="0 0 42 32" width={37} height={30} aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M1 28 16 4h8L9 28zm12 0L28 4l13 24H30l-4-7h4l-2.6-5L20 28z"
-              />
-            </svg>
-            Garmin <span>Lab</span>
-          </a>
-          <nav>
-            {pages.map((p) => (
-              <a
-                key={p}
-                href={"#" + p.toLowerCase()}
-                aria-current={page === p ? "page" : undefined}
-              >
-                {p}
-              </a>
-            ))}
-          </nav>
-          <div className="user">
-            {status && (
-              <button
-                className="sync"
-                onClick={() => go("Settings")}
-                title={status.phase || "Sync details"}
-              >
-                {status.running ? (
-                  <RefreshCw size={14} className="animate-spin" />
-                ) : status.issues.length ? (
-                  <AlertCircle color="#ff9669" size={15} />
-                ) : (
-                  <i className={status.success ? "ok" : ""} />
-                )}{" "}
-                {status.running
-                  ? "Syncing"
-                  : status.issues.length
-                    ? "Sync issues"
-                    : status.success
-                      ? "Synced"
-                      : status.configured
-                        ? "Ready"
-                        : "Connect"}
-              </button>
-            )}
-            <button
-              aria-label="Athlete profile"
-              className="avatar"
-              onClick={() => go("Settings")}
-            >
-              {log?.profile.name ? (
-                log.profile.name
-                  .split(/\s+/)
-                  .slice(0, 2)
-                  .map((n) => n[0])
-                  .join("")
-                  .toUpperCase()
-              ) : (
-                <Settings2 size={17} />
+      <Navigation page={page} status={status} />
+      <main>
+        <div className="shell">
+          {err && (
+            <div role="alert" className="notice">
+              {err}
+            </div>
+          )}
+          {status && view ? (
+            <>
+              {page !== "settings" &&
+                (status.issues.length > 0 ||
+                  (status.running && !view.activities.length)) && (
+                  <button className="notice" onClick={() => go("Settings")}>
+                    {status.running
+                      ? status.phase +
+                        " · " +
+                        status.activities +
+                        " activities imported"
+                      : status.issues.length + " sync issues · View details"}
+                  </button>
+                )}
+              <Suspense fallback={<p>Loading analysis…</p>}>
+                {page === "overview" && <Overview {...view} status={status} />}
+                {page === "training" && (
+                  <Training key={tab} {...view} week={tab} />
+                )}
+                {page === "activities" && (
+                  <Activities key={tab} {...view} initialSport={tab} />
+                )}
+                {page === "review" && <Review {...view} />}
+                {page === "recovery" && <RecoveryHistory {...view} />}
+                {sports.includes(page) && (
+                  <SportPage key={page} {...view} sport={page} tab={tab} />
+                )}
+                {page === "settings" && (
+                  <Settings
+                    profile={view.profile}
+                    status={status}
+                    reload={reload}
+                    sync={sync}
+                  />
+                )}
+              </Suspense>
+              {plan && (
+                <Builder
+                  initial={plan}
+                  close={() => edit(undefined)}
+                  done={reload}
+                />
               )}
-            </button>
-          </div>
+              {detail && (
+                <Details rows={detail} close={() => open(undefined)} />
+              )}
+            </>
+          ) : (
+            !err && <p className="py-12">Loading training log…</p>
+          )}
         </div>
-      </header>
-      <main className="shell">
-        {err && (
-          <div role="alert" className="notice">
-            {err}
-          </div>
-        )}
-        {status && view ? (
-          <>
-            {page !== "Settings" &&
-              (status.running || status.issues.length > 0) && (
-                <button className="notice" onClick={() => go("Settings")}>
-                  {status.running
-                    ? status.phase +
-                      " · " +
-                      status.activities +
-                      " activities imported"
-                    : status.issues.length + " sync issues · View details"}
-                </button>
-              )}
-            {page === "Overview" && <Overview {...view} status={status} />}
-            {page === "Training" && <Training {...view} />}
-            {page === "Activities" && <Activities {...view} />}
-            {page === "Performance" && <Performance {...view} />}
-            {page === "Settings" && (
-              <Settings
-                profile={view.profile}
-                status={status}
-                reload={reload}
-                sync={sync}
-              />
-            )}
-            {plan && (
-              <Builder
-                initial={plan}
-                close={() => edit(undefined)}
-                done={reload}
-              />
-            )}
-            {detail && <Details rows={detail} close={() => open(undefined)} />}
-          </>
-        ) : (
-          !err && <p className="py-12">Loading training log…</p>
-        )}
       </main>
     </>
   );

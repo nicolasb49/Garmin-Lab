@@ -22,11 +22,11 @@ No key is required to plan. To replace a key, edit the existing line and use **S
 
 | View | What you can do |
 | --- | --- |
-| Overview | Browse weeks, check today's sessions, recovery readings, plans and races, and open recent sessions. |
-| Training | Switch month or week, click a date to build a workout, and add ordered steps with minutes, repeats and targets. Click any plan to change or delete it. Add race targets with A/B/C priority or date-bounded season blocks. |
-| Activities | Filter by name, discipline or local date. Open a recording for measurements, time-series zoom, laps, lengths and sets. Select two to compare summaries and switch between their recordings. |
-| Performance | Compare two 28-day periods in Training review. Explore Progress and Efficiency by discipline over 4–104 weeks. Open Weekly totals, intensity & recovery under Progress for historical charts. |
-| Settings | Edit name, focus, FTP in watts, CSS in seconds per 100 m and five HR zone floors. Review counts, date coverage, feed checks, errors and sync progress. |
+| Overview | Browse weeks and select **By day** to open that week in Calendar. Check today's recovery against the previous 14 days. **View trends** shows daily readings, weekly averages and daily health records. **Training review** compares two 28-day periods. |
+| Activities | Filter by name, discipline or local date. Open a session for key measurements. Expand **More measurements** or **Recording and intervals** for samples, zoom, laps, lengths and sets. Select two sessions to compare. |
+| Calendar | Switch between month and week. Select a date to build a workout with ordered steps, minutes, repeats and targets. Edit or delete plans, set race priorities and schedule training blocks. Phones start in week view. |
+| Swimming, Cycling, Running and Strength | Each sport opens with a summary for the selected period, recent activities and upcoming plans. Choose **Weekly trends** for a metric or heart rate zones. Choose **Progress** or **Efficiency** for comparable efforts. The period selector covers 4–104 weeks, including the current week. |
+| Settings | Edit name, focus, FTP in watts, CSS in seconds per 100 m and five HR zone floors. Run a sync or expand the coverage, gap and feed details. |
 
 Plans stay local. The calendar displays plans separately from completed Garmin sessions. A scheduled workout never counts as completed training. Sport and threshold settings affect local calculations only. The application does not send workouts or profile changes to Garmin.
 
@@ -47,17 +47,17 @@ The backend runs one sync at startup and every hour while the application is ope
 - **Calculated** weekly volume sums available durations and distances. Running pace uses timer time per km. Swimming uses active time per 100 m. Weekly pace divides the sum of those times by the sum of the corresponding distances, including only sessions with both values. Cycling speed uses the inverse ratio in km/h. Session means for HR and power are duration-weighted for weekly trends. Health series average only available daily observations. Garmin's generic VO₂ max series appears under running and its cycling series under cycling.
 - **Manually configured** thresholds have no inferred defaults. Cycling power / FTP is average watts divided by FTP. Swim speed / CSS is CSS pace divided by recorded pace. Ratios are percentages. These comparisons do not account for terrain, current, drafting or intermittent work. Changes recalculate all history.
 - **Zone load** is a local Edwards-style estimate in arbitrary units. For each adjacent pair of unique FIT timestamps, credit the first valid HR reading for up to the next reading or session end. Ignore gaps longer than 10 seconds, HR outside 30–240 bpm and time stopped by timer events. Without timer events, pauses cannot be identified precisely. Each zone includes its lower bound. Multiply active minutes in zones 1–5 by 1–5 and sum. Below Z1 adds no load. The customizable boundaries differ from fixed maximum-HR percentages. See [training load methods and limitations](https://pmc.ncbi.nlm.nih.gov/articles/PMC12418198/). Sensor gaps lower the estimate. HR can lag intervals and does not capture strength or mechanical stress well.
-- **Garmin estimates** include Garmin load, training effect, sleep, Body Battery and VO₂ max. They are distinct from the local load scale. Sparklines cover 14 days. Recovery measures apply to the whole athlete. No composite readiness score, medical conclusion or training prescription is inferred.
+- **Garmin estimates** include Garmin load, training effect, sleep, Body Battery and VO₂ max. They are distinct from the local load scale. The recovery baseline uses available readings from the preceding 14 days for each measure. Recovery measures apply to the whole athlete. No composite readiness score, medical conclusion or training prescription is inferred.
 
 ### Performance comparisons
 
-**Training review** ends yesterday by default. Change **Through** to revisit an earlier date. The two adjacent 28-day windows cover the same weekdays. The eight bars show consecutive seven-day blocks aligned with those windows. The heatmap opens the sessions recorded on a selected day.
+**Training review** ends yesterday by default. Change **Through** to revisit an earlier date. The two adjacent 28-day windows cover the same weekdays. The eight bars show consecutive seven-day blocks aligned with those windows. Expand **Consistency by day** to select a date and open its sessions. **Intensity and recovery** shows zone exposure and matched readings.
 
 - Session time includes timer time during pool rests. Sport shares use recorded durations. A multisport leg counts as a session. Several sessions on one date count as one training day.
 - A session or a daily Garmin record establishes coverage for that date. A gap counts consecutive observed dates without a session. A missing date breaks the count. Coverage cannot prove all workouts were uploaded. Volume and frequency changes require 56 observed days. Missing durations also suppress time changes. Percentages require a nonzero baseline.
 - Heart-rate shares use only measured time under the current zone settings. Check the coverage totals for both periods. For sleep, overnight HRV and resting HR, each date is paired with the date four weeks earlier. Both means use only complete pairs for that measure. Changes require at least 21 of 28 pairs.
 
-**Progress** and **Efficiency** open the group with the most distinct training dates. Pick the benchmark and comparison group above the chart. Select a dot or row to inspect the recording, or tick two sessions to compare. **How sessions match** explains the rules and counts sessions with no eligible effort. A session can contribute to several groups.
+**Progress** and **Efficiency** open the group with the most distinct training dates. Pick the benchmark and comparison group above the chart. Select a dot to inspect the recording, or expand **Matching sessions** to open a row or tick two sessions to compare. **How sessions match** explains the rules and counts sessions with no eligible effort. A session can contribute to several groups.
 
 | Sport | Progress | Efficiency |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ These thresholds are practical filters for descriptive comparisons. They do not 
 
 ### Swimming
 
-In **Activities**, choose Swimming and open a session. Active pace, speed and the CSS ratio use swim time. Elapsed pace and speed include every break. The timer column and the general training calendar keep the recorded session duration. In **Performance → Progress → Swimming → Weekly totals, intensity & recovery**, the volume selector distinguishes active time, elapsed time, timer time, distance and breaks.
+In **Activities**, choose Swimming and open a session. Active pace, speed and the CSS ratio use swim time. Elapsed pace and speed include every break. The activity log and calendar keep the recorded session duration. In **Swimming → Weekly trends**, the selector distinguishes active time, elapsed time, timer time, distance and breaks.
 
 - The parser uses [Garmin FIT pool lengths](https://developer.garmin.com/fit/articles/cookbook/encoding_activity_files.html). It sums the times of active lengths including logged drills, checks active count and distance against the recorded pool length where available, and compares the sum with Garmin moving time. Idle lengths contribute no distance or pace.
 - When the lengths are incomplete or inconsistent, Garmin moving time is used if credible. This also covers open water. If neither source is reliable, the UI leaves active pace, speed and CSS blank. At startup a version check rebuilds older derived fields from local Garmin originals once. It preserves recordings, plans and health data. Failed updates remain visible in Settings for retry on the next launch.
@@ -105,7 +105,8 @@ After the first launch, run the checks from the repository root.
 .venv/bin/python -m pytest -q
 .venv/bin/ruff check garmin_lab tests
 pnpm --dir web install --frozen-lockfile
+pnpm --dir web test
 pnpm --dir web run build
 ```
 
-Tests use temporary databases, generated FIT bytes and mocked HTTP transports. They block live Garmin calls. The initial local validation included a real key exchange, historical activity and wellness backfill, rate-limit recovery, repeated sync, independent oldest-first pagination, database integrity, a clean installation and desktop/mobile browser checks. No personal measurements or identifiers are published here. Key expiry, forced authentication failures, corrupt updates and synthetic multisport boundaries were tested offline. Conditional feeds and all possible devices cannot be verified with one account. See [verification scope](docs/garmin.md#verification-scope).
+The frontend summary tests use Node 22.6 or newer. Backend tests use temporary databases, generated FIT bytes and mocked HTTP transports. They block live Garmin calls. The initial local validation included a real key exchange, historical activity and wellness backfill, rate-limit recovery, repeated sync, independent oldest-first pagination, database integrity, a clean installation and desktop/mobile browser checks. No personal measurements or identifiers are published here. Key expiry, forced authentication failures, corrupt updates and synthetic multisport boundaries were tested offline. Conditional feeds and all possible devices cannot be verified with one account. See [verification scope](docs/garmin.md#verification-scope).

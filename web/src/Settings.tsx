@@ -38,7 +38,11 @@ export function Settings({
         <h1>Settings</h1>
       </div>
       <div className="two">
-        <form onChange={() => setSaved(false)} onSubmit={save} className="form">
+        <form
+          onChange={() => setSaved(false)}
+          onSubmit={save}
+          className="form panel"
+        >
           <h2>Athlete profile</h2>
           <label>
             Display name
@@ -113,7 +117,7 @@ export function Settings({
             )}
           </div>
         </form>
-        <div className="min-w-0">
+        <div className="panel">
           <div className="section-title">
             <h2>Garmin Connect</h2>
             <button
@@ -141,36 +145,39 @@ export function Settings({
             <Metric name="FIT imports" value={s.fit} />
             <Metric name="Health days" value={s.days} />
           </div>
-          <dl>
-            {[
-              ["Last successful sync", stamp(s.success)],
-              ["Last attempt", stamp(s.started)],
-              ["New or updated", s.updated ?? "—"],
-              ["Activity history", s.first ? s.first + " – " + s.last : "—"],
-              [
-                "Health history",
-                s.healthFirst ? s.healthFirst + " – " + s.healthLast : "—",
-              ],
-              ["Sessions", s.sessions],
-              ["Unavailable FIT files", s.activities - s.fit],
-              ["Missing average HR", s.noHR],
-              ["No usable HR stream", s.noSeries],
-              ["Missing calendar days", s.healthFirst ? s.missingDates : "—"],
-              ["Days with sleep", s.coverage.sleep + " / " + s.days],
-              ["Days with HRV", s.coverage.hrv + " / " + s.days],
-              ["Days with resting HR", s.coverage.resting + " / " + s.days],
-              ["Days with Body Battery", s.coverage.battery + " / " + s.days],
-              ["Days with steps", s.coverage.steps + " / " + s.days],
-              ["Days with stress", s.coverage.stress + " / " + s.days],
-              ["Days with SpO₂", s.coverage.spo2 + " / " + s.days],
-              ["Days with hydration", s.coverage.hydration + " / " + s.days],
-            ].map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
+          <p>Last successful sync · {stamp(s.success)}</p>
+          <details>
+            <summary>Sync history and coverage</summary>
+            <dl>
+              {[
+                ["Last attempt", stamp(s.started)],
+                ["New or updated", s.updated ?? "—"],
+                ["Activity history", s.first ? s.first + " – " + s.last : "—"],
+                [
+                  "Health history",
+                  s.healthFirst ? s.healthFirst + " – " + s.healthLast : "—",
+                ],
+                ["Sessions", s.sessions],
+                ["Unavailable FIT files", s.activities - s.fit],
+                ["Missing average HR", s.noHR],
+                ["No usable HR stream", s.noSeries],
+                ["Missing calendar days", s.healthFirst ? s.missingDates : "—"],
+                ["Days with sleep", s.coverage.sleep + " / " + s.days],
+                ["Days with HRV", s.coverage.hrv + " / " + s.days],
+                ["Days with resting HR", s.coverage.resting + " / " + s.days],
+                ["Days with Body Battery", s.coverage.battery + " / " + s.days],
+                ["Days with steps", s.coverage.steps + " / " + s.days],
+                ["Days with stress", s.coverage.stress + " / " + s.days],
+                ["Days with SpO₂", s.coverage.spo2 + " / " + s.days],
+                ["Days with hydration", s.coverage.hydration + " / " + s.days],
+              ].map(([k, v]) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
           {s.days > 0 && (
             <details className="mb-5">
               <summary>

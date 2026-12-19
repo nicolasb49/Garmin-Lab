@@ -251,7 +251,7 @@ function EffortChart({
                 isAnimationActive={false}
                 strokeWidth={2}
                 dot={{ r: 2 }}
-                stroke="#f4f4ef"
+                stroke="#22334d"
                 connectNulls
               />
             )}
@@ -307,7 +307,6 @@ function PointTable({
   return (
     <section>
       <div className="section-title flex-wrap">
-        <h3>Matching sessions · {g.sessions}</h3>
         {g.sessions >= 2 && (
           <button
             className="secondary"
@@ -363,9 +362,7 @@ function PointTable({
                       </small>
                     </button>
                   </td>
-                  <td style={{ color: color(sport) }}>
-                    {format(p.value, g.unit)}
-                  </td>
+                  <td className="font-semibold">{format(p.value, g.unit)}</td>
                   {columns.map(([k, , unit]) => (
                     <td key={k}>
                       {k === "offset" || k === "rest"
@@ -400,7 +397,6 @@ function Halves({
   return (
     <section>
       <div className="section-title flex-wrap">
-        <h3>First vs second half</h3>
         <small>{rows.length} steady sessions · all HR bands</small>
       </div>
       {!rows.length ? (
@@ -459,7 +455,7 @@ function Halves({
     </section>
   );
 }
-export function Comparison(props: Props) {
+export default function Comparison(props: Props) {
   const { mode, sport, weeks, activities } = props;
   const [result, setResult] = useState<Result>(),
     [error, setError] = useState(""),
@@ -640,7 +636,7 @@ export function Comparison(props: Props) {
             : "No sessions for this sport in the selected weeks."}
         </Blank>
       )}
-      <details className="match-info" open={!g && total > 0}>
+      <details className="match-info">
         <summary>
           How sessions match · {eligible} / {total} usable across all groups
         </summary>
@@ -687,14 +683,22 @@ export function Comparison(props: Props) {
         ))}
       </details>
       {efficiency && endurance && g && (
-        <Halves
-          rows={result.halves.filter((r) => peerIds.has(r.id))}
-          activities={activities}
-          sport={sport}
-          open={props.open}
-        />
+        <details>
+          <summary>First vs second half</summary>
+          <Halves
+            rows={result.halves.filter((r) => peerIds.has(r.id))}
+            activities={activities}
+            sport={sport}
+            open={props.open}
+          />
+        </details>
       )}
-      {g && <PointTable key={key} g={g} {...props} />}
+      {g && (
+        <details>
+          <summary>Matching sessions ({g.sessions})</summary>
+          <PointTable key={key} g={g} {...props} />
+        </details>
+      )}
     </div>
   );
 }

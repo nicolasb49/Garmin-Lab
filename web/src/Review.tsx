@@ -1,14 +1,5 @@
-import { useEffect, useState } from "react";
-import {
-  BarChart,
-  Bar,
-  CartesianGrid,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { useEffect, useState, lazy } from "react";
+
 import { ArrowUpRight } from "lucide-react";
 import {
   api,
@@ -22,8 +13,9 @@ import {
   sports,
   type View,
 } from "./model";
-import { axis, grid, tooltip, Blank } from "./components";
+import { Blank, BackToOverview } from "./components";
 
+const VolumeChart = lazy(() => import("./VolumeChart"));
 type Change = {
   current: number | null;
   previous: number | null;
@@ -114,398 +106,362 @@ export function Review({ activities, profile, open, go }: View) {
   const chart = weeks.map((w) => ({ day: w.from, ...w.sports }));
   return (
     <>
-      <div className="review-range">
-        <div>
-          <h2>{range(current)}</h2>
-          <small>28 days · Compared with {range(previous)}</small>
-        </div>
-        <div className="flex items-center gap-3">
-          {end && end !== yesterday && (
-            <button className="link" onClick={() => setEnd("")}>
-              Latest
-            </button>
-          )}
-          <label>
-            Through{" "}
-            <input
-              aria-label="Review end date"
-              type="date"
-              min="1990-03-01"
-              max={yesterday}
-              value={end || yesterday}
-              onChange={(e) => {
-                if (e.target.value && e.target.validity.valid)
-                  setEnd(e.target.value);
-              }}
-            />
-          </label>
-        </div>
+      <BackToOverview />
+      <div className="pagehead">
+        <h1>Training review</h1>
       </div>
-      {error && <p role="alert">{error}</p>}
-      {!current.observed && !previous.observed ? (
-        <Blank>
-          No history for these dates. Choose a different end date or sync
-          Garmin.
-        </Blank>
-      ) : (
-        <>
-          <div className="metrics review-metrics">
-            {indicators.map(([key, title]) => {
-              const c = changes[key];
-              return (
-                <div key={key} className="metric">
-                  <div>{title}</div>
-                  <strong>
-                    {key === "time"
-                      ? duration(c.current)
-                      : num(c.current, key === "longest" ? " d" : "")}
-                  </strong>
-                  <small>{changeText(c, key === "time")}</small>
-                </div>
-              );
-            })}
+      <div className="panel">
+        <div className="review-range">
+          <div>
+            <h2>{range(current)}</h2>
+            <small>28 days · Compared with {range(previous)}</small>
           </div>
-          <small>
-            {current.observed} / 28 days with data · {previous.observed} / 28
-            previously.{" "}
-            {current.observed + previous.observed < 56
-              ? "Changes hidden for incomplete periods. "
-              : ""}
-            {current.untimed + previous.untimed > 0
-              ? "Some durations missing. Time changes hidden. "
-              : ""}
-            Gap counts consecutive observed days without a session.
-          </small>
-          <div className="two review-grid">
-            <section>
-              <div className="section-title">
-                <h2>Weekly volume</h2>
-                <small>Session time · 8 weeks</small>
-              </div>
-              {weeks.some((w) => w.time) ? (
-                <div className="chart">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={chart}
-                      margin={{ top: 22, right: 14, left: 0, bottom: 3 }}
-                    >
-                      <CartesianGrid {...grid} />
-                      <XAxis
-                        {...axis}
-                        dataKey="day"
-                        tickFormatter={(d) => dateText(d)}
-                        minTickGap={12}
-                      />
-                      <YAxis
-                        {...axis}
-                        width={57}
-                        tickFormatter={(v) => duration(v)}
-                      />
-                      <Tooltip
-                        {...tooltip}
-                        formatter={(v, k) => [
-                          duration(Number(v)),
-                          label(String(k)),
-                        ]}
-                        labelFormatter={(v) =>
-                          "7 days from " + dateText(String(v))
-                        }
-                      />
-                      <ReferenceLine
-                        x={current.from}
-                        position="start"
-                        stroke="#818b8f"
-                        strokeDasharray="3 4"
-                        label={{
-                          value: "Last 28 days →",
-                          position: "top",
-                          fontSize: 10,
-                          fill: "#adb7bb",
-                        }}
-                      />
-                      {groups.map((k) => (
-                        <Bar
-                          key={k}
-                          dataKey={k}
-                          stackId="time"
-                          fill={color(k)}
-                          isAnimationActive={false}
-                          maxBarSize={38}
-                        />
-                      ))}
-                    </BarChart>
-                  </ResponsiveContainer>
+          <div className="flex items-center gap-3">
+            {end && end !== yesterday && (
+              <button className="link" onClick={() => setEnd("")}>
+                Latest
+              </button>
+            )}
+            <label>
+              Through{" "}
+              <input
+                aria-label="Review end date"
+                type="date"
+                min="1990-03-01"
+                max={yesterday}
+                value={end || yesterday}
+                onChange={(e) => {
+                  if (e.target.value && e.target.validity.valid)
+                    setEnd(e.target.value);
+                }}
+              />
+            </label>
+          </div>
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {!current.observed && !previous.observed ? (
+          <Blank>
+            No history for these dates. Choose a different end date or sync
+            Garmin.
+          </Blank>
+        ) : (
+          <>
+            <div className="metrics review-metrics">
+              {indicators.map(([key, title]) => {
+                const c = changes[key];
+                return (
+                  <div key={key} className="metric">
+                    <div>{title}</div>
+                    <strong>
+                      {key === "time"
+                        ? duration(c.current)
+                        : num(c.current, key === "longest" ? " d" : "")}
+                    </strong>
+                    <small>{changeText(c, key === "time")}</small>
+                  </div>
+                );
+              })}
+            </div>
+            <small>
+              {current.observed} / 28 days with data · {previous.observed} / 28
+              previously.{" "}
+              {current.observed + previous.observed < 56
+                ? "Changes hidden for incomplete periods. "
+                : ""}
+              {current.untimed + previous.untimed > 0
+                ? "Some durations missing. Time changes hidden. "
+                : ""}
+              Gap counts consecutive observed days without a session.
+            </small>
+            <div className="two review-grid">
+              <section>
+                <div className="section-title">
+                  <h2>Weekly volume</h2>
+                  <small>Session time · 8 weeks</small>
                 </div>
-              ) : (
-                <Blank>No timed sessions in these weeks.</Blank>
-              )}
-              <small>
-                Per week ·{" "}
-                {duration(
-                  current.time == null ||
-                    current.observed < 28 ||
-                    current.untimed
-                    ? null
-                    : current.time / 4,
-                )}{" "}
-                ·{" "}
-                {num(
-                  current.observed === 28 && changes.sessions.current != null
-                    ? changes.sessions.current / 4
-                    : null,
-                  " sessions",
-                  2,
-                )}
-              </small>
-            </section>
-            <section>
-              <div className="section-title">
-                <h2>Training mix</h2>
-                <small>Share of recorded time</small>
-              </div>
-              <div className="mixbar">
-                {groups.map((s) => (
-                  <div
-                    key={s}
-                    style={{
-                      background: color(s),
-                      width: current.time
-                        ? ((changes[s].current ?? 0) / current.time) * 100 + "%"
-                        : "0",
-                    }}
+                {weeks.some((w) => w.time) ? (
+                  <VolumeChart
+                    chart={chart}
+                    groups={groups}
+                    start={current.from}
                   />
-                ))}
-              </div>
-              <div className="tablewrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Sport</th>
-                      <th>Share</th>
-                      <th>Time</th>
-                      <th>Change</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {groups.map((s) => (
-                      <tr key={s}>
-                        <td>
-                          <i style={{ background: color(s), marginRight: 8 }} />
-                          {label(s)}
-                        </td>
-                        <td>
-                          {current.time
-                            ? num(
-                                (100 * (changes[s].current ?? 0)) /
-                                  current.time,
-                                "%",
-                              )
-                            : "—"}
-                        </td>
-                        <td>{duration(changes[s].current)}</td>
-                        <td>{changeText(changes[s], true)}</td>
+                ) : (
+                  <Blank>No timed sessions in these weeks.</Blank>
+                )}
+                <small>
+                  Per week ·{" "}
+                  {duration(
+                    current.time == null ||
+                      current.observed < 28 ||
+                      current.untimed
+                      ? null
+                      : current.time / 4,
+                  )}{" "}
+                  ·{" "}
+                  {num(
+                    current.observed === 28 && changes.sessions.current != null
+                      ? changes.sessions.current / 4
+                      : null,
+                    " sessions",
+                    2,
+                  )}
+                </small>
+              </section>
+              <section>
+                <div className="section-title">
+                  <h2>Training mix</h2>
+                  <small>Share of recorded time</small>
+                </div>
+                <div className="mixbar">
+                  {groups.map((s) => (
+                    <div
+                      key={s}
+                      style={{
+                        background: color(s),
+                        width: current.time
+                          ? ((changes[s].current ?? 0) / current.time) * 100 +
+                            "%"
+                          : "0",
+                      }}
+                    />
+                  ))}
+                </div>
+                <div className="tablewrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Sport</th>
+                        <th>Share</th>
+                        <th>Time</th>
+                        <th>Change</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          </div>
-          <section className="heat-section">
-            <div className="section-title flex-wrap">
-              <h2>Consistency</h2>
-              <div className="heat-key">
-                {[
-                  "No data",
-                  "No session",
-                  "< 30m",
-                  "30–59m",
-                  "1–<2h",
-                  "2h+",
-                ].map((s, i) => (
-                  <span key={s}>
-                    <i className={"level-" + i} />
-                    {s}
-                  </span>
-                ))}
-              </div>
+                    </thead>
+                    <tbody>
+                      {groups.map((s) => (
+                        <tr key={s}>
+                          <td>
+                            <i
+                              style={{ background: color(s), marginRight: 8 }}
+                            />
+                            {label(s)}
+                          </td>
+                          <td>
+                            {current.time
+                              ? num(
+                                  (100 * (changes[s].current ?? 0)) /
+                                    current.time,
+                                  "%",
+                                )
+                              : "—"}
+                          </td>
+                          <td>{duration(changes[s].current)}</td>
+                          <td>{changeText(changes[s], true)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
             </div>
-            <div className="heat-grid">
-              {[previous, current].map((period, j) => (
-                <div key={period.from}>
-                  <small>{range(period)}</small>
-                  <div className="heat">
-                    {heat.slice(28 * j, 28 * (j + 1)).map((d) => {
-                      const v = d.seconds,
-                        level =
-                          v == null
-                            ? 0
-                            : v === 0
-                              ? 1
-                              : v < 1800
-                                ? 2
-                                : v < 3600
-                                  ? 3
-                                  : v < 7200
-                                    ? 4
-                                    : 5;
-                      const text =
-                        shortDay(d.day) +
-                        " · " +
-                        (v == null
-                          ? d.ids.length
-                            ? "Duration missing"
-                            : "No data"
-                          : v === 0
-                            ? "No session"
-                            : duration(v));
-                      return (
-                        <button
-                          key={d.day}
-                          className={"level-" + level}
-                          title={text}
-                          aria-label={text}
-                          aria-pressed={selected === d.day}
-                          onClick={() => setSelected(d.day)}
-                        >
-                          {Number(d.day.slice(-2))}
-                        </button>
-                      );
-                    })}
+            <details className="review-detail">
+              <summary>Consistency by day</summary>
+              <section className="heat-section">
+                <div className="section-title flex-wrap">
+                  <div className="heat-key">
+                    {[
+                      "No data",
+                      "No session",
+                      "< 30m",
+                      "30–59m",
+                      "1–<2h",
+                      "2h+",
+                    ].map((s, i) => (
+                      <span key={s}>
+                        <i className={"level-" + i} />
+                        {s}
+                      </span>
+                    ))}
                   </div>
                 </div>
-              ))}
-            </div>
-            <div className="heat-focus">
-              {selectedDay ? (
-                <>
-                  <span>
-                    {shortDay(selectedDay.day)} ·{" "}
-                    {selectedDay.ids.length
-                      ? selectedDay.seconds == null
-                        ? "Duration missing"
-                        : duration(selectedDay.seconds)
-                      : selectedDay.seconds == null
-                        ? "No data"
-                        : "No session"}
-                  </span>
-                  {activities
-                    .filter((a) => selectedDay.ids.includes(a.id))
-                    .map((a) => (
-                      <button
-                        key={a.id}
-                        className="link"
-                        onClick={() => open([a])}
-                      >
-                        {a.name}
-                        <ArrowUpRight />
-                      </button>
-                    ))}
-                </>
-              ) : (
-                <small>Select a date to inspect its sessions.</small>
-              )}
-            </div>
-          </section>
-          <div className="two review-grid">
-            <section>
-              <div className="section-title">
-                <h2>Intensity</h2>
-                <small>Heart rate · time in zone</small>
-              </div>
-              {!profile.zones.length ? (
-                <Blank action="Configure zones" run={() => go("Settings")}>
-                  Set your five HR floors to compare intensity.
-                </Blank>
-              ) : !zones && !oldZones ? (
-                <Blank>No usable HR exposure in either period.</Blank>
-              ) : (
-                <>
-                  <div className="zone review-zone">
-                    <span>Zone</span>
-                    <span />
-                    <span>Time</span>
-                    <span>Previous</span>
-                    <span>Current</span>
-                  </div>
-                  {current.zones.map((v, i) => (
-                    <div className="zone review-zone" key={i}>
-                      <span>{i ? "Z" + i : "Below"}</span>
-                      <div>
-                        <div
-                          style={{
-                            width: zones ? (100 * v) / zones + "%" : "0%",
-                            background: [
-                              "#707d82",
-                              "#7cbde0",
-                              "#82d8c0",
-                              "#c5ef66",
-                              "#f8bf60",
-                              "#ff896e",
-                            ][i],
-                          }}
-                        />
+                <div className="heat-grid">
+                  {[previous, current].map((period, j) => (
+                    <div key={period.from}>
+                      <small>{range(period)}</small>
+                      <div className="heat">
+                        {heat.slice(28 * j, 28 * (j + 1)).map((d) => {
+                          const v = d.seconds,
+                            level =
+                              v == null
+                                ? 0
+                                : v === 0
+                                  ? 1
+                                  : v < 1800
+                                    ? 2
+                                    : v < 3600
+                                      ? 3
+                                      : v < 7200
+                                        ? 4
+                                        : 5;
+                          const text =
+                            shortDay(d.day) +
+                            " · " +
+                            (v == null
+                              ? d.ids.length
+                                ? "Duration missing"
+                                : "No data"
+                              : v === 0
+                                ? "No session"
+                                : duration(v));
+                          return (
+                            <button
+                              key={d.day}
+                              className={"level-" + level}
+                              title={text}
+                              aria-label={text}
+                              aria-pressed={selected === d.day}
+                              onClick={() => setSelected(d.day)}
+                            >
+                              {Number(d.day.slice(-2))}
+                            </button>
+                          );
+                        })}
                       </div>
-                      <span>{zones ? duration(v) : "—"}</span>
-                      <span>
-                        {oldZones
-                          ? num((100 * previous.zones[i]) / oldZones, "%", 1)
-                          : "—"}
-                      </span>
-                      <b>{zones ? num((100 * v) / zones, "%", 1) : "—"}</b>
                     </div>
                   ))}
-                  <small>
-                    Recorded HR · {duration(zones)} of {duration(current.time)}.
-                    Previously {duration(oldZones)} of {duration(previous.time)}
-                    . Current thresholds apply throughout.
-                  </small>
-                </>
-              )}
-            </section>
-            <section>
-              <div className="section-title">
-                <h2>Recovery</h2>
-                <small>Garmin · daily means</small>
-              </div>
-              <div className="tablewrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Measure</th>
-                      <th>Previous</th>
-                      <th>Current</th>
-                      <th>Change</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {recovery.map(([k, name, unit]) => {
-                      const c = result.recovery[k];
-                      const format = (v: number | null) =>
-                        k === "sleep" ? duration(v) : num(v, unit, 1);
-                      return (
-                        <tr key={k}>
-                          <td>
-                            {name}
-                            <small>{c.pairs} / 28 pairs</small>
-                          </td>
-                          <td>{format(c.previous)}</td>
-                          <td>{format(c.current)}</td>
-                          <td>{changeText(c, k === "sleep")}</td>
+                </div>
+                <div className="heat-focus">
+                  {selectedDay ? (
+                    <>
+                      <span>
+                        {shortDay(selectedDay.day)} ·{" "}
+                        {selectedDay.ids.length
+                          ? selectedDay.seconds == null
+                            ? "Duration missing"
+                            : duration(selectedDay.seconds)
+                          : selectedDay.seconds == null
+                            ? "No data"
+                            : "No session"}
+                      </span>
+                      {activities
+                        .filter((a) => selectedDay.ids.includes(a.id))
+                        .map((a) => (
+                          <button
+                            key={a.id}
+                            className="link"
+                            onClick={() => open([a])}
+                          >
+                            {a.name}
+                            <ArrowUpRight />
+                          </button>
+                        ))}
+                    </>
+                  ) : (
+                    <small>Select a date to inspect its sessions.</small>
+                  )}
+                </div>
+              </section>
+            </details>
+            <details className="review-detail">
+              <summary>Intensity and recovery</summary>
+              <div className="two review-grid">
+                <section>
+                  <div className="section-title">
+                    <h2>Intensity</h2>
+                    <small>Heart rate · time in zone</small>
+                  </div>
+                  {!profile.zones.length ? (
+                    <Blank action="Configure zones" run={() => go("Settings")}>
+                      Set your five HR floors to compare intensity.
+                    </Blank>
+                  ) : !zones && !oldZones ? (
+                    <Blank>No usable HR exposure in either period.</Blank>
+                  ) : (
+                    <>
+                      <div className="zone review-zone">
+                        <span>Zone</span>
+                        <span />
+                        <span>Time</span>
+                        <span>Previous</span>
+                        <span>Current</span>
+                      </div>
+                      {current.zones.map((v, i) => (
+                        <div className="zone review-zone" key={i}>
+                          <span>{i ? "Z" + i : "Below"}</span>
+                          <div>
+                            <div
+                              style={{
+                                width: zones ? (100 * v) / zones + "%" : "0%",
+                                background: "var(--accent)",
+                              }}
+                            />
+                          </div>
+                          <span>{zones ? duration(v) : "—"}</span>
+                          <span>
+                            {oldZones
+                              ? num(
+                                  (100 * previous.zones[i]) / oldZones,
+                                  "%",
+                                  1,
+                                )
+                              : "—"}
+                          </span>
+                          <b>{zones ? num((100 * v) / zones, "%", 1) : "—"}</b>
+                        </div>
+                      ))}
+                      <small>
+                        Recorded HR · {duration(zones)} of{" "}
+                        {duration(current.time)}. Previously{" "}
+                        {duration(oldZones)} of {duration(previous.time)}.
+                        Current thresholds apply throughout.
+                      </small>
+                    </>
+                  )}
+                </section>
+                <section>
+                  <div className="section-title">
+                    <h2>Recovery</h2>
+                    <small>Garmin · daily means</small>
+                  </div>
+                  <div className="tablewrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Measure</th>
+                          <th>Previous</th>
+                          <th>Current</th>
+                          <th>Change</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                      </thead>
+                      <tbody>
+                        {recovery.map(([k, name, unit]) => {
+                          const c = result.recovery[k];
+                          const format = (v: number | null) =>
+                            k === "sleep" ? duration(v) : num(v, unit, 1);
+                          return (
+                            <tr key={k}>
+                              <td>
+                                {name}
+                                <small>{c.pairs} / 28 pairs</small>
+                              </td>
+                              <td>{format(c.previous)}</td>
+                              <td>{format(c.current)}</td>
+                              <td>{changeText(c, k === "sleep")}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <small className="mt-3">
+                    Only dates with a reading four weeks apart enter both means.
+                    Changes need 21 paired days.
+                  </small>
+                </section>
               </div>
-              <small className="mt-3">
-                Only dates with a reading four weeks apart enter both means.
-                Changes need 21 paired days.
-              </small>
-            </section>
-          </div>
-        </>
-      )}
+            </details>
+          </>
+        )}
+      </div>
     </>
   );
 }
