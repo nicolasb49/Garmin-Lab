@@ -257,7 +257,9 @@ function App() {
                   <Activities key={tab} {...view} initialSport={tab} />
                 )}
                 {page === "review" && <Review {...view} />}
-                {page === "recovery" && <RecoveryHistory {...view} />}
+                {page === "recovery" && (
+                  <RecoveryHistory {...view} inspecting={!!detail} />
+                )}
                 {sports.includes(page) && (
                   <SportPage key={page} {...view} sport={page} tab={tab} />
                 )}
@@ -281,6 +283,7 @@ function App() {
                 <Details
                   key={detail.map((a) => a.id).join("/")}
                   rows={detail}
+                  showJournal={page === "recovery"}
                   close={() => open(undefined)}
                   activities={view.activities}
                   logStrength={logStrength}

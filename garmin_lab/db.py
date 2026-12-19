@@ -65,6 +65,29 @@ def init():
         CREATE TABLE IF NOT EXISTS journals(
             session_id TEXT PRIMARY KEY, body TEXT NOT NULL);
 
+        CREATE TABLE IF NOT EXISTS recovery_labels(
+            id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('region','symptom')),
+            name TEXT NOT NULL COLLATE NOCASE, active INTEGER NOT NULL DEFAULT 1,
+            UNIQUE(kind,name));
+        CREATE TABLE IF NOT EXISTS check_ins(
+            day TEXT PRIMARY KEY, wellbeing INTEGER CHECK(wellbeing BETWEEN 1 AND 5),
+            fatigue INTEGER CHECK(fatigue BETWEEN 1 AND 5), notes TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS observations(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL,
+            region INTEGER NOT NULL REFERENCES recovery_labels(id),
+            symptom INTEGER NOT NULL REFERENCES recovery_labels(id),
+            level INTEGER NOT NULL CHECK(level BETWEEN 0 AND 10),
+            phase TEXT NOT NULL CHECK(phase IN ('daily','before','during','after','delayed')),
+            session_id TEXT, observed_at TEXT, notes TEXT NOT NULL,
+            CHECK((phase='daily') = (session_id IS NULL)),
+            CHECK((phase='delayed') = (observed_at IS NOT NULL)));
+        CREATE INDEX IF NOT EXISTS observation_day ON observations(day);
+        CREATE INDEX IF NOT EXISTS observation_session ON observations(session_id);
+        CREATE TABLE IF NOT EXISTS rehab(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL,
+            kind TEXT NOT NULL, minutes INTEGER, notes TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS rehab_day ON rehab(day);
+
         CREATE VIEW IF NOT EXISTS training_sessions AS
             SELECT s.id,s.name,s.start,s.sport,s.duration,s.distance,s.stats,
                 s.histogram,s.laps,s.series,g.fit_status,e.exercises,
@@ -76,6 +99,18 @@ def init():
                 '[]',NULL,'Manual',e.exercises,'manual'
             FROM manual_strength m JOIN strength_entries e ON e.session_id=m.id;
         """)
+        if not db.execute("SELECT 1 FROM recovery_labels LIMIT 1").fetchone():
+            db.executemany(
+                "INSERT OR IGNORE INTO recovery_labels(kind,name) VALUES(?,?)",
+                [
+                    ("region", "Lower back"),
+                    ("region", "Left calf"),
+                    ("region", "Right calf"),
+                    ("symptom", "Pain"),
+                    ("symptom", "Tightness"),
+                    ("symptom", "Soreness"),
+                ],
+            )
         DATABASE.chmod(0o600)
 
 

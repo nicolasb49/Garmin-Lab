@@ -1,6 +1,9 @@
 import { useState } from "react";
 import {
   ArrowRight,
+  CalendarCheck,
+  Plus,
+  SlidersHorizontal,
   HeartPulse,
   Moon,
   Activity,
@@ -8,7 +11,6 @@ import {
 } from "lucide-react";
 import {
   type View,
-  type Day,
   dateText,
   plus,
   today,
@@ -17,8 +19,19 @@ import {
   num,
 } from "./model";
 import { BackToOverview, Blank } from "./components";
-import type { Point } from "./TrendChart";
-import { Period, Trend } from "./Trends";
+import { Period } from "./Trends";
+import { average, type History, type Rehab } from "./monitoring";
+import { useRecovery } from "./useRecovery";
+import {
+  QuickCheckIn,
+  DailyEditor,
+  RehabEditor,
+  ExistingRehab,
+} from "./RecoveryForms";
+import { TrackingOptions } from "./TrackingOptions";
+import { RecoveryTrends } from "./RecoveryTrends";
+import { ObservationHistory } from "./ObservationHistory";
+import "./recovery.css";
 
 const vitals = [
   ["sleep", "Sleep", Moon, "#805acb", ""],
@@ -26,11 +39,6 @@ const vitals = [
   ["hrv", "Overnight HRV", Activity, "#2879e9", " ms"],
   ["battery", "Body Battery", BatteryMedium, "#089b78", ""],
 ] as const;
-function average(days: Day[], key: (typeof vitals)[number][0]) {
-  const values = days.map((d) => d[key]).filter((v): v is number => v != null);
-  return values.length ? values.reduce((a, b) => a + b) / values.length : null;
-}
-
 export function Recovery({ days }: Pick<View, "days">) {
   const now = today();
   const day = days.find((d) => d.day === now);
@@ -53,7 +61,7 @@ export function Recovery({ days }: Pick<View, "days">) {
             <div className="vital-labels">
               <span />
               <span>Today</span>
-              <span title="Average of available readings over the previous 14 days">
+              <span title="Average of at least 7 readings in the previous 14 days">
                 14-day avg
               </span>
             </div>
@@ -69,7 +77,14 @@ export function Recovery({ days }: Pick<View, "days">) {
                     {name}
                   </div>
                   <strong>{format(day?.[k])}</strong>
-                  <span>{format(average(history, k))}</span>
+                  <span>
+                    {format(
+                      average(
+                        history.map((d) => d[k]),
+                        7,
+                      ),
+                    )}
+                  </span>
                 </div>
               );
             })}
@@ -81,50 +96,122 @@ export function Recovery({ days }: Pick<View, "days">) {
       ) : (
         <Blank>No recent recovery readings.</Blank>
       )}
+      <QuickCheckIn />
     </section>
   );
 }
 
-export function RecoveryHistory({ days }: Pick<View, "days">) {
-  const [weeks, setWeeks] = useState("daily");
+export function RecoveryHistory({
+  days,
+  activities,
+  open,
+  inspecting,
+}: Pick<View, "days" | "activities" | "open"> & { inspecting: boolean }) {
+  const [weeks, setWeeks] = useState("daily"),
+    [through, setThrough] = useState("");
+  const [revision, refresh] = useState(0),
+    [tracking, manage] = useState(false);
+  const [editDay, setDay] = useState<string>(),
+    [rehab, setRehab] = useState<Rehab | number>();
+  const end = through || today();
   const daily = weeks === "daily";
-  const count = daily ? 14 : Number(weeks);
   const start = daily
-    ? plus(today(), -13)
-    : plus(monday(today()), -7 * (count - 1));
-  const visibleDays = days.filter((d) => d.day >= start && d.day <= today());
-  const buckets = new Map<string, Day[]>();
-  for (const day of visibleDays) {
-    const week = daily ? day.day : monday(day.day);
-    if (!buckets.has(week)) buckets.set(week, []);
-    buckets.get(week)!.push(day);
+    ? plus(end, -13)
+    : plus(monday(end), -7 * (Number(weeks) - 1));
+  const visibleDays = days.filter((d) => d.day >= start && d.day <= end);
+  const { data: history, error } = useRecovery<History>(
+    "history?start=" + plus(start, -14) + "&end=" + end,
+    revision * 2 + Number(inspecting),
+  );
+  function saved() {
+    setDay(undefined);
+    setRehab(undefined);
+    refresh((n) => n + 1);
   }
-  const data = Array.from({ length: count }, (_, i) => {
-    const day = plus(start, daily ? i : i * 7);
-    const group = buckets.get(day) ?? [];
-    const point: Point = { day };
-    for (const [k] of vitals) point[k] = average(group, k);
-    return point;
-  });
+  const priority = history?.preferences.goals[0];
   return (
     <>
       <BackToOverview />
-      <div className="pagehead">
-        <h1>Recovery</h1>
-        <Period daily weeks={weeks} change={setWeeks} />
+      <div className="pagehead recovery-head">
+        <div>
+          <h1>Recovery</h1>
+          <button className="priority-link" onClick={() => manage(true)}>
+            <SlidersHorizontal size={14} />
+            {priority
+              ? "Priority · " + priority
+              : "Training priorities & tracking"}
+          </button>
+        </div>
+        <div className="actions">
+          <button
+            className="secondary"
+            onClick={() =>
+              setRehab({ day: end, kind: "physio", minutes: null, notes: "" })
+            }
+          >
+            <Plus />
+            Log rehab
+          </button>
+          <button className="primary" onClick={() => setDay(end)}>
+            <CalendarCheck />
+            Daily check-in
+          </button>
+        </div>
       </div>
-      <div className="panel">
-        <Trend
-          daily={daily}
-          title={daily ? "Daily readings" : "Weekly averages"}
-          keys={vitals.map(([key]) => key)}
-          data={data}
-          lineColor="#2979eb"
+      <div className="panel recovery-history">
+        <div className="section-title">
+          <h2>{daily ? "Daily readings" : "Weekly averages & totals"}</h2>
+          <div className="review-range">
+            <Period daily weeks={weeks} change={setWeeks} />
+            <label>
+              Through
+              <input
+                type="date"
+                min="1990-01-01"
+                max={today()}
+                value={end}
+                onChange={(e) => {
+                  if (e.target.value && e.target.validity.valid)
+                    setThrough(e.target.value);
+                }}
+              />
+            </label>
+            {through && through !== today() && (
+              <button className="link" onClick={() => setThrough("")}>
+                Today
+              </button>
+            )}
+          </div>
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {!history && !error && <p>Loading recovery history…</p>}
+        <RecoveryTrends
+          history={history}
+          days={days}
+          activities={activities}
+          start={start}
+          end={end}
+          weekly={!daily}
+          open={open}
+          editDay={setDay}
         />
-        {!daily && (
-          <small>
-            Weeks start on Monday. Averages include only days with readings.
-          </small>
+        {history && (
+          <>
+            <small className="recovery-caution">
+              Timing alone cannot establish cause. These observations can inform
+              a conversation with a healthcare professional. They cannot
+              diagnose injury or determine readiness to train.
+            </small>
+            <ObservationHistory
+              history={history}
+              activities={activities}
+              start={start}
+              end={end}
+              open={open}
+              editDay={setDay}
+              editRehab={setRehab}
+            />
+          </>
         )}
         <details>
           <summary>Daily health records</summary>
@@ -180,6 +267,27 @@ export function RecoveryHistory({ days }: Pick<View, "days">) {
           )}
         </details>
       </div>
+      {tracking && (
+        <TrackingOptions close={() => manage(false)} saved={saved} />
+      )}
+      {editDay && (
+        <DailyEditor initialDay={editDay} close={saved} saved={saved} />
+      )}
+      {typeof rehab === "number" ? (
+        <ExistingRehab
+          id={rehab}
+          close={() => setRehab(undefined)}
+          saved={saved}
+        />
+      ) : (
+        rehab && (
+          <RehabEditor
+            initial={rehab}
+            close={() => setRehab(undefined)}
+            saved={saved}
+          />
+        )
+      )}
     </>
   );
 }

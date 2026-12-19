@@ -1,16 +1,24 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { NotebookPen, Check } from "lucide-react";
-import { api } from "./model";
+import { Symptoms } from "./Symptoms";
+import type { Observation } from "./monitoring";
+import { api, type Activity } from "./model";
 
 type Entry = {
+  observations?: Observation[];
   notes: string;
   rpe: number | null;
   feedback: string;
   tags: string[];
 };
 
-type Props = { id: string; changed: (dirty: boolean) => void };
-function JournalForm({ id, changed }: Props) {
+type Props = {
+  expanded?: boolean;
+  activity: Activity;
+  changed: (dirty: boolean) => void;
+};
+function JournalForm({ activity, changed, expanded }: Props) {
+  const id = activity.id;
   const [entry, setEntry] = useState<Entry>(),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -39,12 +47,14 @@ function JournalForm({ id, changed }: Props) {
     setError("");
     setBusy(true);
     try {
-      await api(url, "PUT", {
+      const result = await api<Entry>(url, "PUT", {
+        observations: entry?.observations,
         notes: data.get("notes"),
         feedback: data.get("feedback"),
         rpe: Number(data.get("rpe")) || null,
         tags: [...new Set(tags)],
       });
+      setEntry(result);
       changed(false);
       setSaved(true);
     } catch (e) {
@@ -108,6 +118,21 @@ function JournalForm({ id, changed }: Props) {
           placeholder="Morning, outdoors"
         />
       </label>
+      <details className="journal-symptoms" open={expanded}>
+        <summary>
+          Symptoms before, during & after
+          {entry.observations?.length ? " · " + entry.observations.length : ""}
+        </summary>
+        <Symptoms
+          activity={activity}
+          items={entry.observations ?? []}
+          update={(observations) => {
+            setEntry({ ...entry, observations });
+            changed(true);
+            setSaved(false);
+          }}
+        />
+      </details>
       {error && <p role="alert">{error}</p>}
       <div className="flex items-center gap-3">
         <button className="primary" disabled={busy}>
@@ -127,10 +152,11 @@ function JournalForm({ id, changed }: Props) {
 }
 
 export function Journal(props: Props) {
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = useState(!!props.expanded);
   return (
     <details
       className="journal"
+      open={props.expanded}
       onToggle={(e) => {
         if (e.currentTarget.open) setOpened(true);
       }}

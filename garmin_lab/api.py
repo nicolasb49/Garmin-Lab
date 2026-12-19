@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import db, local, strength
+from . import db, local, recovery, strength
 from .activities import refresh_analysis
 from .comparison import compare, selected_sessions
 from .garmin import ROOT
@@ -39,6 +39,7 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(local.router)
+app.include_router(recovery.router)
 app.add_middleware(
     TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]"]
 )

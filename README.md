@@ -22,13 +22,34 @@ You can plan, log strength and write journal entries without a key. To replace a
 
 | View | What you can do |
 | --- | --- |
-| Overview | Browse weeks and select **By day** to open that week in Calendar. Check today's recovery against the previous 14 days. **View trends** shows daily readings, weekly averages and daily health records. **Training review** compares two 28-day periods. |
+| Overview | Browse weeks and select **By day** to open that week in Calendar. Use **Daily check-in** in Recovery or open **View trends** for symptoms, recovery, exposure and rehab. **Training review** compares two 28-day periods. |
 | Activities | Filter by name, discipline or local date. Open a session for key measurements. Expand **More measurements** or **Recording and intervals** for samples, zoom, laps, lengths and sets. Select two sessions to compare. |
 | Calendar | Switch between month and week. Select a date to build a workout with ordered steps, minutes, repeats and targets. Edit or delete plans, set race priorities and schedule training blocks. Phones start in week view. |
 | Swimming, Cycling, Running and Strength | Each sport opens with a summary for the selected period, recent activities and upcoming plans. Choose **Weekly trends** for a metric or heart rate zones. Choose **Progress** or **Efficiency** for comparable efforts. The period selector covers 4–104 weeks, including the current week. |
-| Settings | Edit name, focus, FTP in watts, CSS in seconds per 100 m and five HR zone floors. Run a sync or expand the coverage, gap and feed details. |
+| Settings | Configure training priorities, body regions and symptom choices. Edit name, focus, FTP in watts, CSS in seconds per 100 m and five HR zone floors. Run a sync or expand the coverage, gap and feed details. |
 
 The calendar displays plans separately from completed sessions. A scheduled workout never counts as completed training. Sport and threshold settings affect local calculations only. The application does not send workouts, notes or profile changes to Garmin.
+
+### Injury monitoring and recovery
+
+1. **Check in** from Overview or Recovery. Tap a wellbeing or fatigue label, add any symptoms and save. Tap a selected rating again to clear it. Every section is optional. Choose another date to backfill a day. Open **Daily check-ins** in Recovery to edit an entry. Clearing all fields and saving removes it.
+2. **Track symptoms** by region and symptom type. Add multiple observations as needed, including repeated observations of the same symptom. Choose **0 · None** only for an explicitly symptom-free observation. Skipped regions, blank check-ins and missing Garmin readings remain unknown. Each number has a descriptive label. Use the labels as personal anchors, without interpreting them as clinical thresholds.
+3. **Record activity responses** in any activity's **Training journal → Symptoms before, during & after**. Choose Before, During, After or Delayed. For a follow-up, choose the original activity in **Recovery → Activity symptoms**, open the journal and enter the actual observation date and local time under Delayed. Save the journal. Only deliberately linked observations appear against an activity.
+4. **Log rehab** from Recovery. Select physiotherapy, rehab exercises, mobility or another recovery intervention. Minutes and notes are optional. Open an entry in **Rehabilitation history** to read, edit or delete it. Rehab entries do not add training time or load.
+
+Open **Settings → Training priorities & tracking** or select the priority below the Recovery heading. Edit, add, remove and reorder goals. The first is displayed in Recovery. Priorities never change calculations. **Manage choices** also opens the controls for regions and symptoms. Renaming a label renames it throughout history. Deactivation hides it from new observations and keeps existing entries accessible. Create a new choice when its meaning changes.
+
+#### Reading the charts
+
+**Recovery** shows 14 daily readings or 4–104 calendar weeks. Adjust **Through** to revisit earlier dates. Choose a metric and optional comparison. Both plots use the same dates with independent vertical scales. Select a chart date to open its symptom observations and follow a link to the original check-in or activity. Use **Activity symptoms** to compare sessions for one region and symptom.
+
+- **Self-reports** use wellbeing from 1 (very poor) to 5 (great), fatigue from 1 (none) to 5 (extreme) and symptom intensity from 0 to 10. The symptom chart shows the highest rating for that region and symptom per day across check-ins and journals. A weekly point averages observed daily peaks. All individual entries remain available.
+- **Activity history** shows the highest reported intensity per phase. Delayed observations use the observation date, with windows of up to 24 hours, over 24 through 48 hours, and later. Windows use local clock time since the activity start, including for sessions without a duration. Travel and clock changes can affect this interval. An empty cell means no assessment. A delayed observation never assigns a cause.
+- **Personal baselines** use the preceding 14 calendar days, excluding the day or week being compared. At least seven observed days are required for each metric independently. The dashed line shows that average. Weekly readings use available daily values. Weeks start Monday and the final week can be partial.
+- **Training exposure** sums recorded and manual time or available load for the selected sport. The sport filter leaves general health and symptom readings unchanged. Calculated HR zone load reuses the configured zone calculation. Garmin load is a separate estimate. Missing sensor data contributes no estimate. Session coverage appears with the chart. Time and load use totals, without a daily-average reference line.
+- **Garmin** supplies sleep duration, sleep score, overnight HRV, resting heart rate, Body Battery and bodyweight when available. Sleep score represents Garmin's sleep quality estimate.
+
+These are personal observations for reviewing patterns and discussing them with a healthcare professional. Timing alone cannot establish cause. Garmin Lab makes no diagnosis, recovery prediction, clearance decision or universal readiness score.
 
 ### After a workout
 
@@ -66,7 +87,7 @@ The backend runs one sync at startup and every hour while the application is ope
 - **Calculated** weekly volume sums available durations and distances. Running pace uses timer time per km. Swimming uses active time per 100 m. Weekly pace divides the sum of those times by the sum of the corresponding distances, including only sessions with both values. Cycling speed uses the inverse ratio in km/h. Session means for HR and power are duration-weighted for weekly trends. Health series average only available daily observations. Garmin's generic VO₂ max series appears under running and its cycling series under cycling.
 - **Manually configured** thresholds have no inferred defaults. Cycling power / FTP is average watts divided by FTP. Swim speed / CSS is CSS pace divided by recorded pace. Ratios are percentages. These comparisons do not account for terrain, current, drafting or intermittent work. Changes recalculate all history.
 - **Zone load** is a local Edwards-style estimate in arbitrary units. For each adjacent pair of unique FIT timestamps, credit the first valid HR reading for up to the next reading or session end. Ignore gaps longer than 10 seconds, HR outside 30–240 bpm and time stopped by timer events. Without timer events, pauses cannot be identified precisely. Each zone includes its lower bound. Multiply active minutes in zones 1–5 by 1–5 and sum. Below Z1 adds no load. The customizable boundaries differ from fixed maximum-HR percentages. See [training load methods and limitations](https://pmc.ncbi.nlm.nih.gov/articles/PMC12418198/). Sensor gaps lower the estimate. HR can lag intervals and does not capture strength or mechanical stress well.
-- **Garmin estimates** include Garmin load, training effect, sleep, Body Battery and VO₂ max. They are distinct from the local load scale. The recovery baseline uses available readings from the preceding 14 days for each measure. Recovery measures apply to the whole athlete. No composite readiness score, medical conclusion or training prescription is inferred.
+- **Garmin estimates** include Garmin load, training effect, sleep, Body Battery and VO₂ max. They are distinct from the local load scale. Recovery measures apply to the whole athlete. No composite readiness score, medical conclusion or training prescription is inferred.
 
 ### Performance comparisons
 
@@ -113,10 +134,13 @@ Everything is served by one FastAPI process on loopback. Use one process and one
 
 **Upgrading** requires only a restart with the updated code. Startup adds `manual_strength`, `strength_entries`, `strength_templates`, `journals` and the read-only `training_sessions` view if absent. Existing tables stay intact. Local data uses independent manual IDs or the Garmin activity ID and session index. Garmin imports can replace normalized sessions without deleting local entries. The view selects a single effective exercise list per session. Settings continues to report Garmin import coverage only.
 
+Recovery uses four additional local tables. `check_ins` holds optional daily ratings and notes. `observations` stores individual intensities, stable region and symptom IDs, phase, optional activity ID, delayed timestamps and notes. `recovery_labels` holds the editable choices. `rehab` stores interventions. Ordered goals use local metadata. Linking a manual workout to Garmin transfers its observations. Deleting a manual workout also deletes its linked observations. Daily check-ins remain independent. Free text from check-ins, observations and rehab is excluded from recovery trend responses and fetched only when opening an entry. Keep backups private.
+
 ## Code and verification
 
 - `garmin_lab/garmin.py`, `activities.py`, `health.py` and `fit.py` isolate the provider and parsing. `sync.py` manages the background thread.
 - `local.py` validates and saves local strength and journal entries. `strength.py` calculates effective sets, volume, estimates and records. `tests/test_local.py` covers upgrades, reimports, linking, validation, history and deletion against temporary databases.
+- `recovery.py` validates and stores observations and tracking preferences. `web/src/monitoring.ts` builds date-aligned series, baselines and follow-up windows. `tests/test_recovery.py` and `web/tests/monitoring.test.mjs` exercise these paths with synthetic data.
 - `db.py` owns SQLite tables. `metrics.py` uses NumPy and Pandas for weekly analysis. `review.py`, `comparison.py` and `efficiency.py` calculate the three performance views from normalized records. `planning.py` validates athlete settings and plans. `api.py` exposes the local API and built application.
 - `web/src` contains React and TypeScript views, Tailwind styling and Recharts. The built UI is served from `web/dist`. For frontend development run `pnpm --dir web dev` with the backend running. Vite proxies local API requests.
 

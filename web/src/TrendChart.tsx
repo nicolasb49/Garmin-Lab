@@ -50,16 +50,29 @@ export default function TrendChart({
   keys,
   lineColor,
   daily = false,
+  measure,
 }: {
   daily?: boolean;
   data: Point[];
   title: string;
   keys: string[];
   lineColor: string;
+  measure?: {
+    key: string;
+    name: string;
+    compare: boolean;
+    inspect: (day: string) => void;
+  };
 }) {
   const [chosen, setChosen] = useState("");
   const present = keys.filter((k) => data.some((d) => d[k] != null));
-  const key = present.includes(chosen) ? chosen : present[0];
+  const key = measure?.key ?? (present.includes(chosen) ? chosen : present[0]);
+  const baseline = measure && data.some((row) => row.baseline != null);
+  const scale = key?.startsWith("symptom-")
+    ? [0, 10]
+    : ["fatigue", "wellbeing"].includes(key)
+      ? [1, 5]
+      : null;
   const bars = [
     "duration",
     "activeTime",
@@ -75,34 +88,47 @@ export default function TrendChart({
   ].includes(key);
   return (
     <section className="trend">
-      <div className="section-title flex-wrap">
-        <h2>{title}</h2>
-        {key && (
-          <select
-            aria-label={title}
-            value={key}
-            onChange={(e) => setChosen(e.target.value)}
-          >
-            {present.map((k) => (
-              <option key={k} value={k}>
-                {names[k]}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
-      {!key ? (
+      {!measure && (
+        <div className="section-title flex-wrap">
+          <h2>{title}</h2>
+          {key && (
+            <select
+              aria-label={title}
+              value={key}
+              onChange={(e) => setChosen(e.target.value)}
+            >
+              {present.map((k) => (
+                <option key={k} value={k}>
+                  {names[k]}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
+      {!key || !present.length ? (
         <Blank>No measurements in this period.</Blank>
       ) : (
         <div className="chart">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart
               data={data}
+              throttledEvents={measure ? [] : undefined}
+              onClick={
+                measure
+                  ? (state) => {
+                      if (typeof state.activeLabel === "string")
+                        measure.inspect(state.activeLabel);
+                    }
+                  : undefined
+              }
+              syncId={measure?.compare ? "recovery" : undefined}
               margin={{ top: 8, right: 18, bottom: 3, left: 3 }}
             >
               <XAxis
                 {...axis}
                 dataKey="day"
+                scale={measure ? "band" : "auto"}
                 tickFormatter={(v) =>
                   dateText(
                     v,
@@ -115,7 +141,7 @@ export default function TrendChart({
               />
               <YAxis
                 {...axis}
-                domain={bars ? [0, "auto"] : ["auto", "auto"]}
+                domain={scale ?? (bars ? [0, "auto"] : ["auto", "auto"])}
                 reversed={key === "pace" || key === "swimPace"}
                 allowDecimals={!["count", "reps", "sets"].includes(key)}
                 width={70}
@@ -132,8 +158,23 @@ export default function TrendChart({
                     year: "numeric",
                   })
                 }
-                formatter={(v) => [fmt(key, Number(v)), names[key]]}
+                formatter={(v, k) => [
+                  fmt(key, Number(v)),
+                  k === "baseline"
+                    ? "14-day average"
+                    : (measure?.name ?? names[key]),
+                ]}
               />
+              {baseline && (
+                <Line
+                  dataKey="baseline"
+                  stroke="#74869d"
+                  strokeDasharray="5 4"
+                  strokeWidth={1.6}
+                  dot={false}
+                  isAnimationActive={false}
+                />
+              )}
               {bars ? (
                 <Bar
                   dataKey={key}

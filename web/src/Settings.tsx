@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { RefreshCw, Check } from "lucide-react";
 import { api, type Profile, type Status, stamp } from "./model";
+import { TrackingOptions } from "./TrackingOptions";
 import { Metric } from "./components";
 
 export function Settings({
@@ -14,6 +15,7 @@ export function Settings({
   reload: () => Promise<void>;
   sync: () => void;
 }) {
+  const [tracking, setTracking] = useState(false);
   const [p, setP] = useState(profile),
     [error, setError] = useState(""),
     [saved, setSaved] = useState(false);
@@ -36,6 +38,10 @@ export function Settings({
     <>
       <div className="pagehead">
         <h1>Settings</h1>
+        <button className="secondary" onClick={() => setTracking(true)}>
+          Training priorities & tracking
+        </button>
+        {tracking && <TrackingOptions close={() => setTracking(false)} />}
       </div>
       <div className="two">
         <form
