@@ -1307,6 +1307,12 @@ dd {
     max-width: 340px;
   }
 }
+@media (min-width: 761px) and (max-width: 870px) {
+  .sidebar .primary-nav a {
+    padding-inline: 5px;
+    gap: 5px;
+  }
+}
 @media (max-width: 760px) {
   .calendar {
     display: block;
@@ -1617,6 +1623,11 @@ dd {
     white-space: normal;
   }
 }
+@media (max-width: 420px) {
+  .primary-nav svg {
+    display: none;
+  }
+}
 @media (max-width: 380px) {
   .time-ring {
     width: 42%;
@@ -1647,8 +1658,5 @@ dd {
   }
   .activities small {
     white-space: normal;
-  }
-  .primary-nav svg {
-    display: none;
   }
 }

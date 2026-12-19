@@ -1,0 +1,104 @@
+"""Local API. The cache holds one database revision and date range in RAM only."""
+
+from datetime import date, timedelta
+from threading import RLock
+
+from fastapi import APIRouter, HTTPException
+from fastapi import Query as Param
+
+from .. import db, recovery
+from .catalog import FOCUS, Query, Settings, describe, priorities
+from .data import DAY, prepare
+from .engine import evaluate, screen, summarize
+
+router = APIRouter(prefix="/api/insights")
+_lock = RLock()
+_cache = {}
+
+
+def snapshot(end, weeks):
+    end = end or date.today() - DAY
+    if end >= date.today() or end.year < 1990 or not 4 <= weeks <= 260:
+        raise HTTPException(422, "Choose a completed date and 4–260 weeks.")
+    start = end - timedelta(weeks=weeks) + DAY
+    with _lock, db.connect() as conn:
+        conn.execute("BEGIN")
+        stamp = conn.execute("SELECT stamp FROM insight_revision").fetchone()[0]
+        settings = Settings.model_validate(db.get(conn, "insight_settings", {}))
+        goals = db.get(conn, "recovery_goals", recovery.DEFAULT_GOALS)
+        key = (db.DATABASE, stamp, start, end)
+        if _cache.get("key") != key:
+            data = prepare(conn, start, end)
+            _cache.clear()
+            _cache.update(key=key, data=data)
+        return _cache["data"], stamp, settings, goals
+
+
+def screened(data, settings):
+    key = (settings.minimum, settings.coverage)
+    with _lock:
+        if _cache.get("data") is data and _cache.get("thresholds") == key:
+            return _cache["results"]
+        results = screen(data, settings)
+        if _cache.get("data") is data:
+            _cache.update(thresholds=key, results=results)
+        return results
+
+
+def period(data, stamp):
+    return {"start": data.start, "end": data.end, "revision": stamp, "method": "1.0"}
+
+
+@router.get("")
+def overview(weeks: int = 52, end: date | None = None):
+    data, stamp, settings, goals = snapshot(end, weeks)
+    focus, order = priorities(goals, settings)
+    return {
+        **period(data, stamp),
+        **summarize(screened(data, settings), order),
+        **describe(data),
+        "settings": {**settings.model_dump(), "focus": focus},
+        "topics": FOCUS,
+        "goals": goals,
+        "order": order,
+    }
+
+
+@router.get("/questions/{index}")
+def question(
+    index: int,
+    revision: str = Param(min_length=1),
+    weeks: int = 52,
+    end: date | None = None,
+):
+    data, stamp, settings, _ = snapshot(end, weeks)
+    if revision != stamp:
+        raise HTTPException(
+            409, "The log changed. Refresh Insights to use the latest data."
+        )
+    results = screened(data, settings)
+    if not 0 <= index < len(results):
+        raise HTTPException(404, "Unknown comparison.")
+    return {**period(data, stamp), **results[index]}
+
+
+@router.post("/explore")
+def explore(query: Query, weeks: int = 52, end: date | None = None):
+    data, stamp, settings, _ = snapshot(end, weeks)
+    try:
+        return {**period(data, stamp), **evaluate(data, query, settings)}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+
+
+@router.put("/settings")
+def save_settings(settings: Settings):
+    with db.connect() as conn:
+        goals = db.get(conn, "recovery_goals", recovery.DEFAULT_GOALS)
+        if any(
+            goal not in goals or key not in FOCUS
+            for goal, key in settings.focus.items()
+        ):
+            raise HTTPException(422, "Choose an analysis area for a current goal.")
+        db.put(conn, "insight_settings", settings.model_dump())
+    return settings

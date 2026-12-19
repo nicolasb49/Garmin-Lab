@@ -25,10 +25,19 @@ You can plan, log strength and write journal entries without a key. To replace a
 | Overview | Browse weeks and select **By day** to open that week in Calendar. Use **Daily check-in** in Recovery or open **View trends** for symptoms, recovery, exposure and rehab. **Training review** compares two 28-day periods. |
 | Activities | Filter by name, discipline or local date. Open a session for key measurements. Expand **More measurements** or **Recording and intervals** for samples, zoom, laps, lengths and sets. Select two sessions to compare. |
 | Calendar | Switch between month and week. Select a date to build a workout with ordered steps, minutes, repeats and targets. Edit or delete plans, set race priorities and schedule training blocks. Phones start in week view. |
+| Insights | Review up to three personal findings, inspect the dates behind them, or compare two measures under matching conditions. **Evidence & goals** sets minimum coverage and personal priorities. |
 | Swimming, Cycling, Running and Strength | Each sport opens with a summary for the selected period, recent activities and upcoming plans. Choose **Weekly trends** for a metric or heart rate zones. Choose **Progress** or **Efficiency** for comparable efforts. The period selector covers 4–104 weeks, including the current week. |
 | Settings | Configure training priorities, body regions and symptom choices. Edit name, focus, FTP in watts, CSS in seconds per 100 m and five HR zone floors. Run a sync or expand the coverage, gap and feed details. |
 
 The calendar displays plans separately from completed sessions. A scheduled workout never counts as completed training. Sport and threshold settings affect local calculations only. The application does not send workouts, notes or profile changes to Garmin.
+
+### Personal insights
+
+**Insights → Findings** checks a small set of questions over the last 52 completed weeks. Change **Period** and **Through** to revisit another interval. Open a finding to see the adjusted difference, uncertainty, raw observations and linked activities. **Questions checked** explains why comparisons were withheld. An empty list can reflect sparse or inconsistent evidence, even when you have logged many activities.
+
+**Explore** lets you choose a predictor, outcome and time lag. For example, choose overnight HRV and swim pace, then pick a freestyle distance, pool length and rest group. Use a journal tag to restrict comparable efforts to the same equipment or workout type. Custom searches always stay exploratory.
+
+**Evidence & goals** lets you change the default 24 paired dates and 60% coverage, assign analysis areas to your training goals and reorder them. The statistical checks apply regardless of goal order. Results describe associations within your log. They cannot establish causes, diagnose injuries, predict recovery or prescribe training. See [how Insights works](docs/insights.md) for the questions, calculations, evidence rules and limitations.
 
 ### Injury monitoring and recovery
 
@@ -130,17 +139,20 @@ In **Activities**, choose Swimming and open a session. Active pace, speed and th
 
 Everything is served by one FastAPI process on loopback. Use one process and one user. This is a local, unauthenticated application. Do not bind it to a public interface, forward the port or share the computer with untrusted users. Host and origin checks, a custom write header, same-origin content policy and disabled access logs reduce exposure. Fonts are bundled locally. No remote analytics, maps, file imports, other data providers or AI processing are included. Permission for AI use under the Personal API terms has not been established.
 
-`private/lab.sqlite3` includes **sensitive health records, personal notes, account metadata, original files and GPS coordinates**. The database is protected by file permissions and is not encrypted by the app. Use disk encryption and protect any backups. Stop the app before copying the whole private directory, including SQLite sidecars. Keep backups outside the repository. The frontend receives selected measurements and local entries, never credentials, raw responses, archives or coordinates. Journal content loads only when opened. Git ignores the database, private directory, exports, credentials, text files, caches and build output. Never force-add these files.
+`private/lab.sqlite3` includes **sensitive health records, personal notes, account metadata, original files and GPS coordinates**. The database is protected by file permissions and is not encrypted by the app. Use disk encryption and protect any backups. Stop the app before copying the whole private directory, including SQLite sidecars. Keep backups outside the repository. The frontend receives selected measurements and local entries, never credentials, raw responses, archives or coordinates. Journal prose loads only when opened. Insights uses numeric ratings, exercise names and optional journal tags. Git ignores the database, private directory, exports, credentials, text files, caches and build output. Never force-add these files.
 
 **Upgrading** requires only a restart with the updated code. Startup adds `manual_strength`, `strength_entries`, `strength_templates`, `journals` and the read-only `training_sessions` view if absent. Existing tables stay intact. Local data uses independent manual IDs or the Garmin activity ID and session index. Garmin imports can replace normalized sessions without deleting local entries. The view selects a single effective exercise list per session. Settings continues to report Garmin import coverage only.
 
 Recovery uses four additional local tables. `check_ins` holds optional daily ratings and notes. `observations` stores individual intensities, stable region and symptom IDs, phase, optional activity ID, delayed timestamps and notes. `recovery_labels` holds the editable choices. `rehab` stores interventions. Ordered goals use local metadata. Linking a manual workout to Garmin transfers its observations. Deleting a manual workout also deletes its linked observations. Daily check-ins remain independent. Free text from check-ins, observations and rehab is excluded from recovery trend responses and fetched only when opening an entry. Keep backups private.
+
+Insights adds a single revision marker and change triggers at startup. Evidence settings and goal mappings use local metadata. A single in-memory snapshot caches calculations. No observation exports, external analytics requests or saved copies of findings are created.
 
 ## Code and verification
 
 - `garmin_lab/garmin.py`, `activities.py`, `health.py` and `fit.py` isolate the provider and parsing. `sync.py` manages the background thread.
 - `local.py` validates and saves local strength and journal entries. `strength.py` calculates effective sets, volume, estimates and records. `tests/test_local.py` covers upgrades, reimports, linking, validation, history and deletion against temporary databases.
 - `recovery.py` validates and stores observations and tracking preferences. `web/src/monitoring.ts` builds date-aligned series, baselines and follow-up windows. `tests/test_recovery.py` and `web/tests/monitoring.test.mjs` exercise these paths with synthetic data.
+- `garmin_lab/insights/` contains the local analysis pipeline. `tests/test_insights.py` uses known synthetic relationships and negative controls. `web/tests/insight.test.mjs` checks the comparison form.
 - `db.py` owns SQLite tables. `metrics.py` uses NumPy and Pandas for weekly analysis. `review.py`, `comparison.py` and `efficiency.py` calculate the three performance views from normalized records. `planning.py` validates athlete settings and plans. `api.py` exposes the local API and built application.
 - `web/src` contains React and TypeScript views, Tailwind styling and Recharts. The built UI is served from `web/dist`. For frontend development run `pnpm --dir web dev` with the backend running. Vite proxies local API requests.
 

@@ -6,6 +6,7 @@ import {
   Settings as Cog,
   LayoutDashboard,
   CalendarDays,
+  ChartNoAxesCombined,
   Activity as Pulse,
   CloudCheck,
   Cloud,
@@ -37,10 +38,12 @@ import type { EditorRequest } from "./strength";
 import "./local.css";
 
 const StrengthEditor = lazy(() => import("./StrengthEditor"));
+const Insights = lazy(() => import("./Insights"));
 const navigation = [
   ["overview", "Overview", LayoutDashboard],
   ["activities", "Activities", Pulse],
   ["training", "Calendar", CalendarDays],
+  ["insights", "Insights", ChartNoAxesCombined],
 ] as const;
 function readRoute() {
   const [name, tab] = location.hash.slice(1).toLowerCase().split("/");
@@ -257,6 +260,9 @@ function App() {
                   <Activities key={tab} {...view} initialSport={tab} />
                 )}
                 {page === "review" && <Review {...view} />}
+                {page === "insights" && (
+                  <Insights {...view} tab={tab} inspecting={!!detail} />
+                )}
                 {page === "recovery" && (
                   <RecoveryHistory {...view} inspecting={!!detail} />
                 )}

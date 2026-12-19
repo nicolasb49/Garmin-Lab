@@ -87,6 +87,9 @@ def init():
             id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL,
             kind TEXT NOT NULL, minutes INTEGER, notes TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS rehab_day ON rehab(day);
+        CREATE TABLE IF NOT EXISTS insight_revision(
+            id INTEGER PRIMARY KEY CHECK(id=1), stamp TEXT NOT NULL);
+        INSERT OR IGNORE INTO insight_revision VALUES(1,hex(randomblob(16)));
 
         CREATE VIEW IF NOT EXISTS training_sessions AS
             SELECT s.id,s.name,s.start,s.sport,s.duration,s.distance,s.stats,
@@ -99,6 +102,30 @@ def init():
                 '[]',NULL,'Manual',e.exercises,'manual'
             FROM manual_strength m JOIN strength_entries e ON e.session_id=m.id;
         """)
+        # Transactional invalidation includes refresh jobs and other SQLite connections.
+        for table in (
+            "sessions",
+            "days",
+            "journals",
+            "strength_entries",
+            "manual_strength",
+            "observations",
+            "check_ins",
+            "recovery_labels",
+            "rehab",
+            "meta",
+        ):
+            for event in ("INSERT", "UPDATE", "DELETE"):
+                key = "OLD.key" if event == "DELETE" else "NEW.key"
+                when = ""
+                if table == "meta":
+                    when = (
+                        f"WHEN {key} IN ('profile','recovery_goals','insight_settings')"
+                    )
+                db.execute(f"""CREATE TRIGGER IF NOT EXISTS insight_{table}_{event}
+                    AFTER {event} ON {table} {when} BEGIN
+                    UPDATE insight_revision SET stamp=hex(randomblob(16)) WHERE id=1;
+                    END""")
         if not db.execute("SELECT 1 FROM recovery_labels LIMIT 1").fetchone():
             db.executemany(
                 "INSERT OR IGNORE INTO recovery_labels(kind,name) VALUES(?,?)",

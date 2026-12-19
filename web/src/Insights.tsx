@@ -1,0 +1,590 @@
+import { useMemo, useState, type FormEvent } from "react";
+import { ChevronDown, ArrowRight } from "lucide-react";
+import {
+  api,
+  plus,
+  today,
+  sports,
+  sportName,
+  dateText,
+  type View,
+} from "./model";
+import { TrackingOptions } from "./TrackingOptions";
+import { useLocalData } from "./useRecovery";
+import {
+  baseQuery,
+  evidence,
+  minLag,
+  normalize,
+  outcomes,
+  outdoor,
+  type Query,
+  type Question,
+  type Overview,
+  type Result,
+} from "./insight";
+import { Difference, InsightDetail, type Sources } from "./InsightDetail";
+import "./insights.css";
+
+type Context = { data: Overview; range: string; source: Sources };
+type Investigate = { explore: (q: Query) => void };
+
+function Loaded({
+  q,
+  data,
+  range,
+  source,
+  explore,
+}: Context & Investigate & { q: Question }) {
+  const { data: result, error } = useLocalData<Result>(
+    `insights/questions/${q.index}?${range}&revision=${data.revision}`,
+  );
+  return (
+    <>
+      {result ? (
+        <InsightDetail q={result} source={source} />
+      ) : (
+        <p role="status">{error || "Loading observations…"}</p>
+      )}
+      <button className="link" onClick={() => explore(q.query)}>
+        Explore this question <ArrowRight />
+      </button>
+    </>
+  );
+}
+
+function Heading({ q }: { q: Question | Result }) {
+  return (
+    <div className="insight-intro">
+      <div>
+        <span className={"evidence " + q.status}>{evidence[q.status]}</span>
+        <span className="evidence-meta">
+          {q.topicLabel} · {q.timing} · {q.n} paired dates
+        </span>
+        <h3>{q.title}</h3>
+      </div>
+      {q.status !== "insufficient" && <Difference q={q} />}
+    </div>
+  );
+}
+
+function Findings(props: Context & Investigate) {
+  const { data } = props;
+  const [opened, show] = useState<number>();
+  const rest = data.questions
+    .filter((q) => !data.top.includes(q.index))
+    .sort(
+      (a, b) =>
+        Number(a.status === "insufficient") -
+          Number(b.status === "insufficient") ||
+        data.order.indexOf(a.topic) - data.order.indexOf(b.topic) ||
+        b.n - a.n,
+    );
+  function card(q: Question, compact = false) {
+    const active = opened === q.index;
+    return (
+      <article
+        className={compact ? "checked-question" : "panel finding"}
+        key={q.index}
+      >
+        <button
+          className="question-toggle"
+          aria-expanded={active}
+          onClick={() => show(active ? undefined : q.index)}
+        >
+          {compact ? (
+            <div>
+              <b>
+                {q.xName} and {q.yName}
+              </b>
+              <p>
+                {q.timing} · {q.n} paired dates · {evidence[q.status]}
+              </p>
+            </div>
+          ) : (
+            <Heading q={q} />
+          )}
+          <ChevronDown size={18} />
+        </button>
+        {active && (
+          <>
+            {compact && q.status !== "insufficient" && <Heading q={q} />}
+            <Loaded {...props} q={q} />
+          </>
+        )}
+      </article>
+    );
+  }
+  return (
+    <div className="insight-stack">
+      {data.top.length ? (
+        data.top.map((i) => card(data.questions[i]))
+      ) : (
+        <section className="panel no-findings">
+          <h2>No supported findings in this period</h2>
+          <p>
+            Each question needs at least {data.settings.minimum} paired dates
+            across eight weeks and {data.settings.coverage}% coverage. Results
+            also need a clear direction across both halves of the period.
+          </p>
+          <p>
+            Open a question below to see which checks it passed, or choose a
+            longer period.
+          </p>
+        </section>
+      )}
+      <details className="panel question-list">
+        <summary>
+          {data.top.length ? "Other questions checked" : "Questions checked"} ·{" "}
+          {rest.length}
+        </summary>
+        {rest.map((q) => card(q, true))}
+      </details>
+    </div>
+  );
+}
+
+function Explore({
+  source,
+  range,
+  data,
+  input,
+  update,
+}: Context & { input: Query; update: (q: Query) => void }) {
+  const q = normalize(data, input);
+  const x = data.predictors[q.x],
+    y = data.outcomes[q.y];
+  const [result, set] = useState<Result>(),
+    [error, fail] = useState(""),
+    [busy, start] = useState(false);
+  function edit(changes: Partial<Query>) {
+    update(normalize(data, { ...q, ...changes }));
+    set(undefined);
+    fail("");
+  }
+  const filters = Array.from(new Set([...data.sports, ...sports]));
+  const requiredSport = ["mix", "distance"].includes(q.x);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    start(true);
+    fail("");
+    set(undefined);
+    try {
+      const answer = await api<Result>("insights/explore?" + range, "POST", q);
+      if (answer.revision === data.revision) set(answer);
+      else fail("The log changed. Refresh Insights to use the latest data.");
+    } catch (e) {
+      fail((e as Error).message);
+    } finally {
+      start(false);
+    }
+  }
+  return (
+    <div className="insight-stack">
+      <section className="panel">
+        <form className="form" onSubmit={submit}>
+          <div>
+            <h2>Explore a relationship</h2>
+            <p>
+              Choose one predictor and one outcome. Custom results stay
+              exploratory because repeated searches can find chance patterns.
+            </p>
+          </div>
+          <fieldset disabled={busy} className="formgrid">
+            <label>
+              Predictor
+              <select
+                value={q.x}
+                onChange={(e) =>
+                  edit({
+                    x: e.target.value,
+                    lag: 0,
+                    window: "",
+                    sport: "",
+                    partner: "",
+                  })
+                }
+              >
+                {Object.entries(data.predictors).map(([k, m]) => (
+                  <option key={k} value={k}>
+                    {k.startsWith("exercise:") ? "Exercise · " : ""}
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+              <span>{x.source}</span>
+            </label>
+            <label>
+              Outcome
+              <select
+                value={q.y}
+                onChange={(e) =>
+                  edit({
+                    y: e.target.value,
+                    condition: "",
+                    tag: "",
+                    temperature: false,
+                  })
+                }
+              >
+                {outcomes(data, q.x).map(([k, m]) => (
+                  <option key={k} value={k}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+              <span>{y.source}</span>
+            </label>
+            {x.window ? (
+              <label>
+                Time before activity
+                <select
+                  value={q.window}
+                  onChange={(e) => edit({ window: e.target.value })}
+                >
+                  <option value="0-24">Up to 24 hours</option>
+                  <option value="24-48">Over 24 to 48 hours</option>
+                </select>
+              </label>
+            ) : (
+              <label>
+                Outcome timing
+                <select
+                  value={q.lag}
+                  onChange={(e) => edit({ lag: Number(e.target.value) })}
+                >
+                  {[0, 1, 2, 3, 4, 5, 6, 7].slice(minLag(q, data)).map((n) => (
+                    <option key={n} value={n}>
+                      {n === 0
+                        ? "Same day"
+                        : n === 1
+                          ? "Next day"
+                          : n + " days later"}
+                    </option>
+                  ))}
+                </select>
+                {x.earlier && (
+                  <span>Only earlier dates can be used for this measure.</span>
+                )}
+              </label>
+            )}
+            {x.scope && (
+              <label>
+                Training sport
+                <select
+                  value={q.sport}
+                  onChange={(e) => edit({ sport: e.target.value })}
+                >
+                  {!requiredSport && <option value="">All sports</option>}
+                  {filters.map((s) => (
+                    <option key={s} value={s}>
+                      {sportName(s)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {q.x === "mix" && (
+              <label>
+                Additional sport
+                <select
+                  value={q.partner}
+                  onChange={(e) => edit({ partner: e.target.value })}
+                >
+                  {filters
+                    .filter((s) => s !== q.sport)
+                    .map((s) => (
+                      <option key={s} value={s}>
+                        {sportName(s)}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
+            {y.sport && (
+              <label>
+                Comparable {sportName(y.sport).toLowerCase()} efforts
+                <select
+                  value={q.condition}
+                  onChange={(e) => edit({ condition: e.target.value })}
+                >
+                  <option value="">Most frequent matching conditions</option>
+                  {data.matches[q.y]?.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+                {!data.matches[q.y]?.length && (
+                  <span>No qualifying efforts in this period.</span>
+                )}
+              </label>
+            )}
+            {y.sport && !!data.tags.length && (
+              <label>
+                Activity journal tag
+                <select
+                  value={q.tag}
+                  onChange={(e) => edit({ tag: e.target.value })}
+                >
+                  <option value="">All tags</option>
+                  {data.tags.map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {outdoor(q.y) && (
+              <label className="temperature">
+                <input
+                  type="checkbox"
+                  checked={q.temperature}
+                  onChange={(e) => edit({ temperature: e.target.checked })}
+                />
+                Match a 10 °C temperature band
+              </label>
+            )}
+          </fieldset>
+          <div>
+            <button className="primary" disabled={busy}>
+              {busy ? "Comparing…" : "Compare observations"}
+            </button>
+          </div>
+          {error && <p role="alert">{error}</p>}
+        </form>
+      </section>
+      {result && (
+        <section aria-live="polite" className="panel investigation">
+          <Heading q={result} />
+          <InsightDetail q={result} source={source} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Preferences({
+  data,
+  refresh,
+}: {
+  data: Overview;
+  refresh: () => void;
+}) {
+  const [settings, edit] = useState(data.settings),
+    [dialog, show] = useState(false),
+    [busy, start] = useState(false),
+    [error, fail] = useState("");
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    start(true);
+    try {
+      await api("insights/settings", "PUT", settings);
+      refresh();
+    } catch (e) {
+      fail((e as Error).message);
+      start(false);
+    }
+  }
+  return (
+    <section className="panel">
+      <form className="form" onSubmit={save}>
+        <div>
+          <h2>Evidence requirements</h2>
+          <p>
+            Set the minimum for paired dates and coverage. Checks on
+            uncertainty, time trends and individual dates always apply.
+          </p>
+        </div>
+        <div className="formgrid">
+          <label>
+            Minimum paired dates
+            <input
+              type="number"
+              min={16}
+              max={120}
+              required
+              value={settings.minimum || ""}
+              onChange={(e) =>
+                edit({ ...settings, minimum: Number(e.target.value) })
+              }
+            />
+          </label>
+          <label>
+            Minimum coverage (%)
+            <input
+              type="number"
+              min={50}
+              max={100}
+              required
+              value={settings.coverage || ""}
+              onChange={(e) =>
+                edit({ ...settings, coverage: Number(e.target.value) })
+              }
+            />
+          </label>
+        </div>
+        <div>
+          <h3>Training priorities</h3>
+          <p>
+            Among findings with similar evidence, your first goals come first.
+            Assign an analysis area to each goal.
+          </p>
+        </div>
+        {data.goals.map((goal, i) => (
+          <label className="priority-mapping" key={i}>
+            <span>
+              {i + 1}. {goal}
+            </span>
+            <select
+              value={settings.focus[goal]}
+              onChange={(e) =>
+                edit({
+                  ...settings,
+                  focus: { ...settings.focus, [goal]: e.target.value },
+                })
+              }
+            >
+              {Object.entries(data.topics).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        <div className="actions">
+          <button className="primary" disabled={busy}>
+            Save settings
+          </button>
+          <button type="button" className="link" onClick={() => show(true)}>
+            Edit or reorder goals
+          </button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+      </form>
+      {dialog && <TrackingOptions close={() => show(false)} saved={refresh} />}
+    </section>
+  );
+}
+
+const tabs = [
+  ["", "Findings"],
+  ["explore", "Explore"],
+  ["settings", "Evidence & goals"],
+];
+export default function Insights({
+  tab,
+  activities,
+  inspecting,
+  open,
+  go,
+}: Pick<View, "activities" | "open" | "go"> & {
+  tab?: string;
+  inspecting: boolean;
+}) {
+  const yesterday = plus(today(), -1);
+  const [weeks, period] = useState(52),
+    [through, end] = useState(""),
+    [version, reload] = useState(0),
+    [input, update] = useState(baseQuery);
+  const selected = tabs.some(([id]) => id === tab) ? tab : "";
+  const range = "weeks=" + weeks + "&end=" + (through || yesterday);
+  const stamp = useMemo(
+    () => ({ version, activities, inspecting }),
+    [activities, version, inspecting],
+  );
+  const { data, error } = useLocalData<Overview>("insights?" + range, stamp);
+  const source = useMemo(
+    () => ({ activities: new Map(activities.map((a) => [a.id, a])), open }),
+    [activities, open],
+  );
+  function explore(q: Query) {
+    update(q);
+    go("insights/explore");
+  }
+  const context = data && { data, range, source };
+  function refresh() {
+    reload((v) => v + 1);
+    go("insights");
+  }
+  return (
+    <div className="insights">
+      <div className="pagehead">
+        <div>
+          <h1>Insights</h1>
+          <p>Personal observations across training, recovery and symptoms</p>
+        </div>
+        <div className="review-range">
+          <label>
+            Period
+            <select
+              value={weeks}
+              onChange={(e) => period(Number(e.target.value))}
+            >
+              {[8, 12, 26, 52, 104, 156, 260].map((n) => (
+                <option key={n} value={n}>
+                  {n} weeks
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Through
+            <input
+              type="date"
+              min="1990-01-01"
+              max={yesterday}
+              value={through || yesterday}
+              onChange={(e) => {
+                if (e.target.validity.valid) end(e.target.value);
+              }}
+            />
+          </label>
+        </div>
+      </div>
+      <nav className="analysis-nav" aria-label="Insights">
+        {tabs.map(([id, text]) => (
+          <a
+            key={id}
+            href={"#insights" + (id ? "/" + id : "")}
+            aria-current={selected === id ? "page" : undefined}
+          >
+            {text}
+          </a>
+        ))}
+      </nav>
+      {error ? (
+        <p role="alert">
+          {error}{" "}
+          <button className="link" onClick={refresh}>
+            Retry
+          </button>
+        </p>
+      ) : context && data ? (
+        <div key={range + data.revision}>
+          {selected === "explore" ? (
+            <Explore {...context} input={input} update={update} />
+          ) : selected === "settings" ? (
+            <Preferences data={data} refresh={refresh} />
+          ) : (
+            <>
+              <div className="section-title">
+                <h2>Personal findings</h2>
+                <span>
+                  {data.questions.length} questions checked ·{" "}
+                  {dateText(data.start, { dateStyle: "medium" })} –{" "}
+                  {dateText(data.end, { dateStyle: "medium" })}
+                </span>
+              </div>
+              <Findings {...context} explore={explore} />
+            </>
+          )}
+          <p className="insight-note">
+            These observations cannot establish cause and effect. Unmeasured
+            factors and gaps in the log can influence the results.
+          </p>
+        </div>
+      ) : (
+        <p role="status">Matching local observations…</p>
+      )}
+    </div>
+  );
+}
