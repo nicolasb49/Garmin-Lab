@@ -13,6 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import db, local, recovery, strength
 from .activities import refresh_analysis
 from .comparison import compare, selected_sessions
+from .cycling import ftp_estimates
 from .garmin import ROOT
 from .insights.router import router as insights_router
 from .metrics import calculate, weekly
@@ -70,7 +71,7 @@ async def local_only(request: Request, call_next):
     return response
 
 
-def sessions(conn, profile):
+def sessions(conn, profile, ride_estimates=None):
     rows = conn.execute("""SELECT id,name,start,sport,duration,distance,stats,histogram,fit_status,origin,
         exercises, CASE WHEN sport='strength' THEN laps END AS strength_laps
         FROM training_sessions ORDER BY start DESC""")
@@ -79,6 +80,8 @@ def sessions(conn, profile):
         sets = rec.pop("exercises")
         laps = rec.pop("strength_laps")
         stats = json.loads(rec.pop("stats"))
+        if ride_estimates and rec["sport"] == "cycling":
+            stats.update(ride_estimates.get(rec["id"], {}))
         if rec["sport"] == "strength":
             strength.summary(sets, laps, stats)
         rec.update(
@@ -104,7 +107,9 @@ def days(conn):
 @app.get("/api/log")
 def log():
     with db.connect() as conn:
+        conn.execute("BEGIN")
         profile = analysis_profile(conn)
+        profile["cyclingFtp"], estimates = ftp_estimates(conn, date.today())
         plans = [
             dict(id=r["id"], **json.loads(r["body"]))
             for r in conn.execute("SELECT * FROM plans ORDER BY day,id")
@@ -112,7 +117,7 @@ def log():
         return {
             "profile": profile,
             "plans": plans,
-            "activities": list(sessions(conn, profile)),
+            "activities": list(sessions(conn, profile, estimates)),
             "days": days(conn),
         }
 
@@ -186,6 +191,8 @@ def activity(session_id: str):
 @app.put("/api/profile")
 def profile(data: Profile):
     with db.connect() as conn:
+        # Power reconstruction is independent of the profile. Keep it outside the write lock.
+        automatic, _ = ftp_estimates(conn, date.today())
         conn.execute("BEGIN IMMEDIATE")
         if data.ftp is not None:
             history = db.get(conn, "ftp_history", {})
@@ -194,7 +201,9 @@ def profile(data: Profile):
                 history[date.today().isoformat()] = data.ftp
                 db.put(conn, "ftp_history", history)
         db.put(conn, "profile", data.model_dump())
-        return analysis_profile(conn)
+        result = analysis_profile(conn)
+        result["cyclingFtp"] = automatic
+        return result
 
 
 @app.post("/api/plans")

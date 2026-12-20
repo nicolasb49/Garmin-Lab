@@ -258,9 +258,9 @@ def summarize(rows, unit, split=None):
 
 def selected_sessions(conn, sport, start, end):
     for r in conn.execute(
-        """SELECT id,start,sport,distance,duration,stats,laps,exercises,
+        """SELECT id,name,start,sport,distance,duration,stats,laps,exercises,
             CASE WHEN sport IN ('running','cycling') THEN series END AS series FROM training_sessions
-            WHERE sport=? AND start>=? AND start<? ORDER BY start""",
+            WHERE sport=? AND start>=? AND start<? ORDER BY start,id""",
         (sport, str(start), str(end + timedelta(days=1))),
     ):
         row = dict(r)

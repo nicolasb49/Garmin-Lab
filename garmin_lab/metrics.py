@@ -66,8 +66,12 @@ def calculate(sport, duration, distance, stats, histogram, profile):
             data["kph"] = distance / duration * 3.6
         elif sport == "running":
             data["pace"] = 1000 * duration / distance
-    if sport == "cycling" and profile.get("ftp") and data.get("power") is not None:
-        data["ftpPct"] = 100 * data["power"] / profile["ftp"]
+    if sport == "cycling" and data.get("power") is not None:
+        reference = profile.get("ftp") or data.get("ftpEstimate")
+        if reference:
+            data["ftpPct"] = 100 * data["power"] / reference
+            data["ftpReference"] = reference
+            data["ftpManual"] = bool(profile.get("ftp"))
     if histogram:
         data["hrSeconds"] = sum(histogram.values())
     if histogram and profile.get("zones"):

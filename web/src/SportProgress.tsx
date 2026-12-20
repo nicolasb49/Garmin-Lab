@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { color, dateText, num, type Profile, type View } from "./model";
+import { dateText, num, type View } from "./model";
 import { Blank } from "./components";
 import {
   type Benchmark,
@@ -11,7 +11,8 @@ import {
   workload,
 } from "./progress";
 import { ChangeLabel, formatValue, Guidance } from "./ProgressUI";
-import { PerformanceChart, Spark, TrainingVolume } from "./ProgressCharts";
+import { ThresholdPower } from "./ThresholdPower";
+import { PerformanceChart, TrainingVolume } from "./ProgressCharts";
 
 const metrics: Record<string, string[]> = {
   swimming: ["pace", "efficiency", "endurance"],
@@ -169,68 +170,6 @@ function Records({
           Log a weighted or bodyweight set with reps to see a record for this
           exercise.
         </p>
-      )}
-    </section>
-  );
-}
-
-function ThresholdPower({
-  profile,
-  data,
-}: {
-  profile: Profile;
-  data: Progress;
-}) {
-  const history = Object.entries(profile.ftpHistory)
-    .filter(([day]) => day >= data.previous.from && day <= data.current.to)
-    .sort();
-  const values = history.map(([, v]) => v);
-  const diff = values.at(-1)! - values[0];
-  const start = Date.parse(data.previous.from);
-  const span = Date.parse(data.current.to) - start;
-  return (
-    <section className="panel threshold-power">
-      <div className="section-title">
-        <h2>Functional threshold power</h2>
-        <a href="#settings" className="link">
-          Update FTP <ArrowRight />
-        </a>
-      </div>
-      <div className="volume-summary">
-        <strong>{num(profile.ftp, " W")}</strong>
-        <span>Current · manually set</span>
-        {history.length >= 2 && (
-          <>
-            <Spark
-              values={values}
-              dates={history.map(([day]) => (Date.parse(day) - start) / span)}
-              ink={color("cycling")}
-            />
-            <b>
-              {diff > 0 ? "+" : ""}
-              {num(diff, " W")} between entries
-            </b>
-          </>
-        )}
-      </div>
-      {history.length < 2 && (
-        <p>
-          FTP changes appear after two dated entries in this range. Save FTP in
-          Settings to start a history.
-        </p>
-      )}
-      {history.length > 0 && (
-        <details>
-          <summary>Saved FTP values · {history.length}</summary>
-          <dl>
-            {history.map(([day, v]) => (
-              <div key={day}>
-                <dt>{dateText(day, { dateStyle: "medium" })}</dt>
-                <dd>{v} W</dd>
-              </div>
-            ))}
-          </dl>
-        </details>
       )}
     </section>
   );
@@ -437,9 +376,7 @@ export function SportProgress({
         </section>
         <TrainingVolume data={data} rows={rows} sport={sport} />
       </div>
-      {sport === "cycling" && (
-        <ThresholdPower profile={view.profile} data={data} />
-      )}
+      {sport === "cycling" && <ThresholdPower view={view} data={data} />}
       {strength && active && (
         <Records name={active} records={data.records[active]} view={view} />
       )}

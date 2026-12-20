@@ -73,18 +73,14 @@ export function Settings({
           </label>
           <h3>Training thresholds</h3>
           <div className="formgrid">
-            <label>
-              Cycling FTP · watts
-              <input
-                type="number"
-                min={1}
-                max={2000}
-                value={p.ftp ?? ""}
-                onChange={(e) =>
-                  setP({ ...p, ftp: Number(e.target.value) || null })
-                }
-              />
-            </label>
+            <div className="grid gap-1 content-start">
+              <small>Cycling FTP · automatic</small>
+              <a className="link justify-self-start" href="#cycling">
+                {profile.cyclingFtp.ftpEstimate == null
+                  ? "View required rides"
+                  : profile.cyclingFtp.ftpEstimate.toFixed(0) + " W · estimate"}
+              </a>
+            </div>
             <div className="grid gap-1 content-start">
               <small>Swim CSS · automatic</small>
               <a className="link justify-self-start" href="#swimming">
@@ -94,9 +90,23 @@ export function Settings({
               </a>
             </div>
           </div>
+          <label>
+            Manual FTP override · watts
+            <input
+              type="number"
+              min={1}
+              max={2000}
+              placeholder="Automatic"
+              value={p.ftp ?? ""}
+              onChange={(e) =>
+                setP({ ...p, ftp: Number(e.target.value) || null })
+              }
+            />
+          </label>
           <small>
-            Saving your first FTP or a new value dates it today. Same-day edits
-            replace that entry.
+            Leave blank to use each ride’s estimate for Power / FTP. A manual
+            value applies to all rides and leaves the automatic history intact.
+            Same-day edits replace that day’s manual entry.
           </small>
           <h3>Heart rate zones · bpm</h3>
           <div className="grid grid-cols-5 gap-2">

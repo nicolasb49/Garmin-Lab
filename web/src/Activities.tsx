@@ -184,7 +184,16 @@ const details: Record<string, (a: Activity) => string> = {
   Sets: (a) => num(a.sets),
   Reps: (a) => num(a.reps),
   "External volume": (a) => num(a.volume, " kg·reps", 1),
-  "Power / FTP": (a) => num(a.ftpPct, "%"),
+  "Best 20 min": (a) => num(a.power20, " W", 1),
+  "FTP estimate · at ride": (a) => num(a.ftpEstimate, " W"),
+  "Ramp estimate": (a) => num(a.rampFtp, " W"),
+  "Power / FTP": (a) =>
+    a.ftpReference == null
+      ? "—"
+      : num(a.ftpPct, "%") +
+        " of " +
+        num(a.ftpReference, " W") +
+        (a.ftpManual ? " · manual" : " · estimated"),
   "Speed / CSS": (a) => num(a.cssPct, "%"),
   "HR coverage": (a) => duration(a.hrSeconds),
   "Zone load · calculated": (a) => num(a.load, " AU"),

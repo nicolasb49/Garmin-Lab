@@ -4,6 +4,11 @@ export type Profile = {
   focus: string;
   ftp: number | null;
   ftpHistory: Record<string, number>;
+  cyclingFtp: {
+    windowDays: number;
+    ftpEstimate?: number;
+    ftpSourceId?: string;
+  };
   css: number | null;
   cssSamples: Record<200 | 400, { count: number; mean: number | null }>;
   zones: number[];
@@ -66,6 +71,15 @@ export type Activity = {
   strokes?: number;
   cssPct?: number;
   ftpPct?: number;
+  ftpReference?: number;
+  ftpManual?: boolean;
+  ftpEstimate?: number;
+  ftpSourceId?: string;
+  power20?: number;
+  power20Offset?: number;
+  rampFtp?: number;
+  rampPower?: number;
+  rampOffset?: number;
   np?: number;
   calories?: number;
   trainingEffect?: number;
