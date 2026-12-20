@@ -11,6 +11,7 @@ import numpy as np
 
 from .efficiency import half_comparison, steady_blocks
 from .strength import estimated_max, exercise_key, external_volume, working_sets
+from .swimming import continuous_sets
 
 
 def title(key):
@@ -138,31 +139,20 @@ def swim_efforts(s, efficiency=False):
     """Use uninterrupted swim sets, grouped by the recovery BEFORE them."""
     if s.get("swimSource") != "lengths" or not s.get("poolLength"):
         return
-    sets = [l for l in s["laps"] if l["kind"] == "swim"]
-    lengths = iter(
-        l for l in s["laps"] if l["kind"] == "length" and l["type"] == "active"
-    )
-    for i, lap in enumerate(sets):
-        active = list(itertools.islice(lengths, lap["lengths"]))
+    for i, lap, previous in continuous_sets(s["laps"]):
         stroke = lap.get("stroke")
         if (
             stroke not in ("freestyle", "breaststroke", "backstroke", "butterfly")
             or not lap.get("pace")
             or not lap.get("distance")
-            or len(active) != lap["lengths"]
-            or any(
-                abs(b["t"] - a["t"] - a["duration"]) > 2
-                for a, b in itertools.pairwise(active)
-            )
         ):
             continue
-        rest = sets[i - 1].get("followingRest") if i else None
+        rest = previous.get("followingRest") if previous else None
         if not i:
             pause = "Opening set"
         elif not rest or rest > 120:
             continue
         else:
-            previous = sets[i - 1]
             if abs(lap["t"] - previous["t"] - previous["duration"] - rest) > 2:
                 continue
             pause = (

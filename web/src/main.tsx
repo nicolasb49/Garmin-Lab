@@ -6,6 +6,7 @@ import {
   Settings as Cog,
   LayoutDashboard,
   CalendarDays,
+  HeartPulse,
   ChartNoAxesCombined,
   Activity as Pulse,
   CloudCheck,
@@ -31,6 +32,7 @@ import { SportPage } from "./SportPage";
 import { SportIcon } from "./components";
 import { Review } from "./Review";
 import { RecoveryHistory } from "./Recovery";
+import { SymptomsPage } from "./SymptomsPage";
 import "./analysis.css";
 import { Settings } from "./Settings";
 
@@ -43,6 +45,7 @@ const navigation = [
   ["overview", "Overview", LayoutDashboard],
   ["activities", "Activities", Pulse],
   ["training", "Calendar", CalendarDays],
+  ["symptoms", "Symptoms", HeartPulse],
   ["insights", "Insights", ChartNoAxesCombined],
 ] as const;
 function readRoute() {
@@ -259,13 +262,12 @@ function App() {
                 {page === "activities" && (
                   <Activities key={tab} {...view} initialSport={tab} />
                 )}
+                {page === "symptoms" && <SymptomsPage />}
                 {page === "review" && <Review {...view} />}
                 {page === "insights" && (
                   <Insights {...view} tab={tab} inspecting={!!detail} />
                 )}
-                {page === "recovery" && (
-                  <RecoveryHistory {...view} inspecting={!!detail} />
-                )}
+                {page === "recovery" && <RecoveryHistory {...view} />}
                 {sports.includes(page) && (
                   <SportPage key={page} {...view} sport={page} tab={tab} />
                 )}
@@ -289,7 +291,6 @@ function App() {
                 <Details
                   key={detail.map((a) => a.id).join("/")}
                   rows={detail}
-                  showJournal={page === "recovery"}
                   close={() => open(undefined)}
                   activities={view.activities}
                   logStrength={logStrength}

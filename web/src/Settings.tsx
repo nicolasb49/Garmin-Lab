@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { RefreshCw, Check } from "lucide-react";
-import { api, type Profile, type Status, stamp } from "./model";
+import { api, clock, type Profile, type Status, stamp } from "./model";
 import { TrackingOptions } from "./TrackingOptions";
 import { Metric } from "./components";
 
@@ -27,7 +27,12 @@ export function Settings({
       Number(form.get("z" + i)),
     ).filter(Boolean);
     try {
-      await api("profile", "PUT", { ...p, zones });
+      await api("profile", "PUT", {
+        name: p.name,
+        focus: p.focus,
+        ftp: p.ftp,
+        zones,
+      });
       await reload();
       setSaved(true);
     } catch (e) {
@@ -66,7 +71,7 @@ export function Settings({
               onChange={(e) => setP({ ...p, focus: e.target.value })}
             />
           </label>
-          <h3>Manual thresholds</h3>
+          <h3>Training thresholds</h3>
           <div className="formgrid">
             <label>
               Cycling FTP · watts
@@ -80,18 +85,14 @@ export function Settings({
                 }
               />
             </label>
-            <label>
-              Swim CSS · seconds / 100 m
-              <input
-                type="number"
-                min={1}
-                max={1800}
-                value={p.css ?? ""}
-                onChange={(e) =>
-                  setP({ ...p, css: Number(e.target.value) || null })
-                }
-              />
-            </label>
+            <div className="grid gap-1 content-start">
+              <small>Swim CSS · automatic</small>
+              <a className="link justify-self-start" href="#swimming">
+                {profile.css == null
+                  ? "View required swims"
+                  : clock(profile.css) + " / 100 m"}
+              </a>
+            </div>
           </div>
           <h3>Heart rate zones · bpm</h3>
           <div className="grid grid-cols-5 gap-2">

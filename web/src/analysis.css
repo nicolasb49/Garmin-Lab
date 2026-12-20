@@ -29,6 +29,17 @@
   color: var(--accent);
   border-color: var(--accent);
 }
+.swim-threshold {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  margin-top: 20px;
+}
+.swim-threshold .metrics {
+  margin: 16px 0;
+}
+.swim-threshold .metric:first-child strong {
+  color: var(--accent);
+}
 .review-range {
   justify-content: space-between;
 }

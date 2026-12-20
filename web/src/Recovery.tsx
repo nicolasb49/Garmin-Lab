@@ -104,9 +104,7 @@ export function Recovery({ days }: Pick<View, "days">) {
 export function RecoveryHistory({
   days,
   activities,
-  open,
-  inspecting,
-}: Pick<View, "days" | "activities" | "open"> & { inspecting: boolean }) {
+}: Pick<View, "days" | "activities">) {
   const [weeks, setWeeks] = useState("daily"),
     [through, setThrough] = useState("");
   const [revision, refresh] = useState(0),
@@ -121,7 +119,7 @@ export function RecoveryHistory({
   const visibleDays = days.filter((d) => d.day >= start && d.day <= end);
   const { data: history, error } = useRecovery<History>(
     "history?start=" + plus(start, -14) + "&end=" + end,
-    revision * 2 + Number(inspecting),
+    revision,
   );
   function saved() {
     setDay(undefined);
@@ -192,7 +190,6 @@ export function RecoveryHistory({
           start={start}
           end={end}
           weekly={!daily}
-          open={open}
           editDay={setDay}
         />
         {history && (
@@ -204,10 +201,7 @@ export function RecoveryHistory({
             </small>
             <ObservationHistory
               history={history}
-              activities={activities}
               start={start}
-              end={end}
-              open={open}
               editDay={setDay}
               editRehab={setRehab}
             />

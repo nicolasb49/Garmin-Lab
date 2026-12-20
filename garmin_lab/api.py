@@ -16,7 +16,7 @@ from .comparison import compare, selected_sessions
 from .garmin import ROOT
 from .insights.router import router as insights_router
 from .metrics import calculate, weekly
-from .planning import Plan, Profile
+from .planning import Plan, Profile, analysis_profile
 from .review import review
 from .sync import Sync
 
@@ -103,7 +103,7 @@ def days(conn):
 @app.get("/api/log")
 def log():
     with db.connect() as conn:
-        profile = db.get(conn, "profile", Profile().model_dump())
+        profile = analysis_profile(conn)
         plans = [
             dict(id=r["id"], **json.loads(r["body"]))
             for r in conn.execute("SELECT * FROM plans ORDER BY day,id")
@@ -122,9 +122,7 @@ def training_review(end: date | None = None):
     if end and (end > last or end.year < 1990):
         raise HTTPException(422, "Choose a completed date from 1990 onwards")
     with db.connect() as conn:
-        return review(
-            sessions(conn, db.get(conn, "profile", {})), days(conn), end or last
-        )
+        return review(sessions(conn, analysis_profile(conn)), days(conn), end or last)
 
 
 @app.get("/api/comparison")
@@ -156,7 +154,7 @@ def trends(
 ):
     with db.connect() as conn:
         return weekly(
-            list(sessions(conn, db.get(conn, "profile", {}))),
+            list(sessions(conn, analysis_profile(conn))),
             days(conn),
             sport,
             int(weeks),
@@ -180,7 +178,7 @@ def activity(session_id: str):
 def profile(data: Profile):
     with db.connect() as conn:
         db.put(conn, "profile", data.model_dump())
-    return data
+        return analysis_profile(conn)
 
 
 @app.post("/api/plans")

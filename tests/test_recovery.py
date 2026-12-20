@@ -1,4 +1,4 @@
-"""Private observations use the same local-only API as the journal."""
+"""Daily symptoms and check-ins are independent of activity journals."""
 
 from datetime import date, timedelta
 
@@ -17,7 +17,7 @@ DAILY = f"/api/recovery/check-ins/{DAY}"
 HISTORY = f"/api/recovery/history?start={DAY}&end={TODAY}"
 REHAB = "/api/recovery/rehab"
 ZERO = {"region": 1, "symptom": 4, "level": 0}
-LATER = {**ZERO, "phase": "delayed", "level": 4, "observed_at": NEXT + "T16:30:00"}
+SYMPTOMS = f"/api/recovery/symptoms/{DAY}"
 MANUAL = {
     "name": "Bodyweight",
     "start": DAY + "T12:00",
@@ -168,76 +168,116 @@ def test_invalid_check_ins_are_atomic(client, bad):
     assert client.get(DAILY).json() == saved
 
 
-def test_activity_timing_journal_compatibility_and_sync(client):
-    sid = recording()
-    path = journal(sid)
-    items = [
-        {**ZERO, "phase": p, "level": i}
-        for i, p in enumerate(["before", "during", "after"])
-    ]
+def test_symptoms_on_rest_days_and_shared_check_in(client):
+    assert client.get(SYMPTOMS).json() == []
+    assert not client.get("/api/log").json()["activities"]
     saved = client.put(
-        path, json={"notes": "keep this", "observations": [*items, LATER]}
+        SYMPTOMS, json=[ZERO, {**ZERO, "level": 4, "notes": "private"}]
     ).json()
-    assert [o["phase"] for o in saved["observations"]] == [
-        "before",
-        "during",
-        "after",
-        "delayed",
-    ]
-    assert client.get(path).json() == saved
-    assert client.put(path, json={"notes": "old client"}).status_code == 200
-    recording(name="Refreshed")
-    assert client.get(path).json()["observations"] == saved["observations"]
-    history = client.get(HISTORY).json()
-    assert not history["days"]
-    assert [o["observed_day"] for o in history["observations"]] == [NEXT, DAY, DAY, DAY]
+    assert client.get(DAILY).json()["observations"] == saved
+    assert client.get(HISTORY).json()["days"][0]["day"] == DAY
+    assert "private" not in client.get(HISTORY).text
+    assert client.put(SYMPTOMS, json=[]).json() == []
+    assert client.get(HISTORY).json()["days"] == []
+    check = client.put(
+        DAILY, json={"fatigue": 4, "wellbeing": 2, "notes": "keep"}
+    ).json()
+    [item] = client.put(SYMPTOMS, json=[ZERO]).json()
+    assert client.put(f"/api/recovery/symptoms/{NEXT}", json=[item]).status_code == 409
+    assert client.put(SYMPTOMS, json=[item, item]).status_code == 409
     assert (
-        len(
-            client.get(f"/api/recovery/history?start={NEXT}&end={NEXT}").json()[
-                "observations"
-            ]
-        )
-        == 1
+        client.put(SYMPTOMS, json=[{**ZERO, "session_id": "51-0"}]).status_code == 422
     )
-    assert "observations" not in client.get("/api/log").text
-    assert client.get(journal("missing")).status_code == 404
-    for at in [None, DAY + "T08:30", NEXT + "T13:40:00Z", "2099-12-01T10:00"]:
-        assert (
-            client.put(
-                path,
-                json={
-                    "notes": "overwrite",
-                    "observations": [{**LATER, "observed_at": at}],
-                },
-            ).status_code
-            == 422
-        )
-    assert client.get(path).json()["notes"] == "old client"
-    assert client.put(path, json={"observations": []}).status_code == 200
-    assert not client.get(HISTORY).json()["observations"]
+    assert client.put(SYMPTOMS, json=[{**ZERO, "phase": "after"}]).status_code == 422
+    assert client.put(SYMPTOMS, json=[ZERO] * 101).status_code == 422
+    assert client.get(SYMPTOMS).json() == [item]
+    assert client.put(SYMPTOMS, json=[]).json() == []
+    assert client.get(DAILY).json() == check
+    assert (
+        client.put("/api/recovery/symptoms/2099-01-01", json=[ZERO]).status_code == 422
+    )
 
 
-def test_link_and_delete_respect_observation_ownership(client):
+def test_journal_and_workout_changes_leave_symptoms_untouched(client):
     manual = client.post("/api/strength", json=MANUAL).json()["id"]
     garmin = recording("strength_training")
-    item = client.put(journal(manual), json={"observations": [LATER]}).json()[
-        "observations"
-    ][0]
-    assert client.put(journal(garmin), json={"observations": [item]}).status_code == 409
-    assert (
-        client.put(
-            journal(garmin), json={"observations": [{**ZERO, "phase": "after"}]}
-        ).status_code
-        == 200
-    )
+    saved = client.put(SYMPTOMS, json=[{**ZERO, "notes": "private"}]).json()
+    path = journal(manual)
+    entry = client.put(path, json={"notes": "keep this"}).json()
+    assert "observations" not in entry
+    assert client.put(path, json={"observations": [ZERO]}).status_code == 422
+    assert client.get(path).json() == entry
     assert client.post(f"/api/strength/{manual}/link/{garmin}").status_code == 200
-    assert len(client.get(journal(garmin)).json()["observations"]) == 2
-    client.delete("/api/strength/" + garmin)
+    assert client.get(journal(garmin)).json() == entry
+    assert client.put(journal(garmin), json={}).status_code == 200
+    recording("strength_training", name="Refreshed")
     other = client.post("/api/strength", json=MANUAL).json()["id"]
-    client.put(journal(other), json={"observations": [LATER]})
-    client.delete("/api/strength/" + other)
-    rows = client.get(HISTORY).json()["observations"]
-    assert len(rows) == 2 and all(r["session_id"] == garmin for r in rows)
+    assert client.delete("/api/strength/" + other).status_code == 200
+    assert client.get(SYMPTOMS).json() == saved
+    assert "observations" not in client.get("/api/log").text
+    assert client.get(journal("missing")).status_code == 404
+
+
+def test_old_activity_observations_move_once_to_their_observed_day(client):
+    sid = client.post("/api/strength", json=MANUAL).json()["id"]
+    client.put(journal(sid), json={"notes": "journal"})
+    client.put(DAILY, json={"wellbeing": 4, "notes": "check-in"})
+    with db.connect() as conn:
+        conn.executescript("""
+            DROP TABLE observations;
+            CREATE TABLE observations(
+                id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT, region INTEGER, symptom INTEGER,
+                level INTEGER, phase TEXT, session_id TEXT, observed_at TEXT, notes TEXT);
+            CREATE INDEX observation_day ON observations(day);
+            CREATE INDEX observation_session ON observations(session_id);
+        """)
+        conn.executemany(
+            "INSERT INTO observations VALUES(?,?,1,4,?,?,?,?,?)",
+            [
+                (1, DAY, 0, "daily", None, None, "daily"),
+                (2, NEXT, 2, "before", sid, None, "moved workout"),
+                (3, DAY, 3, "during", sid, None, "during"),
+                (4, DAY, 4, "after", "missing", None, "orphan"),
+                (5, NEXT, 5, "delayed", sid, NEXT + "T16:30:00", "private follow-up"),
+            ],
+        )
+    db.init()
+    db.init()
+    check = client.get(DAILY).json()
+    assert check["wellbeing"] == 4 and check["notes"] == "check-in"
+    assert [o["id"] for o in check["observations"]] == [1, 2, 3, 4]
+    assert client.get(journal(sid)).json()["notes"] == "journal"
+    assert "observations" not in client.get(journal(sid)).json()
+    assert client.delete("/api/strength/" + sid).status_code == 200
+    history = client.get(HISTORY).json()
+    assert [d["day"] for d in history["days"]] == [NEXT, DAY]
+    assert [o["observed_day"] for o in history["observations"]] == [
+        NEXT,
+        DAY,
+        DAY,
+        DAY,
+        DAY,
+    ]
+    assert all(
+        "session_id" not in o and "notes" not in o for o in history["observations"]
+    )
+    path = f"/api/recovery/symptoms/{NEXT}"
+    [later] = client.get(path).json()
+    assert later["notes"] == "private follow-up"
+    assert client.put(path, json=[{**later, "level": 6}]).json()[0]["level"] == 6
+    with db.connect() as conn:
+        assert (
+            conn.execute("SELECT observed_at FROM observations WHERE id=5").fetchone()[
+                0
+            ]
+            == NEXT + "T16:30:00"
+        )
+        assert (
+            conn.execute(
+                "SELECT count(*) FROM sqlite_master WHERE type='trigger' AND tbl_name='observations'"
+            ).fetchone()[0]
+            == 3
+        )
 
 
 def test_rehab_history_separate_from_training(client):

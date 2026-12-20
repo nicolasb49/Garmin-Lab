@@ -1,7 +1,9 @@
 """Pool time comes from active lengths. Keep elapsed time and timer time distinct."""
 
-from itertools import groupby
-from math import isclose
+import json
+from itertools import groupby, islice, pairwise
+from math import isclose, isfinite
+from statistics import fmean
 
 
 def summarize_swim(session, moving=None):
@@ -73,6 +75,49 @@ def swim_sets(lengths):
             block["pace"] = 100 * block["duration"] / block["distance"]
         sets.append(block)
     return sets
+
+
+def continuous_sets(laps):
+    """Match each recorded swim set to its lengths and reject gaps inside the set."""
+    sets = [lap for lap in laps if lap["kind"] == "swim"]
+    lengths = iter(
+        lap for lap in laps if lap["kind"] == "length" and lap["type"] == "active"
+    )
+    for i, lap in enumerate(sets):
+        active = list(islice(lengths, lap["lengths"]))
+        if len(active) != lap["lengths"] or not active:
+            continue
+        if any(abs(b["t"] - a["t"] - a["duration"]) > 2 for a, b in pairwise(active)):
+            continue
+        yield i, lap, sets[i - 1] if i else None
+
+
+def critical_swim_speed(conn):
+    """Use every complete freestyle repeat once, regardless of preceding rest."""
+    times = {200: [], 400: []}
+    for row in conn.execute(
+        """SELECT laps FROM sessions WHERE sport='swimming'
+           AND json_extract(stats,'$.swimSource')='lengths'
+           AND json_extract(stats,'$.poolLength')>0"""
+    ):
+        for _, lap, _ in continuous_sets(json.loads(row["laps"])):
+            distance = lap.get("distance")
+            seconds = lap.get("duration")
+            if (
+                lap.get("stroke") == "freestyle"
+                and distance in times
+                and seconds
+                and seconds > 0
+                and isfinite(seconds)
+            ):
+                times[distance].append(seconds)
+    samples = {
+        str(distance): {"count": len(values), "mean": fmean(values) if values else None}
+        for distance, values in times.items()
+    }
+    short, long = samples["200"]["mean"], samples["400"]["mean"]
+    pace = (long - short) / 2 if short and long and long > short else None
+    return pace, samples
 
 
 def swim_metrics(data, distance, css):

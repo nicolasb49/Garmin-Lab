@@ -5,6 +5,9 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from . import db
+from .swimming import critical_swim_speed
+
 
 class Input(BaseModel):
     model_config = ConfigDict(
@@ -16,7 +19,6 @@ class Profile(Input):
     name: str = Field(default="", max_length=60)
     focus: str = Field(default="", max_length=200)
     ftp: int | None = Field(default=None, gt=0, le=2000)
-    css: int | None = Field(default=None, gt=0, le=1800)
     zones: list[Annotated[int, Field(ge=30, le=240)]] = Field(
         default_factory=list, max_length=5
     )
@@ -30,6 +32,13 @@ class Profile(Input):
                 "Enter five increasing heart rate floors, or leave all empty"
             )
         return self
+
+
+def analysis_profile(conn):
+    """Compute thresholds on read so syncs and reimports replace any old manual CSS."""
+    profile = db.get(conn, "profile", Profile().model_dump())
+    profile["css"], profile["cssSamples"] = critical_swim_speed(conn)
+    return profile
 
 
 class Step(Input):

@@ -9,7 +9,7 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException
 from pydantic import Field, StrictBool, model_validator
 
-from . import db, recovery
+from . import db
 from .planning import Input
 from .strength import exercise_key, recorded_exercises
 
@@ -19,7 +19,6 @@ Name = Annotated[str, Field(min_length=1, max_length=100)]
 
 
 class Journal(Input):
-    observations: recovery.Observations | None = None
     notes: str = Field(default="", max_length=8000)
     feedback: str = Field(default="", max_length=1000)
     rpe: Rating | None = None
@@ -99,36 +98,22 @@ def read_journal(sid: str):
         row = conn.execute(
             "SELECT body FROM journals WHERE session_id=?", (sid,)
         ).fetchone()
-        entry = (
-            json.loads(row[0])
-            if row
-            else Journal().model_dump(exclude={"observations"})
-        )
-        items = recovery.observations(conn, sid=sid)
-        if items:
-            entry["observations"] = items
-        return entry
+        return json.loads(row[0]) if row else Journal().model_dump()
 
 
 @router.put("/activities/{sid}/journal")
 def write_journal(sid: str, data: Journal):
     with db.connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        activity = find(conn, sid)
-        if data.observations is not None:
-            recovery.replace_observations(conn, data.observations, activity=activity)
-        base = data.model_copy(update={"observations": None})
-        if base == Journal():
+        find(conn, sid)
+        if data == Journal():
             conn.execute("DELETE FROM journals WHERE session_id=?", (sid,))
         else:
             conn.execute(
                 "INSERT OR REPLACE INTO journals VALUES (?,?)",
-                (sid, data.model_dump_json(exclude={"observations"})),
+                (sid, data.model_dump_json()),
             )
-        result = base.model_dump(exclude={"observations"})
-        if data.observations is not None:
-            result["observations"] = recovery.observations(conn, sid=sid)
-        return result
+        return data
 
 
 def exercises(row):
@@ -296,9 +281,6 @@ def link(sid: str, garmin_id: str):
             "UPDATE journals SET session_id=? WHERE session_id=?", (garmin_id, sid)
         )
         conn.execute(
-            "UPDATE observations SET session_id=? WHERE session_id=?", (garmin_id, sid)
-        )
-        conn.execute(
             "UPDATE strength_entries SET session_id=? WHERE session_id=?",
             (garmin_id, sid),
         )
@@ -316,6 +298,5 @@ def remove(sid: str):
         conn.execute("DELETE FROM strength_entries WHERE session_id=?", (sid,))
         if target["origin"] == "manual":
             conn.execute("DELETE FROM journals WHERE session_id=?", (sid,))
-            conn.execute("DELETE FROM observations WHERE session_id=?", (sid,))
             conn.execute("DELETE FROM manual_strength WHERE id=?", (sid,))
     return {"deleted": sid}

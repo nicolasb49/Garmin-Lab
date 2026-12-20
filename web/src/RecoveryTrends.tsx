@@ -1,4 +1,4 @@
-import { ArrowUpRight } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { useState, useMemo, useEffect, useRef, Suspense } from "react";
 import {
   type View,
@@ -15,7 +15,6 @@ import {
   type History,
   pair,
   levelLabel,
-  phaseLabel,
   pairName,
   source,
   recoveryDays,
@@ -30,7 +29,7 @@ const emptyHistory: History = {
   rehab: [],
   observations: [],
 };
-type Props = Pick<View, "activities" | "days" | "open"> & {
+type Props = Pick<View, "activities" | "days"> & {
   history?: History;
   editDay: (day: string) => void;
   start: string;
@@ -41,7 +40,6 @@ export function RecoveryTrends({
   activities,
   days,
   history = emptyHistory,
-  open,
   editDay,
   start,
   end,
@@ -110,7 +108,6 @@ export function RecoveryTrends({
         (o) => o.observed_day >= focus && o.observed_day <= lastDay,
       )
     : [];
-  const byId = new Map(activities.map((a) => [a.id, a]));
   const options = keys.map((k) => (
     <option key={k} value={k}>
       {names[k]}
@@ -243,38 +240,19 @@ export function RecoveryTrends({
             </button>
           </div>
           {!readings.length && <p>No symptoms rated for these dates.</p>}
-          {readings.map((o) => {
-            const activity = o.session_id ? byId.get(o.session_id) : undefined;
-            return (
-              <button
-                className="history-row"
-                key={o.id}
-                disabled={!!o.session_id && !activity}
-                onClick={() =>
-                  activity ? open([activity]) : editDay(o.observed_day)
-                }
-              >
-                <b>
-                  {dateText(o.observed_day)} {o.observed_at?.slice(11, 16)}
-                </b>
-                <span>
-                  {pairName(o, labels)} · {levelLabel(o.level)}
-                  <small>
-                    {activity
-                      ? phaseLabel(o, activity.start) +
-                        " · " +
-                        activity.name +
-                        " · " +
-                        dateText(activity.start)
-                      : o.session_id
-                        ? "Activity unavailable"
-                        : "Daily check-in"}
-                  </small>
-                </span>
-                <ArrowUpRight size={15} />
-              </button>
-            );
-          })}
+          {readings.map((o) => (
+            <button
+              className="history-row"
+              key={o.id}
+              onClick={() => editDay(o.observed_day)}
+            >
+              <b>{dateText(o.observed_day)}</b>
+              <span>
+                {pairName(o, labels)} · {levelLabel(o.level)}
+              </span>
+              <Pencil size={15} />
+            </button>
+          ))}
         </div>
       )}
       <small>

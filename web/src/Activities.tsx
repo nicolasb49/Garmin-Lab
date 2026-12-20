@@ -230,10 +230,8 @@ function SwimTime({ a }: { a: Activity }) {
 export function Details({
   rows,
   close,
-  showJournal,
   ...local
 }: LocalActions & {
-  showJournal?: boolean;
   rows: Activity[];
   close: () => void;
 }) {
@@ -326,7 +324,6 @@ export function Details({
       {rows.map((a, i) => (
         <div key={a.id} hidden={i !== active}>
           <Journal
-            expanded={showJournal}
             activity={a}
             changed={(dirty) => {
               setChanges((previous) =>

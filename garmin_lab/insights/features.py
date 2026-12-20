@@ -228,17 +228,6 @@ def predictor(snap, q, d, items, target):
     return recorded(snap, d, q.x), []
 
 
-def related(snap, d, key):
-    if key == "rpe":
-        return {
-            s.id for s in snap.sessions.get(d, []) if s.stats.get("rpe") is not None
-        }
-    if key.startswith("change:"):
-        name = key.replace("change:", "symptom:")
-        return snap.links.get((d, name), set()) | snap.links.get((d - DAY, name), set())
-    return snap.links.get((d, key), set())
-
-
 def pair(snap, q):
     validate(q, snap)
     performance = q.y in PERFORMANCE
@@ -313,9 +302,11 @@ def pair(snap, q):
                 cov["Training heart rate (bpm)"] = (
                     sum(s.stats["hr"] * s.duration for s in items) / seconds
                 )
-        ids = {s.id for s in exposed} | related(snap, day, q.y)
-        if q.x.startswith("symptom:"):
-            ids.update(related(snap, d, q.x))
+        ids = {s.id for s in exposed}
+        if q.y == "rpe":
+            ids.update(
+                s.id for s in snap.sessions[day] if s.stats.get("rpe") is not None
+            )
         if target:
             ids.add(target.id)
         start = (

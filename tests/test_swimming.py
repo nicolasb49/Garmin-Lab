@@ -7,6 +7,7 @@ from garmin_lab import db
 from garmin_lab.activities import normalize, refresh_analysis
 from garmin_lab.fit import split_sessions
 from garmin_lab.metrics import calculate, weekly
+from garmin_lab.swimming import swim_sets
 from garmin_lab.sync import health_coverage
 
 
@@ -177,3 +178,114 @@ def test_health_coverage_shows_calendar_and_sensor_gaps():
             "missing": ["No daily measurements"],
         }
         assert len(result["gaps"]) == 3
+
+
+def store_swim(conn, sid, intervals, source="lengths"):
+    """Build normalized pool sets plus the overlapping Garmin lap records."""
+    lengths, laps = [], []
+    t = 0
+    for distance, seconds, stroke in intervals:
+        laps.append(
+            {"kind": "lap", "distance": distance, "duration": seconds, "stroke": stroke}
+        )
+        count = distance // 25
+        for i in range(count):
+            if stroke == "paused" and i == 2:
+                t += 10
+            lengths.append(
+                {
+                    "kind": "length",
+                    "type": "active",
+                    "distance": 25,
+                    "duration": seconds / count,
+                    "t": t,
+                    "stroke": "freestyle" if stroke == "paused" else stroke,
+                }
+            )
+            t += seconds / count
+        lengths.append({"kind": "length", "type": "idle", "duration": 180, "t": t})
+        t += 180
+    stats = {
+        "swimSource": source,
+        "poolLength": 25,
+        "activeTime": sum(x[1] for x in intervals),
+    }
+    conn.execute(
+        "INSERT OR IGNORE INTO sources(id,summary,fit_status) VALUES(?,'{}','Imported')",
+        (sid,),
+    )
+    conn.execute(
+        """INSERT OR REPLACE INTO sessions
+        VALUES(?,?,'2020-01-01','swimming','Pool',?,?,?,'{}',NULL,?)""",
+        (
+            f"{sid}-0",
+            sid,
+            t,
+            sum(x[0] for x in intervals),
+            db.encode(stats),
+            db.encode(swim_sets(lengths) + lengths + laps),
+        ),
+    )
+
+
+def test_automatic_css_uses_each_continuous_freestyle_set_once():
+    from garmin_lab.api import log
+
+    with db.connect() as conn:
+        db.put(conn, "profile", {"css": 87, "ftp": 210})
+        store_swim(conn, 1, [(200, 180.25, "freestyle"), (200, 191.5, "freestyle")])
+        store_swim(
+            conn,
+            2,
+            [
+                (200, 192.25, "freestyle"),
+                (400, 390, "freestyle"),
+                (400, 401, "freestyle"),
+            ],
+        )
+        store_swim(
+            conn,
+            3,
+            [
+                (200, 240, "drill"),
+                (200, 240, "mixed"),
+                (400, 420, "breaststroke"),
+                (400, 460, "paused"),
+                (100, 110, "freestyle"),
+                (800, 900, "freestyle"),
+            ],
+        )
+        store_swim(conn, 4, [(200, 190, "freestyle")], source="moving")
+    result = log()
+    assert result["profile"]["ftp"] == 210
+    assert result["profile"]["cssSamples"] == {
+        "200": {"count": 3, "mean": 188.0},
+        "400": {"count": 2, "mean": 395.5},
+    }
+    assert result["profile"]["css"] == 103.75
+    for activity in result["activities"]:
+        assert activity["cssPct"] == pytest.approx(100 * 103.75 / activity["pace"])
+    with db.connect() as conn:
+        store_swim(conn, 2, [(400, 399, "freestyle")])
+    result = log()
+    assert result["profile"]["cssSamples"]["200"]["count"] == 2
+    assert result["profile"]["css"] == (399 - (180.25 + 191.5) / 2) / 2
+
+
+def test_css_unavailable_until_both_distances_give_a_positive_pace():
+    from garmin_lab.api import log
+
+    assert log()["profile"]["css"] is None
+    with db.connect() as conn:
+        db.put(conn, "profile", {"css": 99})
+        store_swim(conn, 1, [(200, 240, "freestyle")])
+    result = log()
+    assert result["profile"]["cssSamples"]["400"] == {"count": 0, "mean": None}
+    assert result["profile"]["css"] is None
+    assert "cssPct" not in result["activities"][0]
+    with db.connect() as conn:
+        store_swim(conn, 2, [(400, 230, "freestyle")])
+    assert log()["profile"]["css"] is None
+    with db.connect() as conn:
+        store_swim(conn, 2, [(400, 500, "freestyle")])
+    assert log()["profile"]["css"] == 130

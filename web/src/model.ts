@@ -4,6 +4,7 @@ export type Profile = {
   focus: string;
   ftp: number | null;
   css: number | null;
+  cssSamples: Record<200 | 400, { count: number; mean: number | null }>;
   zones: number[];
 };
 export type Step = {

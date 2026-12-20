@@ -1,14 +1,11 @@
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
-import { today, type Activity } from "./model";
 import {
   type Category,
   type Observation,
   type Preferences,
-  phases,
   intensity,
   levelLabel,
-  phaseLabel,
 } from "./monitoring";
 import { TrackingOptions } from "./TrackingOptions";
 import { useRecovery } from "./useRecovery";
@@ -16,11 +13,9 @@ import { useRecovery } from "./useRecovery";
 type Props = {
   items: Observation[];
   update: (items: Observation[]) => void;
-  activity?: Activity;
+  onOptionsSaved?: () => void;
 };
-const nowLocal = () => today() + "T" + new Date().toTimeString().slice(0, 5);
-
-export function Symptoms({ items, update, activity }: Props) {
+export function Symptoms({ items, update, onOptionsSaved }: Props) {
   const { data, error } = useRecovery<Preferences>("preferences");
   const [options, setOptions] = useState<Preferences>();
   const [manage, setManage] = useState(false);
@@ -33,39 +28,26 @@ export function Symptoms({ items, update, activity }: Props) {
   function add() {
     const region = regions.find((l) => l.id === last?.region) ?? regions[0];
     const symptom = symptoms.find((l) => l.id === last?.symptom) ?? symptoms[0];
-    const phase = activity
-      ? last?.phase === "before"
-        ? "during"
-        : last?.phase === "during"
-          ? "after"
-          : last
-            ? "delayed"
-            : "before"
-      : "daily";
     update([
       ...items,
       {
         region: region.id,
         symptom: symptom.id,
-        phase,
         level: null,
         notes: "",
-        observed_at: phase === "delayed" ? nowLocal() : null,
       },
     ]);
   }
   return (
     <section className="symptom-editor">
       <div className="section-title">
-        <h3>{activity ? "Activity symptoms" : "Symptoms"}</h3>
+        <h3>{items.length ? "Symptoms · " + items.length : "Symptoms"}</h3>
         <button className="link" type="button" onClick={() => setManage(true)}>
           Manage choices
         </button>
       </div>
       <small>
-        {activity
-          ? "Choose when you noticed it. Use Delayed for a later observation."
-          : "Skip unassessed areas. Choose 0 only when you felt no symptoms."}
+        Skip unassessed areas. Choose 0 only when you felt no symptoms.
       </small>
       {items.map((o, i) => {
         function change(patch: Partial<Observation>) {
@@ -99,29 +81,6 @@ export function Symptoms({ items, update, activity }: Props) {
             <div className="observation-fields">
               {option("region")}
               {option("symptom")}
-              {activity && (
-                <label>
-                  Timing
-                  <select
-                    value={o.phase}
-                    onChange={(e) => {
-                      const phase = e.target.value as Observation["phase"];
-                      change({
-                        phase,
-                        observed_at: phase === "delayed" ? nowLocal() : null,
-                      });
-                    }}
-                  >
-                    {Object.entries(phases)
-                      .filter(([k]) => k !== "daily")
-                      .map(([k, name]) => (
-                        <option value={k} key={k}>
-                          {name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              )}
               <label className="intensity">
                 Intensity
                 <select
@@ -143,22 +102,6 @@ export function Symptoms({ items, update, activity }: Props) {
                 </select>
               </label>
             </div>
-            {o.phase === "delayed" && (
-              <label>
-                Observed at
-                <input
-                  required
-                  type="datetime-local"
-                  value={o.observed_at?.slice(0, 16) ?? ""}
-                  max={nowLocal()}
-                  onChange={(e) => change({ observed_at: e.target.value })}
-                />
-                <small>
-                  {phaseLabel(o, activity?.start)} · local time since activity
-                  start
-                </small>
-              </label>
-            )}
             <div className="flex gap-2 items-center">
               <input
                 maxLength={500}
@@ -193,7 +136,13 @@ export function Symptoms({ items, update, activity }: Props) {
         Add symptom
       </button>
       {manage && (
-        <TrackingOptions close={() => setManage(false)} saved={setOptions} />
+        <TrackingOptions
+          close={() => setManage(false)}
+          saved={(data) => {
+            setOptions(data);
+            onOptionsSaved?.();
+          }}
+        />
       )}
     </section>
   );

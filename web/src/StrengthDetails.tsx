@@ -37,9 +37,9 @@ export function StrengthDetails({
   }, [activity]);
   async function change(garmin?: Activity) {
     const prompt = garmin
-      ? "Use this Garmin recording’s time and name? Your sets, journal and observations will move to the recording and the manual session will be removed."
+      ? "Use this Garmin recording’s time and name? Your sets and journal will move to the recording and the manual session will be removed."
       : manual
-        ? "Delete this manual workout, its journal and linked symptom observations?"
+        ? "Delete this manual workout and its journal?"
         : "Remove your local exercise entries and restore Garmin set totals? The journal will stay.";
     if (!confirm(prompt)) return;
     setBusy(true);

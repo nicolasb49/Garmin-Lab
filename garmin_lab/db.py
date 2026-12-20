@@ -31,6 +31,36 @@ def connect():
         conn.close()
 
 
+def init_observations(db):
+    """Keep earlier timing details as history, but give each rating a fixed local day."""
+    legacy = any(
+        row["name"] == "session_id"
+        for row in db.execute("PRAGMA table_info(observations)")
+    )
+    if legacy:
+        db.execute("ALTER TABLE observations RENAME TO old_observations")
+    db.execute("""CREATE TABLE IF NOT EXISTS observations(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL,
+        region INTEGER NOT NULL REFERENCES recovery_labels(id),
+        symptom INTEGER NOT NULL REFERENCES recovery_labels(id),
+        level INTEGER NOT NULL CHECK(level BETWEEN 0 AND 10),
+        notes TEXT NOT NULL, phase TEXT NOT NULL DEFAULT 'daily', observed_at TEXT)""")
+    if legacy:
+        # Match the dates previously shown in Recovery, including moved or missing sessions.
+        db.execute("""INSERT INTO observations(id,day,region,symptom,level,notes,phase,observed_at)
+            SELECT o.id, CASE WHEN o.phase IN ('before','during','after')
+                THEN coalesce(substr(s.start,1,10),substr(m.start,1,10),o.day)
+                ELSE o.day END, o.region,o.symptom,o.level,o.notes,o.phase,o.observed_at
+            FROM old_observations o
+            LEFT JOIN sessions s ON s.id=o.session_id
+            LEFT JOIN manual_strength m ON m.id=o.session_id""")
+        db.execute("DROP TABLE old_observations")
+        db.execute("""INSERT OR IGNORE INTO check_ins(day,notes)
+                      SELECT DISTINCT day,'' FROM observations""")
+        db.execute("UPDATE insight_revision SET stamp=hex(randomblob(16)) WHERE id=1")
+    db.execute("CREATE INDEX IF NOT EXISTS observation_day ON observations(day)")
+
+
 def init():
     with connect() as db:
         db.executescript("""
@@ -72,17 +102,6 @@ def init():
         CREATE TABLE IF NOT EXISTS check_ins(
             day TEXT PRIMARY KEY, wellbeing INTEGER CHECK(wellbeing BETWEEN 1 AND 5),
             fatigue INTEGER CHECK(fatigue BETWEEN 1 AND 5), notes TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS observations(
-            id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL,
-            region INTEGER NOT NULL REFERENCES recovery_labels(id),
-            symptom INTEGER NOT NULL REFERENCES recovery_labels(id),
-            level INTEGER NOT NULL CHECK(level BETWEEN 0 AND 10),
-            phase TEXT NOT NULL CHECK(phase IN ('daily','before','during','after','delayed')),
-            session_id TEXT, observed_at TEXT, notes TEXT NOT NULL,
-            CHECK((phase='daily') = (session_id IS NULL)),
-            CHECK((phase='delayed') = (observed_at IS NOT NULL)));
-        CREATE INDEX IF NOT EXISTS observation_day ON observations(day);
-        CREATE INDEX IF NOT EXISTS observation_session ON observations(session_id);
         CREATE TABLE IF NOT EXISTS rehab(
             id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL,
             kind TEXT NOT NULL, minutes INTEGER, notes TEXT NOT NULL);
@@ -102,6 +121,8 @@ def init():
                 '[]',NULL,'Manual',e.exercises,'manual'
             FROM manual_strength m JOIN strength_entries e ON e.session_id=m.id;
         """)
+        db.execute("BEGIN IMMEDIATE")
+        init_observations(db)
         # Transactional invalidation includes refresh jobs and other SQLite connections.
         for table in (
             "sessions",

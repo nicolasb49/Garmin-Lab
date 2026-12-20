@@ -9,7 +9,7 @@ import { useRecovery } from "./useRecovery";
 type Props = { close: () => void; saved?: (data: Preferences) => void };
 export function TrackingOptions(props: Props) {
   const { data, error } = useRecovery<Preferences>("preferences");
-  // The chooser can open inside the journal or check-in. Keep forms separate.
+  // The chooser can open inside a symptom form or check-in. Keep forms separate.
   return createPortal(
     data ? (
       <OptionsForm {...props} initial={data} />

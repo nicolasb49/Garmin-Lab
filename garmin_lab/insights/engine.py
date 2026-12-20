@@ -156,7 +156,7 @@ def evaluate(snap, q, settings, topic="custom", family=1):
         )
     if q.y.startswith(("symptom:", "change:")):
         assumptions.append(
-            "Daily peak combines check-ins and activity reports for this region and symptom. Reporting frequency can change. Zero requires an explicit rating."
+            "Daily peak uses the highest rating for this region and symptom on that date. Reporting frequency can change. Zero requires an explicit rating."
         )
     if q.y.startswith("change:"):
         assumptions.append(

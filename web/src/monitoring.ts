@@ -7,19 +7,10 @@ export type Category = {
   active: boolean;
 };
 export type Preferences = { goals: string[]; labels: Category[] };
-export const phases = {
-  daily: "Daily",
-  before: "Before",
-  during: "During",
-  after: "After",
-  delayed: "Delayed",
-};
 export type Observation = {
   id?: number;
   region: number;
   symptom: number;
-  phase: keyof typeof phases;
-  observed_at: string | null;
   level: number | null;
   notes: string;
 };
@@ -27,7 +18,6 @@ export type Reading = Omit<Observation, "notes" | "level" | "id"> & {
   id: number;
   level: number;
   observed_day: string;
-  session_id: string | null;
 };
 export type Ratings = { wellbeing: number | null; fatigue: number | null };
 export type CheckIn = Ratings & { notes: string; observations: Observation[] };
@@ -71,29 +61,6 @@ export const pair = (o: Pick<Observation, "region" | "symptom">) =>
 export function pairName(o: Reading, labels: Category[]) {
   const name = (id: number) => labels.find((l) => l.id === id)?.name;
   return name(o.region) + " · " + name(o.symptom);
-}
-
-export const windows = [
-  "Before",
-  "During",
-  "After",
-  "0–24 h",
-  "24–48 h",
-  ">48 h",
-] as const;
-// Garmin supplies wall-clock times in the activity's local zone. Compare as
-// local clock values without silently applying the viewer's time zone.
-export function phaseLabel(
-  o: Pick<Observation, "phase" | "observed_at">,
-  start?: string,
-) {
-  if (o.phase !== "delayed" || !o.observed_at || !start) return phases[o.phase];
-  const hours =
-    (Date.parse(o.observed_at.slice(0, 19) + "Z") -
-      Date.parse(start.slice(0, 19) + "Z")) /
-    3600000;
-  if (!Number.isFinite(hours) || hours < 0) return phases.delayed;
-  return hours <= 24 ? windows[3] : hours <= 48 ? windows[4] : windows[5];
 }
 
 export const trainingKeys = ["duration", "load", "garminLoad"];

@@ -6,7 +6,6 @@ import {
   wellbeing,
   intensity,
   levelLabel,
-  phaseLabel,
   recoveryDays,
   recoveryTrend,
   pair,
@@ -46,7 +45,7 @@ test("symptom peaks stay separate by region, category and observation day", () =
       pain,
       { ...pain, region: 2, level: 8 },
       { ...pain, symptom: 5, level: 7 },
-      { ...pain, phase: "delayed", observed_day: dates[15], level: 2 },
+      { ...pain, observed_day: dates[15], level: 2 },
       { ...pain, observed_day: dates[15], level: 4 },
     ],
   };
@@ -91,15 +90,4 @@ test("exposure uses existing load, includes manual time once and leaves unsample
     recoveryTrend(all, dates, "duration", true).map((p) => p.duration),
     [3900, null],
   );
-});
-test("delayed follow-ups use local clock time and non-overlapping 24 and 48 hour windows", () => {
-  const start = "2026-03-28T13:00:00";
-  const label = (observed_at) =>
-    phaseLabel({ phase: "delayed", observed_at }, start);
-  assert.equal(phaseLabel({ phase: "before" }, start), "Before");
-  assert.equal(label("2026-03-29T13:00"), "0–24 h");
-  assert.equal(label("2026-03-29T13:01"), "24–48 h");
-  assert.equal(label("2026-03-30T13:00:00"), "24–48 h");
-  assert.equal(label("2026-03-30T13:01"), ">48 h");
-  assert.equal(label("2026-03-26T14:00"), "Delayed");
 });

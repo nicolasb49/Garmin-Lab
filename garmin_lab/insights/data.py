@@ -9,8 +9,9 @@ from statistics import median
 
 import numpy as np
 
-from .. import comparison, db, strength
+from .. import comparison, strength
 from ..metrics import calculate
+from ..planning import analysis_profile
 
 DAY = timedelta(days=1)
 
@@ -38,7 +39,6 @@ class Snapshot:
     sessions: dict = field(default_factory=lambda: defaultdict(list))
     monitored: set = field(default_factory=set)
     symptoms: dict = field(default_factory=dict)
-    links: dict = field(default_factory=lambda: defaultdict(set))
     exercises: Counter = field(default_factory=Counter)
     conditions: dict = field(default_factory=lambda: defaultdict(Counter))
     sports: set = field(default_factory=set)
@@ -130,7 +130,7 @@ def prepare(conn, start, end):
     snap = Snapshot(start, end)
     first = start - 21 * DAY
     limits = (first.isoformat(), (end + DAY).isoformat())
-    profile = db.get(conn, "profile", {})
+    profile = analysis_profile(conn)
     for r in conn.execute(
         """
         SELECT s.id,s.start,s.sport,s.duration,s.distance,s.stats,s.histogram,s.laps,s.exercises,
@@ -185,21 +185,15 @@ def prepare(conn, start, end):
         snap.daily.setdefault(date.fromisoformat(row["day"]), {})["rehab"] = row[
             "minutes"
         ]
-    for row in rows("""SELECT o.region,o.symptom,o.level,o.session_id,
-          r.name AS region_name,c.name AS symptom_name,
-          CASE WHEN o.phase IN ('before','during','after')
-            THEN coalesce(substr(s.start,1,10),substr(m.start,1,10),o.day) ELSE o.day END AS d
+    for row in rows("""SELECT o.region,o.symptom,o.level,o.day,
+          r.name AS region_name,c.name AS symptom_name
           FROM observations o JOIN recovery_labels r ON r.id=o.region
           JOIN recovery_labels c ON c.id=o.symptom
-          LEFT JOIN sessions s ON s.id=o.session_id
-          LEFT JOIN manual_strength m ON m.id=o.session_id
-          WHERE d>=? AND d<? ORDER BY d,o.id"""):
-        d = date.fromisoformat(row["d"])
+          WHERE o.day>=? AND o.day<? ORDER BY o.day,o.id"""):
+        d = date.fromisoformat(row["day"])
         key = f"symptom:{row['region']}:{row['symptom']}"
         if d >= start:
             snap.symptoms[key] = row["region_name"] + " · " + row["symptom_name"]
         values = snap.daily.setdefault(d, {})
         values[key] = max(values.get(key, 0), row["level"])
-        if row["session_id"]:
-            snap.links[d, key].add(row["session_id"])
     return snap

@@ -4,8 +4,7 @@
 .option-row,
 .option-row label,
 .series-heading,
-.series-values,
-.follow-up {
+.series-values {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -103,10 +102,6 @@
   margin-top: 0;
   color: var(--bright);
 }
-.journal-symptoms {
-  margin: 0;
-  padding-top: 14px;
-}
 .symptom-entry {
   border-radius: 10px;
   background: var(--bg);
@@ -120,9 +115,6 @@
   grid-template-columns: 1fr 1fr 1.3fr;
   gap: 10px;
 }
-.journal-symptoms .observation-fields {
-  grid-template-columns: repeat(3, 1fr) 1.3fr;
-}
 .symptom-entry input,
 .symptom-entry select {
   min-width: 0;
@@ -130,9 +122,6 @@
   width: 100%;
   font-size: 13px;
   padding: 8px;
-}
-.symptom-entry input[type="datetime-local"] {
-  max-width: 270px;
 }
 .recovery-plots .analysis-controls {
   margin-bottom: 22px;
@@ -194,42 +183,6 @@
   margin-top: 18px;
   padding-top: 18px;
 }
-.follow-up {
-  align-items: end;
-  flex-wrap: wrap;
-  margin-bottom: 20px;
-}
-.follow-up label {
-  display: grid;
-  gap: 5px;
-  max-width: 100%;
-  min-width: 0;
-}
-.follow-up select,
-.response-history select {
-  max-width: 100%;
-  min-width: 0;
-}
-.response-grid td:not(:first-child),
-.response-grid th:not(:first-child) {
-  text-align: center;
-}
-.response-value {
-  display: inline-block;
-  position: relative;
-  min-width: 42px;
-  font-weight: 600;
-  color: var(--bright);
-  padding-bottom: 4px;
-  border-bottom: 3px solid #e8eef8;
-}
-.response-value i {
-  height: 3px;
-  position: absolute;
-  bottom: -3px;
-  left: 0;
-  background: #3978d6;
-}
 .history-row {
   display: grid;
   grid-template-columns: 110px minmax(0, 1fr) 20px;
@@ -243,6 +196,7 @@
 .history-row + .history-row {
   border-top: 1px solid var(--line);
 }
+.history-row[aria-current] b,
 .history-row:hover b {
   color: var(--accent);
 }
@@ -267,8 +221,7 @@
   .recovery-head .actions {
     flex-wrap: wrap;
   }
-  .observation-fields,
-  .journal-symptoms .observation-fields {
+  .observation-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 7px;
   }
@@ -316,7 +269,7 @@
   }
 }
 @media (max-width: 364px) {
-  .journal-symptoms .observation-fields {
+  .observation-fields {
     grid-template-columns: 1fr;
   }
   .rating-options {
@@ -381,43 +334,4 @@
   min-width: 0;
   width: 100%;
   font-size: 13px;
-}
-@media (max-width: 760px) {
-  .response-grid thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .response-grid,
-  .response-grid tbody {
-    display: block;
-  }
-  .response-grid tr {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-    padding: 14px 0;
-    border-top: 1px solid var(--line);
-  }
-  .response-grid td {
-    border: 0;
-    padding: 0;
-  }
-  .response-grid td:first-child {
-    grid-column: 1/-1;
-  }
-  .response-grid td button,
-  .response-grid td b {
-    width: 100%;
-    max-width: 100%;
-  }
-  .response-grid td[data-phase]::before {
-    content: attr(data-phase);
-    display: block;
-    font-size: 11px;
-    margin-bottom: 2px;
-    color: var(--muted);
-  }
 }
