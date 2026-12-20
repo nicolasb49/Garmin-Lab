@@ -36,7 +36,8 @@ class Profile(Input):
 
 def analysis_profile(conn):
     """Compute thresholds on read so syncs and reimports replace any old manual CSS."""
-    profile = db.get(conn, "profile", Profile().model_dump())
+    profile = {**Profile().model_dump(), **db.get(conn, "profile", {})}
+    profile["ftpHistory"] = db.get(conn, "ftp_history", {})
     profile["css"], profile["cssSamples"] = critical_swim_speed(conn)
     return profile
 

@@ -10,6 +10,7 @@ from statistics import median
 import numpy as np
 
 from .efficiency import half_comparison, steady_blocks
+from .review import median_change
 from .strength import estimated_max, exercise_key, external_volume, working_sets
 from .swimming import continuous_sets
 
@@ -131,7 +132,7 @@ def endurance_bests(s, fragments):
                 f"{n} km" if running else f"{n} min",
                 conditions,
                 "time" if running else "watts",
-                best,
+                dict(best, kilometres=n) if running else best,
             )
 
 
@@ -225,7 +226,7 @@ def strength_efforts(s, efficiency=False):
             )
 
 
-def summarize(rows, unit):
+def summarize(rows, unit, split=None):
     """One equally weighted observation per training day, regardless of rep count."""
     by_day = defaultdict(list)
     for point in rows:
@@ -238,7 +239,9 @@ def summarize(rows, unit):
             {"day": d, "median": median(values[-3:]) if len(values) >= 3 else None}
         )
     change = None
-    if len(values) >= 6:
+    if split is not None:
+        change = median_change(values, sum(day < split for day in by_day))["percent"]
+    elif len(values) >= 6:
         old = median(values[:3])
         if old:
             change = 100 * (median(values[-3:]) - old) / old
@@ -272,15 +275,14 @@ def selected_sessions(conn, sport, start, end):
         yield row
 
 
-def steady_efforts(s, fragments, halves):
+def steady_efforts(s, fragments, halves=None):
     running = s["sport"] == "running"
     indoor = terrain(s) == "Indoor"
     conditions = context(s)
     if running and not indoor:
         conditions += " · near level"
     blocks = [block for f in fragments for block in steady_blocks(f, running, indoor)]
-    result = half_comparison(blocks, running)
-    if result:
+    if halves is not None and (result := half_comparison(blocks, running)):
         halves.append({"id": s["id"], "day": s["start"][:10], **result})
     for b in blocks:
         floor = int(b["hr"] // 5) * 5
@@ -293,7 +295,7 @@ def steady_efforts(s, fragments, halves):
         )
 
 
-def compare(sessions, efficiency=False, match_temperature=False):
+def compare(sessions, efficiency=False, match_temperature=False, split=None):
     halves = []
     groups = defaultdict(list)
     total = eligible = 0
@@ -351,7 +353,7 @@ def compare(sessions, efficiency=False, match_temperature=False):
         else:
             excluded[reason] += 1
     results = [
-        {"event": e, "condition": c, "unit": u, **summarize(rows, u)}
+        {"event": e, "condition": c, "unit": u, **summarize(rows, u, split)}
         for (e, c, u), rows in groups.items()
     ]
     results.sort(

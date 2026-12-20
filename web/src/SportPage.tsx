@@ -16,23 +16,25 @@ import {
   duration,
   sportName,
 } from "./model";
-import { Metric, Sport, SessionsAndPlans, Blank } from "./components";
-import { Period, WeeklyTrends } from "./Trends";
+import { Metric, Sport, Blank } from "./components";
+import { WeeklyTrends } from "./Trends";
+
+import { type RangeProps } from "./progress";
+import {
+  ComparisonNote,
+  ProgressData,
+  ProgressRange,
+  rangeLabel,
+} from "./ProgressUI";
+import { SportProgress, type Selection } from "./SportProgress";
 
 const Comparison = lazy(() => import("./Comparison"));
-
-const tabs = [
-  ["summary", "Summary"],
-  ["trends", "Weekly trends"],
-  ["progress", "Progress"],
-  ["efficiency", "Efficiency"],
-] as const;
 
 function SwimThreshold({ css, cssSamples }: Profile) {
   const distances = [200, 400] as const;
   const missing = distances.filter((d) => !cssSamples[d].count);
   return (
-    <section className="swim-threshold">
+    <section className="panel swim-threshold">
       <div className="section-title">
         <h2>Critical Swim Speed</h2>
         <span>Freestyle · All time</span>
@@ -108,29 +110,40 @@ function Summary({ sport, rows }: { sport: string; rows: Activity[] }) {
   );
 }
 
-export function SportPage({
+export default function SportPage({
   sport,
   tab,
+  weeks,
+  change,
   ...view
-}: View & { sport: string; tab?: string }) {
-  const [weeks, setWeeks] = useState("12");
-  const mode = tabs.find(([id]) => id === tab)?.[0] ?? "summary";
+}: View & RangeProps & { sport: string; tab?: string }) {
+  const [selection, setSelection] = useState<Selection>({});
+  const compare = tab === "progress" || tab === "efficiency";
+  const weekly = tab === "trends";
   const start = plus(monday(today()), -7 * (Number(weeks) - 1));
-  const end = today();
   const rows = view.activities.filter(
-    (a) => a.sport === sport && a.start >= start && a.start.slice(0, 10) <= end,
+    (a) =>
+      a.sport === sport && a.start >= start && a.start.slice(0, 10) <= today(),
   );
-  const range = (d: string) =>
-    dateText(d, { day: "numeric", month: "short", year: "numeric" });
   return (
-    <>
-      <div className="pagehead sport-head">
+    <div className="progress-workspace">
+      <div className="pagehead progress-heading">
         <div className="flex items-center gap-3">
           <Sport sport={sport} />
-          <h1>{sportName(sport)}</h1>
+          <div>
+            <h1>{sportName(sport)}</h1>
+            <p>
+              {weekly
+                ? dateText(start, { dateStyle: "medium" }) +
+                  " – " +
+                  dateText(today(), { dateStyle: "medium" }) +
+                  " · Calendar weeks"
+                : rangeLabel(weeks)}
+            </p>
+          </div>
         </div>
+        <ProgressRange weeks={weeks} change={change} />
         <div className="actions">
-          <Period weeks={weeks} change={setWeeks} />
           <button
             className={sport === "strength" ? "secondary" : "primary"}
             onClick={() => view.edit({ ...create("workout"), sport })}
@@ -139,53 +152,82 @@ export function SportPage({
           </button>
           {sport === "strength" && (
             <button className="primary" onClick={() => view.logStrength({})}>
-              <Dumbbell />
-              Log strength
+              <Dumbbell /> Log strength
             </button>
           )}
         </div>
       </div>
       <nav className="analysis-nav" aria-label="Sport analysis">
-        {tabs.map(([id, text]) => (
-          <a
-            key={id}
-            href={"#" + sport + (id === "summary" ? "" : "/" + id)}
-            aria-current={mode === id ? "page" : undefined}
-          >
-            {text}
-          </a>
-        ))}
+        <a
+          href={"#" + sport}
+          aria-current={!compare && !weekly ? "page" : undefined}
+        >
+          Progress
+        </a>
+        <a
+          href={"#" + sport + "/progress"}
+          aria-current={compare ? "page" : undefined}
+        >
+          Compare efforts
+        </a>
+        <a
+          href={"#" + sport + "/trends"}
+          aria-current={weekly ? "page" : undefined}
+        >
+          Weekly stats
+        </a>
       </nav>
-      <div className="panel analysis">
-        {mode === "summary" ? (
-          <>
-            <div className="section-title">
-              <h2>Training summary</h2>
-              <span>
-                {range(start)} – {range(end)}
-              </span>
-            </div>
-            <Summary sport={sport} rows={rows} />
-            {sport === "swimming" && <SwimThreshold {...view.profile} />}
-          </>
-        ) : mode === "trends" ? (
+      {weekly ? (
+        <section className="panel analysis">
           <WeeklyTrends {...view} rows={rows} sport={sport} weeks={weeks} />
-        ) : (
+          <details>
+            <summary>Period totals and averages</summary>
+            <Summary sport={sport} rows={rows} />
+          </details>
+        </section>
+      ) : compare ? (
+        <section className="panel analysis">
+          <div className="progress-range effort-switch">
+            <a
+              href={"#" + sport + "/progress"}
+              aria-current={tab === "progress" ? "page" : undefined}
+            >
+              Recorded efforts
+            </a>
+            <a
+              href={"#" + sport + "/efficiency"}
+              aria-current={tab === "efficiency" ? "page" : undefined}
+            >
+              {sport === "strength" ? "Fixed reps" : "Efficiency"}
+            </a>
+          </div>
           <Comparison
-            key={mode}
-            mode={mode}
+            key={tab}
+            mode={tab}
+            initial={selection.detail}
             weeks={weeks}
             sport={sport}
             activities={view.activities}
             open={view.open}
           />
-        )}
-      </div>
-      {mode === "summary" && (
-        <div className="dashboard">
-          <SessionsAndPlans {...view} sport={sport} />
-        </div>
+        </section>
+      ) : (
+        <ProgressData weeks={weeks} activities={view.activities}>
+          {(data) => (
+            <>
+              <SportProgress
+                data={data}
+                sport={sport}
+                view={view}
+                selection={selection}
+                update={setSelection}
+              />
+              {sport === "swimming" && <SwimThreshold {...view.profile} />}
+              <ComparisonNote data={data} />
+            </>
+          )}
+        </ProgressData>
       )}
-    </>
+    </div>
   );
 }

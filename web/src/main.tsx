@@ -25,10 +25,10 @@ import {
   sportName,
   stamp,
 } from "./model";
-import { Overview } from "./Overview";
+
 import { Training, Builder } from "./Training";
 import { Activities, Details } from "./Activities";
-import { SportPage } from "./SportPage";
+
 import { SportIcon } from "./components";
 import { Review } from "./Review";
 import { RecoveryHistory } from "./Recovery";
@@ -38,15 +38,18 @@ import { Settings } from "./Settings";
 
 import type { EditorRequest } from "./strength";
 import "./local.css";
+import "./progress.css";
 
+const Overview = lazy(() => import("./Overview"));
+const SportPage = lazy(() => import("./SportPage"));
 const StrengthEditor = lazy(() => import("./StrengthEditor"));
 const Insights = lazy(() => import("./Insights"));
 const navigation = [
   ["overview", "Overview", LayoutDashboard],
+  ["insights", "Insights", ChartNoAxesCombined],
   ["activities", "Activities", Pulse],
   ["training", "Calendar", CalendarDays],
   ["symptoms", "Symptoms", HeartPulse],
-  ["insights", "Insights", ChartNoAxesCombined],
 ] as const;
 function readRoute() {
   const [name, tab] = location.hash.slice(1).toLowerCase().split("/");
@@ -163,6 +166,7 @@ function App() {
     [log, setLog] = useState<Log>(),
     [status, setStatus] = useState<Status>(),
     [err, setErr] = useState("");
+  const [weeks, change] = useState("12");
   const [editor, logStrength] = useState<EditorRequest>();
   const [plan, edit] = useState<Plan>(),
     [detail, open] = useState<Activity[]>();
@@ -255,7 +259,14 @@ function App() {
                   </button>
                 )}
               <Suspense fallback={<p>Loading analysis…</p>}>
-                {page === "overview" && <Overview {...view} status={status} />}
+                {page === "overview" && (
+                  <Overview
+                    {...view}
+                    status={status}
+                    weeks={weeks}
+                    change={change}
+                  />
+                )}
                 {page === "training" && (
                   <Training key={tab} {...view} week={tab} />
                 )}
@@ -269,7 +280,14 @@ function App() {
                 )}
                 {page === "recovery" && <RecoveryHistory {...view} />}
                 {sports.includes(page) && (
-                  <SportPage key={page} {...view} sport={page} tab={tab} />
+                  <SportPage
+                    key={page}
+                    {...view}
+                    sport={page}
+                    tab={tab}
+                    weeks={weeks}
+                    change={change}
+                  />
                 )}
                 {page === "settings" && (
                   <Settings

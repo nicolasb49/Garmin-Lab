@@ -1,0 +1,205 @@
+import type { Activity, Day } from "./model";
+
+export type Change = {
+  current: number | null;
+  previous: number | null;
+  delta: number | null;
+  percent: number | null;
+};
+export type Period = {
+  from: string;
+  to: string;
+  observed: number;
+  untimed: number;
+  time: number | null;
+  trainingDays: number;
+  sessions: number;
+  sports: Record<string, number>;
+};
+export type Observation = {
+  day: string;
+  value: number;
+  rolling: number | null;
+  ids: string[];
+};
+export type Benchmark = Change & {
+  metric: string;
+  event: string;
+  condition: string;
+  unit: string;
+  before: number;
+  after: number;
+  series: Observation[];
+};
+export type Progress = {
+  previous: Period;
+  current: Period;
+  changes: Record<string, Change>;
+  weeks: Period[];
+  recovery: Record<string, Change & { pairs: number }>;
+  sports: Record<string, Benchmark[]>;
+  records: Record<
+    string,
+    Record<string, { day: string; id: string; value: number; reps: number }>
+  >;
+};
+
+export const ranges = [
+  ["4", "4 weeks"],
+  ["12", "12 weeks"],
+  ["26", "6 months"],
+  ["52", "1 year"],
+  ["104", "2 years"],
+] as const;
+export type RangeProps = { weeks: string; change: (weeks: string) => void };
+
+export const paceUnit = (unit: string) => unit === "pace" || unit === "swim";
+export const workload = (metric: string) =>
+  ["endurance", "sets", "reps", "volume"].includes(metric);
+export function direction(b: Benchmark) {
+  if (b.percent == null) return "unknown";
+  if (workload(b.metric)) return "neutral";
+  if (Math.abs(b.percent) < 1) return "steady";
+  return (paceUnit(b.unit) ? -b.percent : b.percent) > 0 ? "better" : "worse";
+}
+
+export function metricName(sport: string, metric: string) {
+  if (metric === "efficiency")
+    return sport === "swimming"
+      ? "Pace at similar stroke counts"
+      : sport === "cycling"
+        ? "Power at similar HR"
+        : "Pace at similar HR";
+  if (metric === "pace")
+    return sport === "running" ? "Best continuous pace" : "Pool pace";
+  if (metric === "endurance")
+    return sport === "swimming"
+      ? "Longest freestyle set"
+      : sport === "cycling"
+        ? "Longest ride"
+        : "Longest run";
+  return (
+    {
+      power: "Sustained power",
+      load: "Weight at fixed reps",
+      estimated: "Estimated 1RM",
+      bodyweight: "Bodyweight reps per set",
+      reps: "Total reps",
+      sets: "Working sets",
+      volume: "External volume",
+    } as Record<string, string>
+  )[metric];
+}
+
+// Prefer matching effort over raw output, but only when both periods have evidence.
+// Never select a series because it has the biggest improvement.
+export function primary(groups: Benchmark[]) {
+  const performance = groups.filter((g) => !workload(g.metric));
+  const pick = (items: Benchmark[]) =>
+    items.find((g) => g.metric === "efficiency" || g.metric === "load") ??
+    items[0];
+  return (
+    pick(performance.filter((g) => g.delta != null)) ??
+    pick(performance.filter((g) => g.after > 0)) ??
+    performance[0]
+  );
+}
+
+export function missingReason(b: Benchmark) {
+  if (!b.after) return "No recent match";
+  if (!b.before) return "No earlier match";
+  if (b.before < 3 && b.after < 3) return "Too few matching days";
+  return b.before < 3 ? "Too few earlier days" : "Too few recent days";
+}
+export function weeklyReadings(
+  days: Day[],
+  weeks: Period[],
+  key: "hrv" | "resting" | "sleep",
+) {
+  return weeks.map((w) => {
+    const values = days
+      .filter((d) => d.day >= w.from && d.day <= w.to)
+      .map((d) => d[key])
+      .filter((v): v is number => v != null);
+    return values.length >= 4
+      ? values.reduce((a, b) => a + b, 0) / values.length
+      : null;
+  });
+}
+
+export type VolumeKey =
+  "time" | "trainingDays" | "distance" | "sets" | "volume" | "activeTime";
+export const volumeName: Record<VolumeKey, string> = {
+  time: "Training time",
+  trainingDays: "Training days",
+  distance: "Distance",
+  sets: "Working sets",
+  volume: "External volume",
+  activeTime: "Active swim",
+};
+
+export function volumeSeries(
+  data: Progress,
+  key: VolumeKey,
+  rows?: Activity[],
+) {
+  const weeks = data.weeks.map((w) => {
+    const selected = rows?.filter(
+      (a) => a.start.slice(0, 10) >= w.from && a.start.slice(0, 10) <= w.to,
+    );
+    let value = key === "trainingDays" ? w.trainingDays : w.time;
+    let missing = key === "time" && w.untimed > 0;
+    let hasMeasurement = value != null && w.sessions > 0;
+    if (selected) {
+      hasMeasurement = selected.length > 0;
+      if (key === "trainingDays") {
+        value = new Set(selected.map((a) => a.start.slice(0, 10))).size;
+      } else {
+        const field = key === "time" ? "duration" : key;
+        const values = selected
+          .map((a) => a[field])
+          .filter((n): n is number => n != null);
+        missing = values.length < selected.length;
+        hasMeasurement = values.length > 0;
+        value =
+          values.length || !selected.length
+            ? values.reduce((a, b) => a + b, 0)
+            : null;
+      }
+    }
+    const partial = w.observed < 7 || missing;
+    // A blank week or missing measurements must not look like a recorded rest week.
+    if (!value && partial) value = null;
+    return {
+      day: w.from,
+      end: w.to,
+      value,
+      partial,
+      missing,
+      hasMeasurement,
+      ...w.sports,
+    };
+  });
+  const n = weeks.length / 2;
+  function total(start: number, end: number) {
+    const slice = weeks.slice(start, end);
+    if (slice.some((w) => w.missing) && !slice.some((w) => w.hasMeasurement))
+      return null;
+    return slice.some((w) => w.value != null)
+      ? slice.reduce((sum, w) => sum + (w.value ?? 0), 0)
+      : null;
+  }
+  const current = total(n, weeks.length),
+    previous = total(0, n);
+  const partial = weeks.some((w) => w.partial);
+  const delta =
+    !partial && current != null && previous != null ? current - previous : null;
+  return {
+    weeks,
+    current,
+    previous,
+    partial,
+    delta,
+    total: total(0, weeks.length),
+  };
+}

@@ -356,8 +356,7 @@ b {
 .back {
   margin-bottom: 14px;
 }
-.panel + .panel.season,
-.analysis + .dashboard {
+.panel + .panel.season {
   margin-top: var(--gap);
 }
 .dashboard,
@@ -415,174 +414,8 @@ section {
 .legend > span {
   gap: 7px;
 }
-.training-week,
-.recovery,
-.upcoming {
-  display: flex;
-  flex-direction: column;
-}
-.recovery > .blank,
-.training-week > .blank {
-  flex: 1;
-}
-.training-week .section-title {
-  margin-bottom: 10px;
-}
-.week-content {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: clamp(22px, 2.8vw, 52px);
-  padding: 14px 0 26px;
-}
-.time-ring {
-  position: relative;
-  width: min(35%, 202px);
-  aspect-ratio: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-}
-.time-ring > svg {
-  position: absolute;
-  pointer-events: none;
-  inset: 0;
-  transform: rotate(-90deg);
-  fill: none;
-  stroke-width: 11;
-}
-.time-ring strong {
-  margin: 3px 0;
-  font-size: clamp(20px, 1.9vw, 29px);
-  letter-spacing: -0.05em;
-}
-.time-ring span {
-  font-size: 12px;
-  color: var(--muted);
-  margin-top: 4px;
-}
-.time-ring .day-link {
-  color: var(--accent);
-  display: flex;
-  align-items: center;
-  margin-top: 0;
-  font-weight: 550;
-}
-.time-ring:hover .day-link {
-  text-decoration: underline;
-}
-.week-list {
-  flex: 1;
-  min-width: 0;
-}
-.week-list a {
-  display: grid;
-  grid-template-columns:
-    auto minmax(75px, 1.2fr) minmax(62px, 1fr) minmax(55px, auto)
-    auto;
-  align-items: center;
-  gap: 9px;
-  padding: 13px 0;
-  color: var(--muted);
-  font-size: 12px;
-}
-.week-list b {
-  font-size: 14px;
-  font-weight: 540;
-}
-.week-list b:last-of-type {
-  text-align: right;
-  font-weight: 610;
-}
-.week-list a + a {
-  border-top: 1px solid var(--line);
-}
-.week-list a:hover b {
-  color: var(--accent);
-}
-.week-list svg,
 .listrow > svg {
   color: #90a0b6;
-}
-.week-totals {
-  border-top: 1px solid var(--line);
-  margin: 0;
-  padding-top: 21px;
-}
-.week-totals .metric strong {
-  font-size: clamp(21px, 1.65vw, 26px);
-}
-.planned-time {
-  margin-top: 16px;
-  justify-content: start;
-}
-.vitals {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-}
-.vitals > div {
-  display: grid;
-  align-items: center;
-  grid-template-columns: minmax(128px, 1.7fr) 1fr 1fr;
-  gap: 6px;
-  color: var(--muted);
-  text-align: right;
-  font-size: 13px;
-}
-.vitals > div:not(:first-child) {
-  flex: 1;
-  padding: 13px 0;
-  border-bottom: 1px solid var(--line);
-}
-.vitals > div:last-child {
-  border-bottom: 0;
-}
-.vitals .vital-labels {
-  font-size: 12px;
-  font-weight: 500;
-  margin: 6px 0;
-}
-.vital-name {
-  display: flex;
-  align-items: center;
-  text-align: left;
-  gap: 10px;
-  color: var(--bright);
-  font-weight: 510;
-}
-.vital-name span {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-}
-.vitals strong {
-  color: var(--bright);
-  font-size: 15px;
-  letter-spacing: -0.02em;
-}
-.recent {
-  padding-bottom: 10px;
-}
-.upcoming .blank {
-  flex: 1;
-  min-height: 120px;
-}
-.upcoming .blank svg {
-  margin: 0 auto 12px;
-  color: #8596af;
-}
-.plan-actions {
-  display: flex;
-  gap: 22px;
-  border-top: 1px solid var(--line);
-  margin-top: auto;
-  padding-top: 18px;
 }
 .blank {
   display: flex;
@@ -1085,14 +918,6 @@ dd {
 .activity-log .section-title small {
   overflow-wrap: anywhere;
 }
-.sport-head .sport {
-  width: 44px;
-  height: 44px;
-}
-.sport-head .sport svg {
-  width: 25px;
-  height: 25px;
-}
 .sport-summary {
   margin-bottom: 4px;
 }
@@ -1130,24 +955,8 @@ dd {
   .dashboard {
     grid-template-columns: minmax(0, 1.48fr) minmax(338px, 1fr);
   }
-  .week-list a {
-    grid-template-columns: auto minmax(72px, 1fr) 64px 53px auto;
-    gap: 6px;
-  }
-  .week-list b {
-    font-size: 13px;
-  }
-  .vital-name {
-    gap: 7px;
-  }
-  .week-content {
-    gap: 16px;
-  }
   .connection {
     padding-inline: 6px;
-  }
-  .compact td b {
-    max-width: 14vw;
   }
   .metric + .metric {
     padding-left: 18px;
@@ -1175,34 +984,8 @@ dd {
   .connection small {
     font-size: 10px;
   }
-  .week-list a {
-    grid-template-columns: auto 1fr 54px auto;
-  }
-  .week-list a span {
-    display: none;
-  }
-  .week-content {
-    justify-content: space-between;
-    gap: 24px;
-  }
-  .time-ring {
-    width: 40%;
-  }
   .dashboard {
     grid-template-columns: minmax(0, 1fr) 330px;
-  }
-  .vitals strong {
-    font-size: 14px;
-  }
-  .vitals > div {
-    grid-template-columns: minmax(125px, 1.8fr) 1fr 1fr;
-  }
-  .vital-name span {
-    width: 29px;
-    height: 29px;
-  }
-  .compact td b {
-    max-width: 12vw;
   }
   .calendar > div {
     padding: 6px;
@@ -1277,38 +1060,11 @@ dd {
     margin: 0;
     padding-top: 24px;
   }
-  .compact td b {
-    max-width: 15vw;
-  }
 }
 @media (max-width: 800px) {
   .dashboard,
   .two {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .time-ring {
-    width: min(36%, 185px);
-  }
-  .week-list a {
-    grid-template-columns: auto 1fr 86px 61px auto;
-    gap: 10px;
-  }
-  .week-list a span {
-    display: inline;
-  }
-  .week-content {
-    justify-content: space-evenly;
-    gap: 6%;
-  }
-  .week-totals .metric strong {
-    font-size: 22px;
-  }
-  .vitals > div {
-    grid-template-columns: 1.75fr 1fr 1fr;
-  }
-  .vital-name span {
-    width: 34px;
-    height: 34px;
   }
   .activities td b {
     max-width: 30vw;
@@ -1321,9 +1077,6 @@ dd {
   }
   .dialogbody {
     padding: 24px;
-  }
-  .week-list {
-    max-width: 340px;
   }
 }
 @media (min-width: 761px) and (max-width: 960px) {
@@ -1497,64 +1250,11 @@ dd {
   .pager .subtle {
     padding: 4px 5px;
   }
-  .week-list a {
-    grid-template-columns: auto 1fr auto auto;
-    font-size: 11px;
-    gap: 6px;
-    padding: 10px 0;
-  }
-  .week-list a span {
-    display: none;
-  }
-  .week-content {
-    gap: 4%;
-    padding: 8px 0 18px;
-  }
-  .time-ring {
-    width: 39%;
-  }
-  .time-ring strong {
-    font-size: clamp(16px, 4.4vw, 20px);
-  }
-  .time-ring span {
-    font-size: 10px;
-  }
-  .week-list b {
-    font-size: 12px;
-  }
-  .week-list i {
-    width: 8px;
-    height: 8px;
-  }
-  .week-totals {
-    padding-top: 15px;
-  }
   .metric {
     font-size: 12px;
   }
   .metrics .metric strong {
     font-size: 19px;
-  }
-  .week-totals .metric strong {
-    font-size: clamp(16px, 4.55vw, 20px);
-  }
-  .week-totals .metric:first-child {
-    flex: 0.75;
-  }
-  .week-totals .metric:nth-child(2) {
-    flex: 1.3;
-  }
-  .vitals > div {
-    font-size: 12px;
-  }
-  .vital-name span {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-  }
-  .vitals .vital-labels {
-    font-size: 11px;
-    margin: 0;
   }
   .activities .distance {
     display: none;
@@ -1568,9 +1268,6 @@ dd {
   .activities td b {
     max-width: 34vw;
     font-size: 13px;
-  }
-  .activities.compact td b {
-    max-width: 42vw;
   }
   .activities .sport {
     width: 32px;
@@ -1651,32 +1348,11 @@ dd {
     padding-inline: 1px;
     font-size: 10px;
   }
-  .time-ring {
-    width: 42%;
-  }
-  .week-list svg {
-    display: none;
-  }
-  .week-list a {
-    grid-template-columns: auto 1fr auto;
-  }
-  .training-week h2 {
-    font-size: 16px;
-  }
-  .vital-name span {
-    display: none;
-  }
-  .week-totals .metric {
-    font-size: 11px;
-  }
   .metrics .metric + .metric {
     padding-left: 9px;
   }
   .activities td b {
     max-width: 32vw;
-  }
-  .activities.compact td b {
-    max-width: 37vw;
   }
   .activities small {
     white-space: normal;

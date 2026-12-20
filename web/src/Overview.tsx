@@ -1,202 +1,294 @@
-import { useState } from "react";
 import {
   ArrowRight,
-  ChartNoAxesCombined,
-  Plus,
   ChevronRight,
+  Plus,
+  Activity,
+  Moon,
+  HeartPulse,
+  ChartNoAxesCombined,
 } from "lucide-react";
 import {
   type View,
   type Status,
-  type Activity,
-  plus,
-  monday,
   dateText,
-  today,
   sports,
   color,
   label,
   create,
   duration,
-  dist,
   num,
-  sum,
 } from "./model";
-import { Metric, Pager, SessionsAndPlans, Blank } from "./components";
-import { Recovery } from "./Recovery";
+import { Sport } from "./components";
+import { QuickCheckIn } from "./RecoveryForms";
+import { BenchmarkSpark, Spark, TrainingVolume } from "./ProgressCharts";
+import {
+  ChangeLabel,
+  ComparisonNote,
+  description,
+  formatValue,
+  ProgressData,
+  ProgressRange,
+  rangeLabel,
+  changeLabel,
+} from "./ProgressUI";
+import {
+  type Progress,
+  type RangeProps,
+  direction,
+  primary,
+  weeklyReadings,
+} from "./progress";
 
-function TrainingWeek({ activities, plans }: View) {
-  const [selected, setSelected] = useState("");
-  const current = monday(today());
-  const week = selected || current;
-  const latest = activities[0] && monday(activities[0].start.slice(0, 10));
-  const end = plus(week, 6);
-  const inWeek = (day: string) => day >= week && day <= end;
-  const rows = activities.filter((a) => inWeek(a.start.slice(0, 10)));
-  const planned = plans.filter((p) => p.kind === "workout" && inWeek(p.day));
-  const time = (sessions: Activity[]) => sum(sessions.map((a) => a.duration));
-  const total = time(rows);
-  const groups = [...sports, "other"]
-    .map((sport) => {
-      const sessions = rows.filter((a) =>
-        sport === "other" ? !sports.includes(a.sport) : a.sport === sport,
-      );
-      return { sport, count: sessions.length, seconds: time(sessions) };
-    })
-    .filter((g) => g.sport !== "other" || g.count);
-  const timed = groups.filter((g) => g.seconds);
-  const load = rows.filter((a) => a.garminLoad != null);
-  const showYear =
-    week.slice(0, 4) !== today().slice(0, 4) ||
-    end.slice(0, 4) !== today().slice(0, 4);
+const readings = [
+  ["sleep", "Sleep", Moon, "#7963bd", ""],
+  ["hrv", "Night HRV", Activity, "#2174db", " ms"],
+  ["resting", "Resting HR", HeartPulse, "#cf596c", " bpm"],
+] as const;
+
+function RecoverySummary({
+  data,
+  days,
+}: {
+  data: Progress;
+  days: View["days"];
+}) {
   return (
-    <section className="panel training-week">
+    <section className="panel recovery-summary">
       <div className="section-title">
-        <h2>Training week</h2>
-        <Pager
-          text={
-            dateText(week) +
-            " – " +
-            dateText(end) +
-            (showYear ? " " + end.slice(0, 4) : "")
-          }
-          onMove={(n) => setSelected(plus(week, n * 7))}
-          reset={week !== current ? () => setSelected("") : undefined}
-        />
-      </div>
-      {rows.length ? (
-        <>
-          <div className="week-content">
-            <a className="time-ring" href={"#training/" + week}>
-              <svg viewBox="0 0 120 120" aria-hidden="true">
-                {!total ? (
-                  <circle cx="60" cy="60" r="52" stroke="var(--line)" />
-                ) : (
-                  timed.map(({ sport, seconds }, index) => {
-                    const span = (seconds! / total) * 100;
-                    const start =
-                      (timed
-                        .slice(0, index)
-                        .reduce((n, g) => n + g.seconds!, 0) /
-                        total) *
-                      100;
-                    const gap = timed.length > 1 ? Math.min(0.65, span / 2) : 0;
-                    return (
-                      <circle
-                        key={sport}
-                        pathLength="100"
-                        cx="60"
-                        cy="60"
-                        r="52"
-                        stroke={color(sport)}
-                        strokeDasharray={`${span - gap} ${100 - span + gap}`}
-                        strokeDashoffset={-start - gap / 2}
-                      />
-                    );
-                  })
-                )}
-              </svg>
-              <span>Training time</span>
-              <strong>{duration(total)}</strong>
-              <span className="day-link">
-                By day <ChevronRight size={13} />
-              </span>
-            </a>
-            <div className="week-list">
-              {groups.map(({ sport, count, seconds }) => (
-                <a
-                  key={sport}
-                  href={sport === "other" ? "#activities" : "#" + sport}
-                >
-                  <i style={{ background: color(sport) }} />
-                  <b>{label(sport)}</b>
-                  <span>
-                    {count} {count === 1 ? "session" : "sessions"}
-                  </span>
-                  <b>{duration(seconds)}</b>
-                  <ChevronRight size={15} />
-                </a>
-              ))}
-            </div>
-          </div>
-          <div className="week-totals metrics">
-            <Metric name="Sessions" value={num(rows.length)} />
-            <Metric
-              name="Distance"
-              value={dist(sum(rows.map((a) => a.distance)))}
-            />
-            <Metric
-              name="Garmin load"
-              value={num(sum(load.map((a) => a.garminLoad)))}
-              hint={
-                load.length !== rows.length
-                  ? load.length + " of " + rows.length + " sessions"
-                  : undefined
-              }
-            />
-          </div>
-          {rows.some((a) => a.duration == null) && (
-            <small>Time excludes sessions with missing duration.</small>
-          )}
-        </>
-      ) : (
-        <Blank>
-          <span className="block">No recorded sessions this week.</span>
-          {latest && latest !== week && (
-            <button className="link mt-3" onClick={() => setSelected(latest)}>
-              Last active week <ArrowRight />
-            </button>
-          )}
-        </Blank>
-      )}
-      {!!planned.length && (
-        <a className="planned-time link" href={"#training/" + week}>
-          {duration(sum(planned.map((p) => p.duration)))} planned this week{" "}
-          <ArrowRight />
+        <h2>Recovery</h2>
+        <a className="link" href="#recovery">
+          View trends <ArrowRight />
         </a>
-      )}
+      </div>
+      <p>Last {data.weeks.length / 2} weeks · matched daily averages</p>
+      <div className="recovery-rows">
+        {readings.map(([key, name, Icon, ink, unit]) => {
+          const { current, previous, pairs, delta } = data.recovery[key];
+          const fmt = (v: number | null) =>
+            key === "sleep" ? duration(v) : num(v, unit, 1);
+          return (
+            <div
+              key={key}
+              title={
+                pairs + " paired days · " + fmt(previous) + " → " + fmt(current)
+              }
+            >
+              <span>
+                <Icon color={ink} size={17} />
+                {name}
+              </span>
+              <Spark values={weeklyReadings(days, data.weeks, key)} ink={ink} />
+              <strong>{fmt(current)}</strong>
+              <small>
+                {delta == null
+                  ? pairs
+                    ? "Few pairs"
+                    : "No pairs"
+                  : delta === 0
+                    ? "Same"
+                    : (delta > 0 ? "+" : "−") + fmt(Math.abs(delta))}
+              </small>
+            </div>
+          );
+        })}
+      </div>
+      <QuickCheckIn />
     </section>
   );
 }
 
-export function Overview({ status, ...view }: View & { status: Status }) {
+const need: Record<string, string> = {
+  swimming: "Pool lengths with stroke and distance",
+  running: "Continuous running or steady HR data",
+  cycling: "Recorded power over five minutes",
+  strength: "Named exercises with sets and reps",
+};
+
+function ProgressSummary({ data }: { data: Progress }) {
+  const matches = sports.map((sport) => ({
+    sport,
+    item: primary(data.sports[sport]),
+  }));
+  const headline = matches
+    .filter((m) => m.item?.delta != null)
+    .sort(
+      (a, b) =>
+        Math.min(b.item!.before, b.item!.after) -
+        Math.min(a.item!.before, a.item!.after),
+    )[0];
+  const days = data.changes.trainingDays;
+
+  const b = headline?.item;
+  let finding = "";
+  if (b) {
+    const steady = direction(b) === "steady";
+    const pace = b.unit === "swim" || b.unit === "pace";
+    const unit = b.unit === "swim" ? " per 100 m" : " per km";
+    finding = steady
+      ? "held steady (under 1% change)"
+      : pace
+        ? "was " + changeLabel(b) + unit
+        : (b.delta! > 0 ? "rose by " : "fell by ") +
+          formatValue(Math.abs(b.delta!), b.unit);
+    if (b.unit === "swim" && b.metric === "efficiency")
+      finding += " at a similar stroke count";
+  }
   return (
-    <>
-      <div className="pagehead">
+    <div className="progress-focus">
+      <ChartNoAxesCombined size={21} />
+      {b ? (
+        <a href={"#" + headline.sport}>
+          <strong>
+            {label(headline.sport)} · {description(b, headline.sport)}
+          </strong>{" "}
+          {finding} across {b.before + b.after} matching days.
+          <ChevronRight size={16} />
+        </a>
+      ) : (
+        <span>
+          {days.delta != null &&
+          data.previous.sessions + data.current.sessions > 0
+            ? "Training days went from " +
+              days.previous +
+              " to " +
+              days.current +
+              " across the two halves. "
+            : ""}
+          {data.previous.sessions + data.current.sessions
+            ? "Performance trends need three comparable days in each half."
+            : "No sessions recorded in this period. Try a longer range or check sync."}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function BySport({ data }: { data: Progress }) {
+  return (
+    <section className="panel sport-overview">
+      <div className="section-title">
+        <h2>Performance by sport</h2>
+        <a className="link" href="#review">
+          Training review <ArrowRight />
+        </a>
+      </div>
+      <div className="sport-line column-labels">
+        <span>Sport</span>
+        <span>Comparable effort</span>
+        <span>Trend</span>
+        <span>Latest</span>
+        <span>Change · last {data.weeks.length / 2} weeks</span>
+      </div>
+      {sports.map((s) => {
+        const b = primary(data.sports[s]),
+          latest = b?.series.at(-1);
+        const time = data.changes[s];
+        return (
+          <a key={s} href={"#" + s} className="sport-line">
+            <span className="sport-name">
+              <Sport sport={s} />
+              {label(s)}
+            </span>
+            <div className="sport-context">
+              {b ? (
+                <>
+                  {description(b, s)}
+                  <small>
+                    {s === "strength"
+                      ? b.metric === "load"
+                        ? "Weight at fixed reps"
+                        : ""
+                      : b.condition}
+                  </small>
+                </>
+              ) : (
+                <small>
+                  {time.previous === 0 && time.current === 0
+                    ? "No sessions recorded"
+                    : need[s]}
+                </small>
+              )}
+            </div>
+            <div className="row-trend">
+              {b && <BenchmarkSpark data={data} item={b} ink={color(s)} />}
+            </div>
+            <div className="row-latest">
+              {b && latest ? (
+                <>
+                  {formatValue(latest.value, b.unit)}
+                  <small>
+                    {dateText(latest.day, {
+                      day: "numeric",
+                      month: "short",
+                      year: "2-digit",
+                    })}
+                  </small>
+                </>
+              ) : (
+                "—"
+              )}
+            </div>
+            <div className="sport-change">
+              {b ? (
+                <ChangeLabel item={b} />
+              ) : (
+                <span className="progress-change unknown">No benchmark</span>
+              )}
+              {b?.delta == null &&
+              time.delta != null &&
+              (time.current || time.previous) ? (
+                <small>
+                  Time {duration(time.previous)} → {duration(time.current)}
+                </small>
+              ) : null}
+            </div>
+            <ChevronRight size={16} />
+          </a>
+        );
+      })}
+      <ComparisonNote data={data} />
+    </section>
+  );
+}
+
+export default function Overview({
+  status,
+  weeks,
+  change,
+  ...view
+}: View & RangeProps & { status: Status }) {
+  return (
+    <div className="progress-workspace">
+      <div className="pagehead progress-heading">
         <div>
           <h1>Overview</h1>
-          <p>
-            {dateText(today(), {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })}
-          </p>
+          <p>{rangeLabel(weeks)}</p>
         </div>
-        <div className="actions">
-          <a className="secondary" href="#review">
-            <ChartNoAxesCombined />
-            Training review
-          </a>
-          <button
-            className="primary"
-            onClick={() => view.edit(create("workout"))}
-          >
-            <Plus /> Plan workout
-          </button>
-        </div>
+        <ProgressRange weeks={weeks} change={change} />
+        <button
+          className="primary"
+          onClick={() => view.edit(create("workout"))}
+        >
+          <Plus /> Plan workout
+        </button>
       </div>
       {!status.configured && (
         <a className="notice" href="#settings">
           Connect Garmin in Settings to start syncing <ArrowRight size={16} />
         </a>
       )}
-      <div className="dashboard">
-        <TrainingWeek {...view} />
-        <Recovery days={view.days} />
-        <SessionsAndPlans {...view} />
-      </div>
-    </>
+      <ProgressData activities={view.activities} weeks={weeks}>
+        {(data) => (
+          <>
+            <ProgressSummary data={data} />
+            <BySport data={data} />
+            <div className="progress-grid overview-grid">
+              <TrainingVolume data={data} />
+              <RecoverySummary data={data} days={view.days} />
+            </div>
+          </>
+        )}
+      </ProgressData>
+    </div>
   );
 }

@@ -9,7 +9,6 @@ import {
   ChevronLeft,
   X,
   Plus,
-  ArrowRight,
   ArrowLeft,
   Layers,
 } from "lucide-react";
@@ -24,8 +23,6 @@ import {
   label,
   type Plan,
   type Activity,
-  type View,
-  create,
   today,
   plus,
 } from "./model";
@@ -231,22 +228,17 @@ export function ActivityTable({
   open,
   selection,
   toggle,
-  compact,
   sport,
 }: {
   sport?: string;
   rows: Activity[];
   open: (a: Activity[]) => void;
   selection?: string[];
-  compact?: boolean;
   toggle?: (id: string) => void;
 }) {
   const strength = sport === "strength";
-  const speed = compact && (sport === "swimming" || sport === "running");
-  const power =
-    compact && sport === "cycling" && rows.some((a) => a.power != null);
   return (
-    <div className={"tablewrap activities" + (compact ? " compact" : "")}>
+    <div className="tablewrap activities">
       <table>
         <thead>
           <tr>
@@ -256,22 +248,10 @@ export function ActivityTable({
               </th>
             )}
             <th>Activity</th>
-            <th>
-              {speed
-                ? sport === "swimming"
-                  ? "Active pace"
-                  : "Pace"
-                : power
-                  ? "Avg power"
-                  : "Duration"}
-            </th>
+            <th>Duration</th>
             <th className="distance">{strength ? "Sets" : "Distance"}</th>
-            {!compact && (
-              <>
-                <th className="extra">{strength ? "Reps" : "Pace / speed"}</th>
-                <th className="extra">Avg HR</th>
-              </>
-            )}
+            <th className="extra">{strength ? "Reps" : "Pace / speed"}</th>
+            <th className="extra">Avg HR</th>
             <th></th>
           </tr>
         </thead>
@@ -320,12 +300,8 @@ export function ActivityTable({
                 </button>
               </td>
               <td>
-                {speed
-                  ? pace(a)
-                  : power
-                    ? num(a.power, " W")
-                    : duration(a.duration)}
-                {!compact && a.sport === "swimming" && (
+                {duration(a.duration)}
+                {a.sport === "swimming" && (
                   <small>
                     {a.activeTime
                       ? duration(a.activeTime) + " active"
@@ -336,21 +312,15 @@ export function ActivityTable({
               <td className="distance">
                 {strength ? num(a.sets) : dist(a.distance)}
               </td>
-              {!compact && (
-                <>
-                  <td className="extra">
-                    {strength
-                      ? num(a.reps)
-                      : a.sport === "strength"
-                        ? "—"
-                        : pace(a)}
-                    {a.sport === "swimming" && a.pace && (
-                      <small>Swim pace</small>
-                    )}
-                  </td>
-                  <td className="extra">{num(a.hr, " bpm")}</td>
-                </>
-              )}
+              <td className="extra">
+                {strength
+                  ? num(a.reps)
+                  : a.sport === "strength"
+                    ? "—"
+                    : pace(a)}
+                {a.sport === "swimming" && a.pace && <small>Swim pace</small>}
+              </td>
+              <td className="extra">{num(a.hr, " bpm")}</td>
               <td>
                 <ChevronRight size={16} />
               </td>
@@ -388,86 +358,5 @@ export function BackToOverview() {
       <ArrowLeft />
       Overview
     </a>
-  );
-}
-
-export function SessionsAndPlans({
-  activities,
-  plans,
-  open,
-  edit,
-  sport,
-}: View & { sport?: string }) {
-  const relevant = plans.filter(
-    (p) =>
-      p.day >= today() &&
-      (!sport || p.sport === sport || p.sport === "triathlon"),
-  );
-  const upcoming = relevant.filter((p) => p.kind !== "race").slice(0, 3);
-  upcoming.push(
-    ...relevant.filter((p) => p.kind === "race").slice(0, 4 - upcoming.length),
-  );
-  upcoming.sort((a, b) => a.day.localeCompare(b.day));
-  const recent = sport
-    ? activities.filter((a) => a.sport === sport)
-    : activities;
-  return (
-    <>
-      <section className="panel recent">
-        <div className="section-title">
-          <h2>Recent activities</h2>
-          <a
-            className="link"
-            href={sport ? "#activities/" + sport : "#activities"}
-          >
-            View all <ArrowRight />
-          </a>
-        </div>
-        {recent.length ? (
-          <ActivityTable
-            compact
-            sport={sport}
-            rows={recent.slice(0, 4)}
-            open={open}
-          />
-        ) : (
-          <Blank>No recorded activities yet.</Blank>
-        )}
-      </section>
-      <section className="panel upcoming">
-        <div className="section-title">
-          <h2>Upcoming</h2>
-          <a className="link" href="#training">
-            Calendar <ArrowRight />
-          </a>
-        </div>
-        {upcoming.length ? (
-          <PlanList list={upcoming} edit={edit} />
-        ) : (
-          <Blank>
-            <CalendarDays size={26} />
-            No upcoming plans
-          </Blank>
-        )}
-        <div className="plan-actions">
-          <button
-            className="link"
-            onClick={() =>
-              edit({ ...create("block"), ...(sport && { sport }) })
-            }
-          >
-            <Plus />
-            Add block
-          </button>
-          <button
-            className="link"
-            onClick={() => edit({ ...create("race"), ...(sport && { sport }) })}
-          >
-            <Plus />
-            Add race
-          </button>
-        </div>
-      </section>
-    </>
   );
 }

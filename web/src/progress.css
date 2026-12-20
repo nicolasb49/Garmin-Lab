@@ -1,0 +1,578 @@
+.progress-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+}
+.progress-workspace > :is(.notice, .pagehead, .analysis-nav, .swim-threshold) {
+  margin: 0;
+}
+.progress-heading {
+  gap: 16px;
+}
+.progress-heading .sport {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+}
+.progress-range {
+  margin-left: auto;
+  padding: 3px;
+  max-width: 100%;
+  display: flex;
+  border-radius: 10px;
+  background: #e9eef5;
+}
+.progress-range :is(a, button) {
+  border-radius: 7px;
+  color: var(--dim);
+  padding: 7px clamp(9px, 0.9vw, 16px);
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.progress-range [aria-pressed="true"],
+.progress-range [aria-current] {
+  color: var(--accent);
+  background: white;
+  box-shadow: 0 1px 4px #17294b1a;
+}
+.effort-switch {
+  width: fit-content;
+  margin: 0 0 22px;
+}
+.progress-focus {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.55;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: #ebf3ff;
+  color: #32527c;
+}
+.progress-focus svg {
+  color: var(--accent);
+  flex-shrink: 0;
+  display: inline;
+  vertical-align: middle;
+}
+.progress-focus a svg {
+  margin-left: 5px;
+}
+.progress-focus strong {
+  color: #143762;
+}
+.progress-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(330px, 1fr);
+  gap: var(--gap);
+}
+.overview-grid {
+  grid-template-columns: minmax(0, 1.52fr) minmax(345px, 1fr);
+}
+.progress-grid .section-title,
+.sport-overview .section-title {
+  margin-bottom: 12px;
+  min-height: 34px;
+}
+.progress-grid select {
+  min-height: 34px;
+  padding: 6px 9px;
+  font-size: 12px;
+  font-weight: 530;
+  color: var(--dim);
+  text-overflow: ellipsis;
+}
+.training-volume,
+.recovery-summary {
+  display: flex;
+  flex-direction: column;
+}
+.volume-summary,
+.benchmark-result {
+  display: flex;
+  align-items: center;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+.volume-summary strong,
+.benchmark-result strong {
+  font-size: clamp(23px, 2.1vw, 30px);
+  font-weight: 620;
+  line-height: 1.35;
+  letter-spacing: -0.04em;
+  color: var(--bright);
+}
+.volume-delta,
+.benchmark-note,
+.chart-caption,
+.recovery-summary p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 4px 0 12px;
+}
+.volume-delta b {
+  font-weight: 600;
+  color: var(--dim);
+  font-size: inherit;
+}
+.volume-delta span {
+  white-space: nowrap;
+}
+.progress-bars {
+  height: 168px;
+  min-height: 155px;
+}
+.progress-grid:not(.overview-grid) .progress-bars {
+  height: 234px;
+  margin-block: auto;
+}
+.volume-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+  margin-top: 10px;
+  justify-content: center;
+}
+.volume-legend a {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--dim);
+}
+.volume-legend a:hover {
+  color: var(--accent);
+}
+.volume-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+.volume-link {
+  align-self: flex-end;
+  margin-top: 16px;
+}
+.recovery-summary p {
+  margin-top: 0;
+}
+.recovery-rows {
+  flex: 1;
+  display: grid;
+  grid-template-rows: repeat(3, 1fr);
+}
+.recovery-rows > div {
+  display: grid;
+  grid-template-columns: minmax(115px, 1.4fr) minmax(42px, 1fr) 68px 60px;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  min-height: 58px;
+}
+.recovery-rows > div + div,
+.sport-line + .sport-line {
+  border-top: 1px solid var(--line);
+}
+.recovery-rows span,
+.sport-name,
+.progress-change,
+.comparison-note summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.recovery-rows span {
+  font-weight: 510;
+  color: var(--dim);
+}
+.recovery-rows :is(strong, small) {
+  text-align: right;
+  white-space: nowrap;
+}
+.recovery-rows strong {
+  grid-column: 3;
+  font-weight: 600;
+}
+.recovery-summary .quick-check {
+  padding-top: 18px;
+}
+.progress-spark {
+  width: 100%;
+  max-width: 126px;
+  height: auto;
+  max-height: 40px;
+}
+.sport-line {
+  display: grid;
+  grid-template-columns: minmax(138px, 1.15fr) minmax(186px, 2fr) minmax(
+      70px,
+      1fr
+    ) minmax(106px, 1fr) minmax(154px, 1.15fr) 16px;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  font-size: 13px;
+}
+.column-labels {
+  font-weight: 510;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 0 0 10px;
+}
+.sport-name {
+  font-size: 14px;
+  font-weight: 590;
+  gap: 12px;
+}
+.sport-context,
+.row-latest {
+  font-weight: 560;
+}
+.sport-context {
+  overflow-wrap: anywhere;
+}
+.sport-line small {
+  font-weight: 450;
+  margin-top: 2px;
+}
+.sport-line > svg {
+  color: #94a3b8;
+}
+a.sport-line:hover {
+  background: #f8faff;
+  box-shadow: 0 0 0 5px #f8faff;
+  border-radius: 5px;
+}
+.progress-change {
+  font-size: 13px;
+  font-weight: 600;
+  gap: 4px;
+}
+.progress-change.better {
+  color: #087b62;
+}
+.progress-change.worse {
+  color: #bd413f;
+}
+.progress-change.steady,
+.progress-change.neutral {
+  color: var(--dim);
+}
+.progress-change.unknown {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 460;
+}
+.comparison-note {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sport-overview .comparison-note {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.comparison-note summary {
+  font-size: 12px;
+  color: var(--muted);
+  width: fit-content;
+}
+.comparison-note summary:hover {
+  color: var(--accent);
+}
+.comparison-note[open] > summary {
+  margin-bottom: 10px;
+}
+.comparison-note p {
+  max-width: 105ch;
+}
+.benchmark-controls,
+.chart-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.benchmark-controls {
+  margin: 0 0 18px;
+  color: var(--dim);
+  font-size: 13px;
+}
+.benchmark-controls select:last-child:not(:first-child) {
+  flex: 1;
+  min-width: min(100%, 180px);
+}
+.benchmark .section-title select {
+  max-width: min(100%, 250px);
+}
+.performance-chart {
+  height: 215px;
+  cursor: pointer;
+}
+.chart-caption {
+  justify-content: space-between;
+  margin: 9px 0 17px;
+}
+.chart-caption .link {
+  font-size: 12px;
+}
+.guidance {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  margin-bottom: 9px;
+  color: var(--dim);
+}
+.threshold-power p {
+  margin-top: 12px;
+}
+.records button {
+  display: grid;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  grid-template-columns: 1fr 1fr 120px 20px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.records button:last-child {
+  padding-bottom: 0;
+}
+.records button svg {
+  color: var(--accent);
+}
+@media (max-width: 1180px) {
+  .progress-grid,
+  .overview-grid {
+    grid-template-columns: minmax(0, 1.3fr) minmax(324px, 1fr);
+  }
+  .recovery-rows > div {
+    gap: 5px;
+    grid-template-columns: 1fr 52px 63px 53px;
+    font-size: 12px;
+  }
+  .recovery-rows span {
+    gap: 5px;
+  }
+  .sport-line {
+    grid-template-columns: 126px minmax(146px, 2fr) 1fr 97px 146px 14px;
+    gap: 9px;
+  }
+  .sport-line .sport-name {
+    gap: 8px;
+  }
+  .progress-heading:has(.actions > :nth-child(2)) .progress-range {
+    order: 3;
+    margin: 0;
+  }
+}
+@media (max-width: 815px) {
+  .progress-grid,
+  .overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .progress-heading .progress-range {
+    order: 3;
+    margin: 0;
+  }
+  .recovery-rows > div {
+    grid-template-columns: 1fr 1fr 84px 70px;
+    font-size: 13px;
+  }
+  .recovery-rows .progress-spark {
+    justify-self: center;
+  }
+  .sport-line {
+    grid-template-columns: minmax(0, 1fr) minmax(79px, 0.75fr) minmax(
+        0,
+        1fr
+      ) 12px;
+    gap: 6px 12px;
+  }
+  .sport-line.column-labels {
+    display: none;
+  }
+  .sport-context {
+    grid-column: 1/3;
+    grid-row: 2;
+    font-size: 12px;
+  }
+  .row-trend {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .row-latest {
+    grid-column: 3;
+    grid-row: 1;
+    text-align: right;
+  }
+  .sport-line .sport-change {
+    grid-column: 3;
+    grid-row: 2;
+    text-align: right;
+  }
+  .sport-line .progress-change {
+    justify-content: end;
+  }
+  .sport-line > svg {
+    grid-column: 4;
+    grid-row: 1/3;
+  }
+}
+@media (max-width: 600px) {
+  .progress-heading .progress-range {
+    width: 100%;
+  }
+  .progress-range button {
+    padding: 8px 2px;
+    font-size: 11px;
+    flex: auto;
+  }
+  .progress-focus {
+    align-items: start;
+    font-size: 13px;
+    padding: 12px;
+    gap: 8px;
+  }
+  .progress-focus > svg {
+    width: 18px;
+  }
+  .progress-heading .actions:has(:only-child) {
+    width: auto;
+  }
+  .progress-grid .section-title {
+    gap: 8px;
+  }
+  .progress-grid h2 {
+    font-size: 16px;
+  }
+  .progress-grid select {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .progress-grid:not(.overview-grid) .progress-bars {
+    height: 176px;
+  }
+  .recovery-rows > div {
+    grid-template-columns: 1fr minmax(32px, 0.5fr) 64px 56px;
+    font-size: 12px;
+  }
+  .sport-overview .section-title {
+    align-items: start;
+  }
+  .sport-overview .section-title .link {
+    font-size: 12px;
+  }
+  .sport-line {
+    grid-template-columns: 1fr 1fr 14px;
+    gap: 8px;
+  }
+  .sport-name {
+    grid-column: 1/3;
+    grid-row: 1;
+  }
+  .row-trend {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .sport-context {
+    grid-column: 1/4;
+    grid-row: 2;
+  }
+  .row-latest {
+    grid-column: 1;
+    grid-row: 3;
+    text-align: left;
+  }
+  .sport-line .sport-change {
+    grid-column: 2/4;
+    grid-row: 3;
+  }
+  .sport-line > svg {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .records button {
+    font-size: 13px;
+    grid-template-columns: 1fr auto 16px;
+  }
+  .records button small {
+    grid-row: 2;
+    grid-column: 1/3;
+  }
+  .records button svg {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .benchmark-controls select {
+    width: 100%;
+  }
+  .progress-workspace .analysis-nav {
+    justify-content: space-between;
+    gap: 5px;
+  }
+  .progress-workspace .analysis-nav a {
+    font-size: 13px;
+  }
+}
+@media (max-width: 380px) {
+  .recovery-rows > div {
+    grid-template-columns: 1fr 0 63px 54px;
+  }
+  .progress-range button {
+    font-size: 10px;
+  }
+  .progress-heading .sport {
+    display: none;
+  }
+}
+
+.measure-switch {
+  display: flex;
+  gap: 4px;
+  padding-bottom: 14px;
+}
+.measure-switch button {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--dim);
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 7px 14px;
+}
+.measure-switch button[aria-pressed="true"] {
+  background: #e8f1ff;
+  color: #1858be;
+}
+.benchmark-unit {
+  color: var(--dim);
+  font-size: 13px;
+  margin: 0 0 2px;
+}
+.benchmark-controls span + span:before {
+  content: "· ";
+  color: var(--muted);
+}
+.chart-caption details {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.chart-caption details button {
+  display: flex;
+  margin-bottom: 8px;
+}
+@media (max-width: 600px) {
+  .measure-switch button {
+    flex: auto;
+    padding: 7px;
+    font-size: 12px;
+  }
+  .progress-heading .actions:has(:nth-child(2)) {
+    width: 100%;
+  }
+}

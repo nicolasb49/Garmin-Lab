@@ -1,14 +1,5 @@
 import { useState } from "react";
-import {
-  ArrowRight,
-  CalendarCheck,
-  Plus,
-  SlidersHorizontal,
-  HeartPulse,
-  Moon,
-  Activity,
-  BatteryMedium,
-} from "lucide-react";
+import { CalendarCheck, Plus, SlidersHorizontal } from "lucide-react";
 import {
   type View,
   dateText,
@@ -20,86 +11,13 @@ import {
 } from "./model";
 import { BackToOverview, Blank } from "./components";
 import { Period } from "./Trends";
-import { average, type History, type Rehab } from "./monitoring";
+import { type History, type Rehab } from "./monitoring";
 import { useRecovery } from "./useRecovery";
-import {
-  QuickCheckIn,
-  DailyEditor,
-  RehabEditor,
-  ExistingRehab,
-} from "./RecoveryForms";
+import { DailyEditor, RehabEditor, ExistingRehab } from "./RecoveryForms";
 import { TrackingOptions } from "./TrackingOptions";
 import { RecoveryTrends } from "./RecoveryTrends";
 import { ObservationHistory } from "./ObservationHistory";
 import "./recovery.css";
-
-const vitals = [
-  ["sleep", "Sleep", Moon, "#805acb", ""],
-  ["resting", "Resting HR", HeartPulse, "#de5268", " bpm"],
-  ["hrv", "Overnight HRV", Activity, "#2879e9", " ms"],
-  ["battery", "Body Battery", BatteryMedium, "#089b78", ""],
-] as const;
-export function Recovery({ days }: Pick<View, "days">) {
-  const now = today();
-  const day = days.find((d) => d.day === now);
-  const start = plus(now, -14);
-  const history = days.filter((d) => d.day < now && d.day >= start);
-  const present = vitals.filter(
-    ([k]) => day?.[k] != null || history.some((d) => d[k] != null),
-  );
-  return (
-    <section className="panel recovery">
-      <div className="section-title">
-        <h2>Recovery</h2>
-        <a className="link" href="#recovery">
-          View trends <ArrowRight />
-        </a>
-      </div>
-      {present.length ? (
-        <>
-          <div className="vitals">
-            <div className="vital-labels">
-              <span />
-              <span>Today</span>
-              <span title="Average of at least 7 readings in the previous 14 days">
-                14-day avg
-              </span>
-            </div>
-            {present.map(([k, name, Icon, c, unit]) => {
-              const format = (v?: number | null) =>
-                k === "sleep" ? duration(v) : num(v, unit);
-              return (
-                <div key={k}>
-                  <div className="vital-name">
-                    <span style={{ color: c, background: c + "12" }}>
-                      <Icon size={18} />
-                    </span>
-                    {name}
-                  </div>
-                  <strong>{format(day?.[k])}</strong>
-                  <span>
-                    {format(
-                      average(
-                        history.map((d) => d[k]),
-                        7,
-                      ),
-                    )}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          {!vitals.some(([k]) => day?.[k] != null) && (
-            <small>No recovery readings for today yet.</small>
-          )}
-        </>
-      ) : (
-        <Blank>No recent recovery readings.</Blank>
-      )}
-      <QuickCheckIn />
-    </section>
-  );
-}
 
 export function RecoveryHistory({
   days,

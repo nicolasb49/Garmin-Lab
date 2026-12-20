@@ -3,6 +3,7 @@ export type Profile = {
   name: string;
   focus: string;
   ftp: number | null;
+  ftpHistory: Record<string, number>;
   css: number | null;
   cssSamples: Record<200 | 400, { count: number; mean: number | null }>;
   zones: number[];

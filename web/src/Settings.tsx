@@ -94,6 +94,10 @@ export function Settings({
               </a>
             </div>
           </div>
+          <small>
+            Saving your first FTP or a new value dates it today. Same-day edits
+            replace that entry.
+          </small>
           <h3>Heart rate zones · bpm</h3>
           <div className="grid grid-cols-5 gap-2">
             {Array.from({ length: 5 }, (_, i) => (
@@ -147,14 +151,14 @@ export function Settings({
                     ? "Connected · Automatic sync every hour"
                     : "Key configured · Ready to sync"}
           </p>
-          <div className="metrics">
-            <Metric name="Activities" value={s.activities} />
-            <Metric name="FIT imports" value={s.fit} />
-            <Metric name="Health days" value={s.days} />
-          </div>
           <p>Last successful sync · {stamp(s.success)}</p>
           <details>
             <summary>Sync history and coverage</summary>
+            <div className="metrics">
+              <Metric name="Activities" value={s.activities} />
+              <Metric name="FIT imports" value={s.fit} />
+              <Metric name="Health days" value={s.days} />
+            </div>
             <dl>
               {[
                 ["Last attempt", stamp(s.started)],

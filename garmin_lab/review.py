@@ -1,7 +1,7 @@
-"""Descriptive comparisons over adjacent blocks of four complete weeks."""
+"""Descriptive comparisons over two equal blocks of whole weeks."""
 
 from datetime import timedelta
-from statistics import mean
+from statistics import mean, median
 
 SPORTS = ("swimming", "cycling", "running", "strength")
 RECOVERY = ("sleep", "hrv", "resting")
@@ -19,8 +19,20 @@ def difference(current, previous, usable=True):
     }
 
 
-def review(sessions, days, end):
-    calendar = [(end - timedelta(days=i)).isoformat() for i in reversed(range(56))]
+def median_change(values, n):
+    """Compare equally weighted training days either side of the period boundary."""
+    return difference(
+        median(values[n:]) if n < len(values) else None,
+        median(values[:n]) if n else None,
+        min(n, len(values) - n) >= 3,
+    )
+
+
+def review(sessions, days, end, weeks=8):
+    half = weeks * 7 // 2
+    calendar = [
+        (end - timedelta(days=i)).isoformat() for i in reversed(range(half * 2))
+    ]
     by_day = {d["day"]: d for d in days}
     daily = {stamp: [] for stamp in calendar}
     for session in sessions:
@@ -55,8 +67,8 @@ def review(sessions, days, end):
             "hrSeconds": sum(s.get("hrSeconds", 0) for s in timed),
         }
 
-    old, new = totals(calendar[:28]), totals(calendar[28:])
-    complete = old["observed"] == new["observed"] == 28
+    old, new = totals(calendar[:half]), totals(calendar[half:])
+    complete = old["observed"] == new["observed"] == half
     timed = complete and not (old["untimed"] or new["untimed"])
     changes = {}
     for key in ("time", "sessions", "trainingDays", "longest"):
@@ -76,13 +88,13 @@ def review(sessions, days, end):
     for key in RECOVERY:
         pairs = [
             (by_day.get(day, {}).get(key), by_day.get(prev, {}).get(key))
-            for day, prev in zip(calendar[28:], calendar[:28], strict=True)
+            for day, prev in zip(calendar[half:], calendar[:half], strict=True)
         ]
         matched = [(a, b) for a, b in pairs if a is not None and b is not None]
         current = mean(a for a, _ in matched) if matched else None
         previous = mean(b for _, b in matched) if matched else None
         recovery[key] = {
-            **difference(current, previous, len(matched) >= 21),
+            **difference(current, previous, len(matched) >= half * 0.75),
             "pairs": len(matched),
         }
     heat = []
@@ -100,6 +112,6 @@ def review(sessions, days, end):
         "current": new,
         "changes": changes,
         "recovery": recovery,
-        "weeks": [totals(calendar[i : i + 7]) for i in range(0, 56, 7)],
+        "weeks": [totals(calendar[i : i + 7]) for i in range(0, len(calendar), 7)],
         "heat": heat,
     }

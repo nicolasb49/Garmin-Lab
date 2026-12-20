@@ -1,0 +1,223 @@
+from datetime import date, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+
+from garmin_lab import db
+from garmin_lab.api import app
+from garmin_lab.progress import measurements, trends
+from garmin_lab.review import review
+from garmin_lab.swimming import swim_sets
+
+
+def client():
+    return TestClient(app, base_url="http://127.0.0.1", headers={"X-Lab": "1"})
+
+
+def test_progress_windows_are_equal_and_include_today():
+    c = client()
+    today = date.today()
+    assert c.get("/api/progress?weeks=7").status_code == 422
+    for weeks in (4, 12, 26, 52, 104):
+        data = c.get(f"/api/progress?weeks={weeks}").json()
+        assert len(data["weeks"]) == weeks
+        assert data["previous"]["from"] == str(today - timedelta(days=7 * weeks - 1))
+        assert data["current"]["from"] == str(
+            today - timedelta(days=7 * weeks // 2 - 1)
+        )
+        assert data["weeks"][-1]["to"] == str(today)
+        assert data["changes"]["time"]["delta"] is None
+        assert not any(data["sports"].values())
+        assert not data["records"]
+
+
+def test_recovery_pairing_and_coverage_scale_with_range():
+    today = date.today()
+    days = [
+        {"day": str(today - timedelta(days=i)), "sleep": 3600 if i < 14 else 7200}
+        for i in range(28)
+    ]
+    for row in days[:3]:
+        del row["sleep"]
+    data = review([], days, today, 4)
+    assert data["recovery"]["sleep"]["pairs"] == 11
+    assert data["recovery"]["sleep"]["delta"] == -3600
+    assert data["changes"]["trainingDays"]["delta"] == 0
+    data = review([], days[:-4], today, 4)
+    assert data["recovery"]["sleep"]["delta"] is None
+    assert data["changes"]["trainingDays"]["delta"] is None
+
+
+def lift(day, weight, reps=6, exercise="Squat"):
+    return {
+        "sport": "strength",
+        "start": day,
+        "id": day + "-" + str(weight),
+        "laps": [
+            {
+                "kind": "set",
+                "type": "active",
+                "weight": weight,
+                "reps": reps,
+                "exercise": exercise,
+            }
+        ],
+    }
+
+
+def test_training_days_weighted_once_and_fixed_reps_kept_separate():
+    sessions = [lift(str(i), kg) for i, kg in enumerate([20, 40, 50, 50, 60, 75])]
+    sessions += [lift("0", 40), lift("0", 95, 1), lift("4", 30, exercise="Lunge")]
+    groups = trends(sessions, "3")
+    result = next(g for g in groups if g["metric"] == "load" and g["delta"] is not None)
+    assert result["event"] == "Squat"
+    assert result["condition"] == "6 reps"
+    assert result["before"] == result["after"] == 3
+    assert result["previous"] == 40
+    assert result["current"] == 60
+    assert result["delta"] == 20
+    assert result["percent"] == 50
+    assert result["series"][0] == {
+        "day": "0",
+        "value": 30,
+        "rolling": None,
+        "ids": ["0-20", "0-40"],
+    }
+    assert [p["rolling"] for p in result["series"]] == [None, None, 40, 50, 50, 60]
+    assert all(g["delta"] is None for g in trends(sessions, "4"))
+
+
+def swim(day, seconds, strokes, pause=False):
+    lengths = [
+        {
+            "kind": "length",
+            "type": "active",
+            "stroke": "freestyle",
+            "distance": 25,
+            "strokes": strokes,
+            "duration": seconds / 4,
+            "t": i * seconds / 4 + (5 if pause and i >= 2 else 0),
+        }
+        for i in range(4)
+    ]
+    return {
+        "id": day,
+        "sport": "swimming",
+        "start": day,
+        "swimSource": "lengths",
+        "poolLength": 25,
+        "laps": swim_sets(lengths) + lengths,
+    }
+
+
+def test_swim_pace_and_efficiency_use_different_groups_and_reject_pauses():
+    sessions = [
+        swim(str(i), 110 if i < 3 else 105, 18 if i < 3 else 21) for i in range(6)
+    ]
+    sessions.append(swim("7", 75, 18, True))
+    groups = trends(sessions, "3")
+    pace = next(g for g in groups if g["metric"] == "pace")
+    efficiency = [g for g in groups if g["metric"] == "efficiency"]
+    assert pace["delta"] == -5 and pace["after"] == 3
+    assert len(efficiency) == 2 and all(g["delta"] is None for g in efficiency)
+    assert next(g for g in groups if g["metric"] == "endurance")["current"] == 100
+
+
+def endurance(day, sport="running", hr=142, speed=3, watts=210):
+    return {
+        "id": day,
+        "start": day,
+        "sport": sport,
+        "variant": "road",
+        "ascent": 8,
+        "distance": 1800 * speed,
+        "samples": [
+            {"t": t, "hr": hr, "distance": t * speed, "elevation": 1, "power": watts}
+            for t in range(0, 1801, 5)
+        ],
+    }
+
+
+def test_running_converts_km_pace_and_keeps_different_hr_and_terrain_separate():
+    sessions = [
+        endurance(str(i), hr=142 if i < 3 else 155, speed=3 if i < 3 else 3.2)
+        for i in range(6)
+    ]
+    sessions.append({**endurance("6"), "variant": "treadmill"})
+    groups = trends(sessions, "3")
+    pace = next(g for g in groups if g["metric"] == "pace" and g["delta"] is not None)
+    assert pace["current"] == pytest.approx(1000 / 3.2)
+    assert pace["previous"] == pytest.approx(1000 / 3)
+    assert all(g["delta"] is None for g in groups if g["metric"] == "efficiency")
+    paused = {**sessions[0], "unlocatedPause": True}
+    assert [m[0] for m in measurements(paused)] == ["endurance"]
+
+
+def test_cycling_compares_watts_in_same_pulse_band_and_longest_session_links():
+    rows = [endurance(str(i), "cycling", watts=210 if i < 3 else 190) for i in range(6)]
+    rows.append({**endurance("3", "cycling", speed=9, watts=190), "id": "long"})
+    groups = trends(rows, "3")
+    efficiency = next(g for g in groups if g["metric"] == "efficiency")
+    assert efficiency["before"] == efficiency["after"] == 3
+    assert efficiency["delta"] == -20
+    assert all(g["delta"] == -20 for g in groups if g["metric"] == "power")
+    longest = next(g for g in groups if g["metric"] == "endurance")
+    assert longest["series"][3]["ids"] == ["long"]
+
+
+def test_records_include_older_entries_and_exclude_warmups_and_plans():
+    c = client()
+    with db.connect() as conn:
+        for i, days in enumerate([60, 27, 24, 20, 14, 13, 9, 0]):
+            start = str(date.today() - timedelta(days=days))
+            key = f"manual-{i}"
+            conn.execute(
+                "INSERT INTO manual_strength VALUES(?,?,?,?)",
+                (key, start, "Strength", 1800),
+            )
+            exercises = [
+                {
+                    "name": "Back_squat",
+                    "sets": [
+                        {"reps": 1, "weight": 200, "warmup": True},
+                        {"reps": 5, "weight": 100 if i == 0 else 50 + i},
+                    ],
+                },
+                {"name": "Pull up", "sets": [{"reps": i + 1, "bodyweight": True}]},
+            ]
+            conn.execute(
+                "INSERT INTO strength_entries VALUES(?,?)", (key, db.encode(exercises))
+            )
+        conn.execute("INSERT INTO plans(day,body) VALUES(?,'{}')", (start,))
+    data = c.get("/api/progress?weeks=4").json()
+    assert data["previous"]["sessions"] == 4 and data["current"]["sessions"] == 3
+    assert data["records"]["Back squat"]["kg"]["value"] == 100
+    assert data["records"]["Pull up"]["bodyReps"]["reps"] == 8
+    groups = data["sports"]["strength"]
+    assert next(g for g in groups if g["metric"] == "bodyweight")["current"] == 7
+    load = next(g for g in groups if g["metric"] == "load")
+    assert load["previous"] == 52.5 and load["current"] == 56
+    detail = c.get("/api/comparison?sport=strength&mode=efficiency&weeks=4").json()
+    assert detail["groups"][0]["change"] == pytest.approx(load["percent"])
+
+
+def test_ftp_history_is_local_dated_and_never_backfilled_from_power():
+    c = client()
+    today = str(date.today())
+    yesterday = str(date.today() - timedelta(days=1))
+    with db.connect() as conn:
+        db.put(conn, "profile", {"ftp": 210})
+    assert c.get("/api/log").json()["profile"]["ftpHistory"] == {}
+    profile = c.put("/api/profile", json={"ftp": 210}).json()
+    assert profile["ftpHistory"] == {today: 210}
+    with db.connect() as conn:
+        db.put(conn, "ftp_history", {yesterday: 210})
+    assert c.put("/api/profile", json={"ftp": 210, "name": "Pat"}).json()[
+        "ftpHistory"
+    ] == {yesterday: 210}
+    c.put("/api/profile", json={"ftp": 215})
+    c.put("/api/profile", json={"ftp": 220})
+    assert c.put("/api/profile", json={"ftp": -1}).status_code == 422
+    profile = c.put("/api/profile", json={"ftp": None}).json()
+    assert profile["ftp"] is None
+    assert profile["ftpHistory"] == {today: 220, yesterday: 210}

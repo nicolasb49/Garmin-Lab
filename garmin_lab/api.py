@@ -17,6 +17,7 @@ from .garmin import ROOT
 from .insights.router import router as insights_router
 from .metrics import calculate, weekly
 from .planning import Plan, Profile, analysis_profile
+from .progress import progress
 from .review import review
 from .sync import Sync
 
@@ -116,6 +117,13 @@ def log():
         }
 
 
+@app.get("/api/progress")
+def training_progress(weeks: Literal["4", "12", "26", "52", "104"] = "12"):
+    with db.connect() as conn:
+        conn.execute("BEGIN")
+        return progress(conn, days(conn), date.today(), int(weeks))
+
+
 @app.get("/api/review")
 def training_review(end: date | None = None):
     last = date.today() - timedelta(days=1)
@@ -133,12 +141,13 @@ def comparisons(
     match_temperature: bool = False,
 ):
     today = date.today()
-    start = today - timedelta(weeks=int(weeks) - 1, days=today.weekday())
+    start = today - timedelta(weeks=int(weeks)) + timedelta(days=1)
     with db.connect() as conn:
         result = compare(
             selected_sessions(conn, sport, start, today),
             mode == "efficiency",
             match_temperature,
+            split=(start + timedelta(weeks=int(weeks) // 2)).isoformat(),
         )
         if sport == "strength" and mode == "progress":
             result["records"] = strength.records(
@@ -177,6 +186,13 @@ def activity(session_id: str):
 @app.put("/api/profile")
 def profile(data: Profile):
     with db.connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if data.ftp is not None:
+            history = db.get(conn, "ftp_history", {})
+            last = history[max(history)] if history else None
+            if data.ftp != last or data.ftp != db.get(conn, "profile", {}).get("ftp"):
+                history[date.today().isoformat()] = data.ftp
+                db.put(conn, "ftp_history", history)
         db.put(conn, "profile", data.model_dump())
         return analysis_profile(conn)
 

@@ -70,6 +70,7 @@ type Props = Pick<Actions, "open"> & {
   sport: string;
   weeks: string;
   mode: "progress" | "efficiency";
+  initial?: { event: string; condition: string };
   activities: Activity[];
 };
 const units: Record<string, string> = {
@@ -470,8 +471,8 @@ export default function Comparison(props: Props) {
   const { mode, sport, weeks, activities } = props;
   const [result, setResult] = useState<Result>(),
     [error, setError] = useState(""),
-    [event, setEvent] = useState(""),
-    [condition, setCondition] = useState("");
+    [event, setEvent] = useState(props.initial?.event ?? ""),
+    [condition, setCondition] = useState(props.initial?.condition ?? "");
   const efficiency = mode === "efficiency";
   const endurance = sport === "running" || sport === "cycling";
   const [temp, setTemp] = useState(false);
@@ -619,8 +620,8 @@ export default function Comparison(props: Props) {
               value={g.change == null ? "—" : signed(g.change, "%")}
               hint={
                 g.change == null
-                  ? "Needs 6 training days"
-                  : "Last 3 vs first 3 days"
+                  ? "Needs 3 days per half"
+                  : "Recent vs earlier half"
               }
             />
             <Metric
@@ -722,8 +723,8 @@ export default function Comparison(props: Props) {
         <p>
           Each date contributes one median, even if it includes multiple
           efforts. The line uses the latest three matching dates. Change
-          compares the last three daily medians with the first three after six
-          distinct days. These are descriptive differences.
+          compares the medians of both halves of the selected period, with at
+          least three matching days per half and a nonzero baseline.
         </p>
         {Object.entries(excluded).map(([reason, n]) => (
           <p key={reason}>
