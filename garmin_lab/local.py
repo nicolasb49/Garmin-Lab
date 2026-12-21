@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import Field, StrictBool, model_validator
 
 from . import db
+from .comparison import swim_efforts
 from .planning import Input
 from .strength import exercise_key, missing_set_log, recorded_exercises
 
@@ -25,6 +26,13 @@ class Journal(Input):
     tags: list[
         Annotated[str, Field(min_length=1, max_length=40, pattern="^[^,]+$")]
     ] = Field(default_factory=list, max_length=20)
+    # Identify a set by its recorded start offset, independent of the current grouping.
+    skipSwimPace: list[Annotated[float, Field(strict=True, ge=0)]] = Field(
+        default_factory=list, max_length=2000
+    )
+
+    def record(self):
+        return self.model_dump(exclude=None if self.skipSwimPace else {"skipSwimPace"})
 
 
 class WorkingSet(Input):
@@ -91,6 +99,29 @@ def find(conn, sid, strength=False):
     return row
 
 
+def pace_sets(conn, sid):
+    """Include previously skipped sets so a journal edit can always restore them."""
+    row = conn.execute(
+        "SELECT sport,stats,laps FROM training_sessions WHERE id=?",
+        (sid,),
+    ).fetchone()
+    if not row:
+        raise HTTPException(404, "Activity not found")
+    if row["sport"] != "swimming":
+        raise HTTPException(422, "Choose a swimming activity")
+    session = dict(json.loads(row["stats"]), laps=json.loads(row["laps"]))
+    return [
+        {"event": event, "set": p["set"], "offset": p["offset"], "value": p["value"]}
+        for event, _, _, p in swim_efforts(session)
+    ]
+
+
+@router.get("/activities/{sid}/swim-sets")
+def swim_pace_sets(sid: str):
+    with db.connect() as conn:
+        return pace_sets(conn, sid)
+
+
 @router.get("/activities/{sid}/journal")
 def read_journal(sid: str):
     with db.connect() as conn:
@@ -98,7 +129,12 @@ def read_journal(sid: str):
         row = conn.execute(
             "SELECT body FROM journals WHERE session_id=?", (sid,)
         ).fetchone()
-        return json.loads(row[0]) if row else Journal().model_dump()
+        entry = json.loads(row[0]) if row else Journal().record()
+        if skipped := entry.get("skipSwimPace"):
+            # A refreshed recording may no longer contain every marked set.
+            eligible = {p["offset"] for p in pace_sets(conn, sid)}
+            entry["skipSwimPace"] = [t for t in skipped if t in eligible]
+        return entry
 
 
 @router.put("/activities/{sid}/journal")
@@ -106,14 +142,18 @@ def write_journal(sid: str, data: Journal):
     with db.connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
         find(conn, sid)
+        if data.skipSwimPace:
+            offsets = {p["offset"] for p in pace_sets(conn, sid)}
+            if not offsets.issuperset(data.skipSwimPace):
+                raise HTTPException(422, "Swimming sets changed. Reopen this activity.")
         if data == Journal():
             conn.execute("DELETE FROM journals WHERE session_id=?", (sid,))
         else:
             conn.execute(
                 "INSERT OR REPLACE INTO journals VALUES (?,?)",
-                (sid, data.model_dump_json()),
+                (sid, db.encode(data.record())),
             )
-        return data
+        return data.record()
 
 
 def exercises(row):

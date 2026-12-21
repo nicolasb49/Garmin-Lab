@@ -238,10 +238,12 @@ function SwimTime({ a }: { a: Activity }) {
 export function Details({
   rows,
   close,
+  reload,
   ...local
 }: LocalActions & {
   rows: Activity[];
   close: () => void;
+  reload: () => Promise<void>;
 }) {
   const [active, setActive] = useState(0);
   const [changes, setChanges] = useState<Record<string, boolean>>({});
@@ -339,6 +341,7 @@ export function Details({
         <div key={a.id} hidden={i !== active}>
           <Journal
             activity={a}
+            paceChanged={reload}
             changed={(dirty) => {
               setChanges((previous) =>
                 previous[a.id] === dirty

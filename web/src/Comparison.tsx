@@ -43,6 +43,7 @@ type Group = {
   unit: string;
   points: Effort[];
   daily: { day: string; median: number | null }[];
+  window: number;
   sessions: number;
   latest: number;
   change: number | null;
@@ -161,7 +162,7 @@ function EffortChart({
     hi = Math.max(...x);
   const pad = lo === hi ? (scatter ? 1 : 86400000) : (hi - lo) * 0.025;
   const c = color(sport),
-    hasMedian = g.daily.length >= 3 && !scatter;
+    hasMedian = g.daily.length >= g.window && !scatter;
   return (
     <div className="effort-chart">
       <div className="section-title flex-wrap">
@@ -176,7 +177,7 @@ function EffortChart({
           </span>
           {hasMedian && (
             <span>
-              <b>―</b> 3 matching days · median
+              <b>―</b> {g.window} matching days · median
             </span>
           )}
         </div>
@@ -620,7 +621,7 @@ export default function Comparison(props: Props) {
               value={g.change == null ? "—" : signed(g.change, "%")}
               hint={
                 g.change == null
-                  ? "Needs 3 days per half"
+                  ? `Needs ${g.window} days per half`
                   : "Recent vs earlier half"
               }
             />
@@ -637,6 +638,12 @@ export default function Comparison(props: Props) {
               }
             />
           </div>
+          {sport === "swimming" && (
+            <p>
+              Pace varies with effort and equipment. You can exclude easy swims
+              or individual sets with fins in the training journal.
+            </p>
+          )}
           <EffortChart
             key={key}
             group={g}
@@ -722,9 +729,10 @@ export default function Comparison(props: Props) {
         )}
         <p>
           Each date contributes one median, even if it includes multiple
-          efforts. The line uses the latest three matching dates. Change
-          compares the medians of both halves of the selected period, with at
-          least three matching days per half and a nonzero baseline.
+          efforts. The line uses the latest{" "}
+          {sport === "swimming" ? "five" : "three"} matching dates. Change
+          compares the medians of both halves of the selected period and
+          requires that many days per half and a nonzero baseline.
         </p>
         {Object.entries(excluded).map(([reason, n]) => (
           <p key={reason}>

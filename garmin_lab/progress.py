@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from datetime import date, timedelta
-from statistics import median
+from statistics import median, quantiles
 
 from . import comparison as match
 from . import strength
@@ -87,6 +87,7 @@ def trends(sessions, split):
 
     def summarize(key, dates):
         mode, event, condition, unit = key
+        window = match.trend_window(unit)
         series = []
         values = []
         for day, points in sorted(dates.items()):
@@ -99,22 +100,27 @@ def trends(sessions, split):
                 {
                     "day": day,
                     "value": values[-1],
-                    "rolling": median(values[-3:]) if len(values) >= 3 else None,
+                    "rolling": match.rolling_median(values, window),
                     "ids": sorted({sid for _, sid in points}),
                 }
             )
         n = sum(p["day"] < split for p in series)
         recent = len(values) - n
-        return {
+        result = {
             "metric": mode,
             "event": event,
             "condition": condition,
             "unit": unit,
             "series": series,
+            "window": window,
             "before": n,
             "after": recent,
-            **median_change(values, n),
+            **median_change(values, n, window),
         }
+        if unit == "swim" and recent >= window:
+            # Describe the middle half of daily paces without rating a change in fitness.
+            result["paceRange"] = quantiles(values[n:], method="inclusive")[::2]
+        return result
 
     result = [summarize(k, v) for k, v in groups.items()]
     # Rank by evidence and recency only, never by the direction or size of a change.

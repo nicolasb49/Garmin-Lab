@@ -5,6 +5,8 @@ from fastapi.testclient import TestClient
 
 from garmin_lab import db
 from garmin_lab.api import app
+from garmin_lab.comparison import compare
+from garmin_lab.insights.data import prepare
 from garmin_lab.progress import measurements, trends
 from garmin_lab.review import review
 from garmin_lab.swimming import swim_sets
@@ -112,15 +114,104 @@ def swim(day, seconds, strokes, pause=False):
 
 def test_swim_pace_and_efficiency_use_different_groups_and_reject_pauses():
     sessions = [
-        swim(str(i), 110 if i < 3 else 105, 18 if i < 3 else 21) for i in range(6)
+        swim(str(i), 110 if i < 5 else 105, 18 if i < 5 else 21) for i in range(10)
     ]
-    sessions.append(swim("7", 75, 18, True))
-    groups = trends(sessions, "3")
+    sessions.append(swim("9", 75, 18, True))
+    groups = trends(sessions, "5")
     pace = next(g for g in groups if g["metric"] == "pace")
     efficiency = [g for g in groups if g["metric"] == "efficiency"]
-    assert pace["delta"] == -5 and pace["after"] == 3
+    assert pace["delta"] == -5 and pace["after"] == 5
+    assert pace["series"][-1]["value"] == 105
     assert len(efficiency) == 2 and all(g["delta"] is None for g in efficiency)
     assert next(g for g in groups if g["metric"] == "endurance")["current"] == 100
+
+
+@pytest.mark.parametrize("efficiency", [False, True])
+def test_swim_pace_uses_five_dates_and_resists_an_assisted_or_easy_day(efficiency):
+    paces = [70, 110, 110, 110, 110, 108, 109, 110, 111, 155]
+    sessions = [swim(str(i), t, 18) for i, t in enumerate(paces)]
+    sessions += [swim("9", 155, 18)] * 8
+    metric = "efficiency" if efficiency else "pace"
+
+    def summary(split):
+        group = next(g for g in trends(sessions, split) if g["metric"] == metric)
+        [detail] = compare(sessions, efficiency, split=split)["groups"]
+        assert group["window"] == detail["window"] == 5
+        assert group["percent"] == detail["change"]
+        assert [p["rolling"] for p in group["series"]] == [
+            d["median"] for d in detail["daily"]
+        ]
+        return group
+
+    assert summary("4")["delta"] is None
+    assert "paceRange" not in summary("6")
+    result = summary("5")
+    assert result["before"] == result["after"] == 5
+    assert result["previous"] == result["current"] == 110
+    assert result["paceRange"] == [109, 111]
+    assert [p["rolling"] for p in result["series"][:5]] == [None] * 4 + [110]
+    assert result["series"][-1]["value"] == 155
+    assert result["series"][-1]["rolling"] == 110
+
+
+def test_swim_journal_exclusions_are_reversible_and_keep_training_volume():
+    c = client()
+    today = date.today()
+    lengths = []
+    for start, pace in [(0, 100), (120, 70), (210, 110)]:
+        if start:
+            lengths.append({"kind": "length", "type": "idle", "duration": 20})
+        lengths.extend(
+            {**lap, "t": lap["t"] + start}
+            for lap in swim("0", pace, 18)["laps"]
+            if lap["kind"] == "length"
+        )
+    laps = swim_sets(lengths) + lengths
+    with db.connect() as conn:
+        conn.execute(
+            "INSERT INTO sources VALUES (1,'{}','{}','[]',NULL,'Imported',NULL)"
+        )
+        conn.execute(
+            """INSERT INTO sessions VALUES
+            ('pool',1,?,'swimming','Pool',320,300,?,'{}',NULL,?)""",
+            (
+                str(today) + "T07:30:00",
+                db.encode(
+                    {"poolLength": 25, "swimSource": "lengths", "activeTime": 280}
+                ),
+                db.encode(laps),
+            ),
+        )
+    journal = "/api/activities/pool/journal"
+    choices = "/api/activities/pool/swim-sets"
+    available = c.get(choices).json()
+    assert [s["offset"] for s in available] == [0, 120, 210]
+    assert c.put(journal, json={"skipSwimPace": [99]}).status_code == 422
+    assert c.put(journal, json={"skipSwimPace": [120], "notes": "Fins"}).is_success
+    assert c.get(journal).json()["skipSwimPace"] == [120]
+    assert c.get(choices).json() == available
+    progress = c.get("/api/progress").json()
+    for mode in ("progress", "efficiency"):
+        detail = c.get(f"/api/comparison?sport=swimming&weeks=12&mode={mode}").json()
+        assert sorted(p["set"] for g in detail["groups"] for p in g["points"]) == [1, 3]
+        assert "Fins" not in str(detail)
+    for g in progress["sports"]["swimming"]:
+        if "rest" in g["condition"]:
+            assert g["series"][0]["value"] == 110
+    assert c.put(journal, json={"skipSwimPace": [0, 120, 210]}).is_success
+    skipped = c.get("/api/progress").json()
+    assert skipped["current"] == progress["current"]
+    [longest] = skipped["sports"]["swimming"]
+    assert longest["metric"] == "endurance" and longest["current"] == 100
+    with db.connect() as conn:
+        [session] = prepare(conn, today, today).sessions[today]
+        assert not session.results and session.distance == 300
+    assert c.get(choices).json() == available
+    assert c.put(journal, json={}).is_success
+    assert any(
+        g["metric"] == "pace" and g["current"] == 90
+        for g in c.get("/api/progress").json()["sports"]["swimming"]
+    )
 
 
 def endurance(day, sport="running", hr=142, speed=3, watts=210):

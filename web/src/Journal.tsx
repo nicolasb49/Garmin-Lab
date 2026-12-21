@@ -1,30 +1,104 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { NotebookPen, Check } from "lucide-react";
-import { api, type Activity } from "./model";
+import { api, clock, type Activity } from "./model";
+import { useLocalData } from "./useRecovery";
 
 type Entry = {
   notes: string;
   rpe: number | null;
   feedback: string;
   tags: string[];
+  skipSwimPace?: number[];
 };
 
 type Props = {
   activity: Activity;
   changed: (dirty: boolean) => void;
+  paceChanged: () => Promise<void>;
 };
-function JournalForm({ activity, changed }: Props) {
+
+type SwimSet = { set: number; offset: number; event: string; value: number };
+
+function SwimExclusions({
+  id,
+  skipped,
+  update,
+}: {
+  id: string;
+  skipped: number[];
+  update: (offsets: number[]) => void;
+}) {
+  const { data: sets, error } = useLocalData<SwimSet[]>(
+    "activities/" + id + "/swim-sets",
+  );
+  if (error) return <p role="alert">{error}</p>;
+  if (!sets) return <small>Checking pool sets…</small>;
+  if (!sets.length && !skipped.length) return null;
+  const all = sets.every((s) => skipped.includes(s.offset));
+  return (
+    <fieldset className="swim-exclusions">
+      <legend>Swim pace trends</legend>
+      <small>
+        Skip easy swims or sets with fins in pace comparisons and Insights.
+        Training volume, endurance and CSS stay unchanged.
+      </small>
+      <label>
+        <input
+          type="checkbox"
+          checked={all}
+          onChange={() => update(all ? [] : sets.map((s) => s.offset))}
+        />
+        Exclude the whole swim
+      </label>
+      {sets.length > 0 && (
+        <details>
+          <summary>
+            Choose individual sets · {skipped.length} of {sets.length} excluded
+          </summary>
+          <div className="swim-set-list">
+            {sets.map((s) => (
+              <label key={s.offset}>
+                <input
+                  type="checkbox"
+                  checked={skipped.includes(s.offset)}
+                  onChange={(e) =>
+                    update(
+                      e.target.checked
+                        ? [...skipped, s.offset]
+                        : skipped.filter((offset) => offset !== s.offset),
+                    )
+                  }
+                />
+                <span>
+                  Set {s.set} · {s.event}
+                </span>
+                <span>{clock(s.value)} /100 m</span>
+                <small>Start {clock(s.offset)}</small>
+              </label>
+            ))}
+          </div>
+        </details>
+      )}
+    </fieldset>
+  );
+}
+
+function JournalForm({ activity, changed, paceChanged }: Props) {
   const id = activity.id;
   const [entry, setEntry] = useState<Entry>(),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [saved, setSaved] = useState(false);
+    [saved, setSaved] = useState(false),
+    [skipped, setSkipped] = useState<number[]>([]);
   const url = "activities/" + id + "/journal";
   useEffect(() => {
     let stale = false;
     api<Entry>(url)
       .then((data) => {
-        if (!stale) setEntry(data);
+        if (!stale) {
+          setEntry(data);
+          setSkipped(data.skipSwimPace ?? []);
+        }
       })
       .catch((e) => {
         if (!stale) setError(e.message);
@@ -48,10 +122,12 @@ function JournalForm({ activity, changed }: Props) {
         feedback: data.get("feedback"),
         rpe: Number(data.get("rpe")) || null,
         tags: [...new Set(tags)],
+        skipSwimPace: skipped.length ? skipped : undefined,
       });
       setEntry(result);
       changed(false);
       setSaved(true);
+      if (skipped.length || entry?.skipSwimPace?.length) await paceChanged();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -113,6 +189,9 @@ function JournalForm({ activity, changed }: Props) {
           placeholder="Morning, outdoors"
         />
       </label>
+      {activity.sport === "swimming" && activity.swimSource === "lengths" && (
+        <SwimExclusions id={id} skipped={skipped} update={setSkipped} />
+      )}
       {error && <p role="alert">{error}</p>}
       <div className="flex items-center gap-3">
         <button className="primary" disabled={busy}>

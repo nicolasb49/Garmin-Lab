@@ -13,29 +13,45 @@ const swim = {
   unit: "swim",
   percent: -3,
   delta: -3,
-  before: 4,
-  after: 4,
+  before: 5,
+  after: 5,
+  window: 5,
 };
 const effort = { ...swim, metric: "efficiency", percent: 2, delta: 2 };
 const longer = { ...swim, metric: "endurance", unit: "distance", percent: 25 };
 const missing = { ...effort, delta: null, percent: null, after: 0 };
 
-test("lower time and higher output improve, workload stays descriptive", () => {
-  assert.equal(direction(swim), "better");
-  assert.equal(direction(effort), "worse");
-  assert.equal(direction({ ...effort, unit: "watts" }), "better");
-  assert.equal(direction({ ...effort, unit: "kg", percent: -2 }), "worse");
-  assert.equal(direction({ ...effort, percent: 0.6 }), "steady");
-  assert.equal(direction(longer), "neutral");
+test("swim pace stays descriptive even at similar stroke counts", () => {
+  assert.equal(direction(swim), "neutral");
+  assert.equal(direction(effort), "neutral");
+  assert.equal(direction({ ...effort, percent: 0.6 }), "neutral");
   assert.equal(direction(missing), "unknown");
   assert.equal(missingReason(missing), "No recent match");
+  assert.equal(
+    missingReason({ ...missing, before: 4, after: 9 }),
+    "Too few earlier days",
+  );
 });
 
-test("benchmark selection prioritises evidence and comparable effort over favourable change", () => {
-  assert.equal(primary([longer, swim, effort]), effort);
+test("lower running time and higher output improve, workload stays descriptive", () => {
+  assert.equal(direction({ ...swim, unit: "pace" }), "better");
+  assert.equal(direction({ ...effort, unit: "pace" }), "worse");
+  assert.equal(direction({ ...effort, unit: "watts" }), "better");
+  assert.equal(direction({ ...effort, unit: "kg", percent: -2 }), "worse");
+  assert.equal(direction({ ...effort, unit: "watts", percent: 0.6 }), "steady");
+  assert.equal(direction(longer), "neutral");
+});
+
+test("swimming defaults to pool pace regardless of the direction of change", () => {
+  assert.equal(primary([longer, effort, swim]), swim);
+  const slower = { ...swim, delta: 5.1, percent: 4.4 };
+  assert.equal(primary([{ ...effort, delta: -5 }, slower]), slower);
   assert.equal(primary([longer, swim, missing]), swim);
   assert.equal(primary([longer]), undefined);
   assert.equal(primary([missing]), missing);
+  const run = { ...swim, unit: "pace" };
+  const steady = { ...effort, unit: "pace" };
+  assert.equal(primary([run, steady]), steady);
 });
 
 const weeks = Array.from({ length: 4 }, (_, i) => ({

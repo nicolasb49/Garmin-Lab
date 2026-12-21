@@ -106,7 +106,7 @@ export function BenchmarkSpark({
     span = stamp(data.current.to) - from;
   return (
     <Spark
-      values={b.series.map((p) => p.value)}
+      values={b.series.map((p) => (b.unit === "swim" ? p.rolling : p.value))}
       dates={b.series.map((p) => (stamp(p.day) - from) / span)}
       ink={ink}
       reverse={paceUnit(b.unit)}
@@ -383,7 +383,7 @@ export function PerformanceChart({
                   <b>{formatValue(p.value, b.unit)}</b>
                   {p.rolling != null && (
                     <small>
-                      3 matching days · median ·{" "}
+                      {b.window} matching days · median ·{" "}
                       {formatValue(p.rolling, b.unit)}
                     </small>
                   )}
@@ -400,7 +400,7 @@ export function PerformanceChart({
             activeDot={{ r: 5 }}
             isAnimationActive={false}
           />
-          {chart.length >= 3 && (
+          {chart.length >= b.window && (
             <Line
               dataKey="rolling"
               stroke={c}

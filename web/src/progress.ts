@@ -29,6 +29,8 @@ export type Benchmark = Change & {
   unit: string;
   before: number;
   after: number;
+  window: number;
+  paceRange?: [number, number];
   series: Observation[];
 };
 export type Progress = {
@@ -58,7 +60,7 @@ export const workload = (metric: string) =>
   ["endurance", "sets", "reps", "volume"].includes(metric);
 export function direction(b: Benchmark) {
   if (b.percent == null) return "unknown";
-  if (workload(b.metric)) return "neutral";
+  if (b.unit === "swim" || workload(b.metric)) return "neutral";
   if (Math.abs(b.percent) < 1) return "steady";
   return (paceUnit(b.unit) ? -b.percent : b.percent) > 0 ? "better" : "worse";
 }
@@ -91,13 +93,16 @@ export function metricName(sport: string, metric: string) {
   )[metric];
 }
 
-// Prefer matching effort over raw output, but only when both periods have evidence.
+// Similar stroke counts do not establish equal effort or equipment in the pool.
 // Never select a series because it has the biggest improvement.
 export function primary(groups: Benchmark[]) {
   const performance = groups.filter((g) => !workload(g.metric));
   const pick = (items: Benchmark[]) =>
-    items.find((g) => g.metric === "efficiency" || g.metric === "load") ??
-    items[0];
+    items.find((g) =>
+      g.unit === "swim"
+        ? g.metric === "pace"
+        : g.metric === "efficiency" || g.metric === "load",
+    ) ?? items[0];
   return (
     pick(performance.filter((g) => g.delta != null)) ??
     pick(performance.filter((g) => g.after > 0)) ??
@@ -108,8 +113,8 @@ export function primary(groups: Benchmark[]) {
 export function missingReason(b: Benchmark) {
   if (!b.after) return "No recent match";
   if (!b.before) return "No earlier match";
-  if (b.before < 3 && b.after < 3) return "Too few matching days";
-  return b.before < 3 ? "Too few earlier days" : "Too few recent days";
+  if (b.before < b.window && b.after < b.window) return "Too few matching days";
+  return b.before < b.window ? "Too few earlier days" : "Too few recent days";
 }
 export function weeklyReadings(
   days: Day[],

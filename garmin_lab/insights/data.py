@@ -111,6 +111,7 @@ def session(row, profile):
         start=row["start"],
         sport=sport,
         laps=laps,
+        skipSwimPace=set(json.loads(row["skipped"] or "[]")),
         distance=distance,
         duration=duration,
     )
@@ -137,6 +138,7 @@ def prepare(conn, start, end):
         """
         SELECT s.id,s.start,s.sport,s.duration,s.distance,s.stats,s.histogram,s.laps,s.exercises,
                CASE WHEN sport IN ('running','cycling') THEN s.series END AS series,
+               json_extract(j.body,'$.skipSwimPace') AS skipped,
                json_extract(j.body,'$.rpe') AS rpe, json_extract(j.body,'$.tags') AS tags
           FROM training_sessions s LEFT JOIN journals j ON j.session_id=s.id
           WHERE s.start>=? AND s.start<? ORDER BY s.start,s.id""",

@@ -198,7 +198,11 @@ export default function SportPage({
               href={"#" + sport + "/efficiency"}
               aria-current={tab === "efficiency" ? "page" : undefined}
             >
-              {sport === "strength" ? "Fixed reps" : "Efficiency"}
+              {sport === "strength"
+                ? "Fixed reps"
+                : sport === "swimming"
+                  ? "Stroke count"
+                  : "Efficiency"}
             </a>
           </div>
           <Comparison

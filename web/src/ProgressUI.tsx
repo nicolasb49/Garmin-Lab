@@ -108,6 +108,8 @@ export function volumeValue(v: number | null, k: VolumeKey, short = false) {
 
 export function changeLabel(b: Benchmark) {
   if (b.delta == null) return missingReason(b);
+  if (b.unit === "swim")
+    return clock(b.previous) + " → " + formatValue(b.current, b.unit);
   if (b.delta === 0) return "Unchanged";
   const size = Math.abs(b.delta);
   if (paceUnit(b.unit))
@@ -161,10 +163,15 @@ export function ComparisonNote({ data }: { data: Progress }) {
         on every day and complete measurements.
       </p>
       <p>
-        Each matched day counts once. We compare the median of each half after
-        at least three matching days in both. Performance changes under 1% are
-        labelled stable for readability. These differences describe recorded
-        efforts and can reflect normal variation, conditions or training intent.
+        Each matching day counts once. We compare the two medians after at least
+        three matching days per half, or five for swim pace. Changes under 1%
+        are labelled stable for rated efforts.
+      </p>
+      <p>
+        Swim pace is shown without a performance rating. Even at similar stroke
+        counts, training goals and equipment can vary. The pace line tracks the
+        median of five matching days. The typical range covers the middle 50% of
+        daily paces in the recent half.
       </p>
       <p>
         Benchmarks favour comparable effort, coverage and recent dates. Recovery
@@ -179,7 +186,13 @@ export function ComparisonNote({ data }: { data: Progress }) {
 export function Guidance({ item, sport }: { item: Benchmark; sport: string }) {
   const b = item;
   let text: string;
-  if (b.delta == null) {
+  if (b.unit === "swim") {
+    text =
+      (b.delta == null
+        ? "Comparing medians takes five matching days per half. "
+        : "Pace varies with training goals and equipment. ") +
+      "Open a swim’s training journal to leave easy sessions or sets with fins out of pace trends.";
+  } else if (b.delta == null) {
     text =
       b.before < 3
         ? "Try a different range to include at least three matching days in each half."
@@ -197,23 +210,17 @@ export function Guidance({ item, sport }: { item: Benchmark; sport: string }) {
     text =
       sport === "strength"
         ? "Check whether the latest sets were warm-ups or easier sets. Compare reps in reserve and range of motion before judging a drop in strength."
-        : sport === "swimming"
-          ? "Check the slower sets for changes in effort or technique. Compare strokes per length and rest before the next repeat."
-          : b.metric === "efficiency"
-            ? "Output fell in the same heart rate band. Check drift in longer sessions and compare similar temperatures in the effort details."
-            : "Check the heart rate behind both periods’ best segments. A lower effort can explain a slower time or lower power.";
+        : b.metric === "efficiency"
+          ? "Output fell in the same heart rate band. Check drift in longer sessions and compare similar temperatures in the effort details."
+          : "Check the heart rate behind both periods’ best segments. A lower effort can explain a slower time or lower power.";
   } else if (direction(b) === "steady") {
     text =
       sport === "strength"
         ? "This measure stayed within 1%. Check how many working sets and total reps you completed over the same period."
-        : sport === "swimming"
-          ? "Pace stayed within 1%. Check whether you covered longer freestyle sets or used fewer strokes per length."
-          : "This measure stayed within 1%. Check the longest distances and training time for changes in endurance work.";
+        : "This measure stayed within 1%. Check the longest distances and training time for changes in endurance work.";
   } else if (b.metric === "efficiency") {
     text =
-      sport === "swimming"
-        ? "Compare pace at similar stroke counts. Keep pool length, stroke, set distance and rest consistent."
-        : "These steady five-minute blocks share a heart rate band. Check the first and second halves of longer efforts for drift.";
+      "These steady five-minute blocks share a heart rate band. Check the first and second halves of longer efforts for drift.";
   } else if (sport === "strength") {
     text =
       b.metric === "estimated"
@@ -221,9 +228,7 @@ export function Guidance({ item, sport }: { item: Benchmark; sport: string }) {
         : "Check the working sets for similar effort and range of motion.";
   } else {
     text =
-      sport === "swimming"
-        ? "Pool, distance, stroke and prior rest match. Use similar stroke counts to check efficiency."
-        : "These are best recorded segments. Use a similar heart rate to check whether the effort also changed.";
+      "These are best recorded segments. Use a similar heart rate to check whether the effort also changed.";
   }
   return <p className="guidance">{text}</p>;
 }

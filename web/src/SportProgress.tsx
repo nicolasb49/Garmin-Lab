@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { dateText, duration, num, type View } from "./model";
+import { clock, dateText, duration, num, type View } from "./model";
 import { Blank } from "./components";
 import {
   type Benchmark,
@@ -42,6 +42,41 @@ function requirements(sport: string, metric: string) {
     return "At least five continuous minutes of recorded cycling power are needed.";
   return "Record a session with distance.";
 }
+
+function SwimPace({ item: b, weeks }: { item: Benchmark; weeks: number }) {
+  const last = b.series.at(-1)!;
+  const range = b.paceRange;
+  return (
+    <>
+      <div className="benchmark-unit">
+        {range
+          ? `Median pace · last ${weeks} weeks · ${b.after} matching days`
+          : last.rolling != null
+            ? `Median pace · last ${b.window} matching days`
+            : "Latest recorded pace"}
+      </div>
+      <div className="benchmark-result">
+        <strong>
+          {formatValue(
+            range ? b.current : (last.rolling ?? last.value),
+            b.unit,
+          )}
+        </strong>
+        {range && (
+          <span>
+            Middle 50% · {clock(range[0])}–{clock(range[1])} /100 m
+          </span>
+        )}
+      </div>
+      <div className="benchmark-note">
+        {b.delta != null
+          ? `Previous ${weeks} weeks · ${formatValue(b.previous, b.unit)} median · ${b.before} matching days`
+          : `Matching days · ${b.before} earlier · ${b.after} recent`}
+      </div>
+    </>
+  );
+}
+
 function GroupChart({
   item: b,
   data,
@@ -66,32 +101,39 @@ function GroupChart({
       : "progress";
   return (
     <>
-      <div className="benchmark-unit">
-        {sport === "strength"
-          ? matched
-            ? "Recent median"
-            : "Latest reading"
-          : metricName(sport, b.metric) + (matched ? " · recent median" : "")}
-      </div>
-      <div className="benchmark-result">
-        <strong>{fmt(matched ? b.current : b.series.at(-1)!.value)}</strong>
-        <ChangeLabel item={b} />
-      </div>
-      <div className="benchmark-note">
-        {matched
-          ? "Median up to " +
-            dateText(data.previous.to) +
-            " · " +
-            fmt(b.previous)
-          : "Latest · " +
-            dateText(b.series.at(-1)!.day, { dateStyle: "medium" })}{" "}
-        · Matching days {b.before} → {b.after}
-      </div>
+      {b.unit === "swim" ? (
+        <SwimPace item={b} weeks={data.weeks.length / 2} />
+      ) : (
+        <>
+          <div className="benchmark-unit">
+            {sport === "strength"
+              ? matched
+                ? "Recent median"
+                : "Latest reading"
+              : metricName(sport, b.metric) +
+                (matched ? " · recent median" : "")}
+          </div>
+          <div className="benchmark-result">
+            <strong>{fmt(matched ? b.current : b.series.at(-1)!.value)}</strong>
+            <ChangeLabel item={b} />
+          </div>
+          <div className="benchmark-note">
+            {matched
+              ? "Median up to " +
+                dateText(data.previous.to) +
+                " · " +
+                fmt(b.previous)
+              : "Latest · " +
+                dateText(b.series.at(-1)!.day, { dateStyle: "medium" })}{" "}
+            · Matching days {b.before} → {b.after}
+          </div>
+        </>
+      )}
       <PerformanceChart data={data} item={b} sport={sport} select={setDay} />
       <div className="chart-caption">
         <span>
-          {b.series.length >= 3
-            ? "Line · median of 3 matching days"
+          {b.series.length >= b.window
+            ? `Line · median of ${b.window} matching days`
             : "Daily values"}
           {paceUnit(b.unit) && " · faster ↑"}
         </span>
@@ -289,7 +331,9 @@ export function SportProgress({
                 ? "Exercise progress"
                 : workload(current)
                   ? "Endurance volume"
-                  : "Performance"}
+                  : sport === "swimming"
+                    ? "Swim pace"
+                    : "Performance"}
             </h2>
             {strength && exercises.length > 0 && (
               <select
@@ -312,7 +356,9 @@ export function SportProgress({
                   onClick={() => update({ metric: m })}
                 >
                   {m === "efficiency"
-                    ? "Efficiency"
+                    ? sport === "swimming"
+                      ? "Stroke count"
+                      : "Efficiency"
                     : m === "endurance"
                       ? "Endurance"
                       : m === "power"

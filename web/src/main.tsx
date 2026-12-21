@@ -310,6 +310,7 @@ function App() {
                   key={detail.map((a) => a.id).join("/")}
                   rows={detail}
                   close={() => open(undefined)}
+                  reload={reload}
                   activities={view.activities}
                   logStrength={logStrength}
                   done={workoutSaved}

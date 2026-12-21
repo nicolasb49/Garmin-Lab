@@ -17,6 +17,7 @@ import {
   create,
   duration,
   num,
+  clock,
 } from "./model";
 import { Sport } from "./components";
 import { QuickCheckIn } from "./RecoveryForms";
@@ -120,18 +121,17 @@ function ProgressSummary({ data }: { data: Progress }) {
 
   const b = headline?.item;
   let finding = "";
-  if (b) {
+  if (b?.unit === "swim") {
+    finding = `Median pace was ${clock(b.current)} per 100 m across ${b.after} matching days in the last ${data.weeks.length / 2} weeks.`;
+  } else if (b) {
     const steady = direction(b) === "steady";
-    const pace = b.unit === "swim" || b.unit === "pace";
-    const unit = b.unit === "swim" ? " per 100 m" : " per km";
     finding = steady
       ? "held steady (under 1% change)"
-      : pace
-        ? "was " + changeLabel(b) + unit
+      : b.unit === "pace"
+        ? "was " + changeLabel(b) + " per km"
         : (b.delta! > 0 ? "rose by " : "fell by ") +
           formatValue(Math.abs(b.delta!), b.unit);
-    if (b.unit === "swim" && b.metric === "efficiency")
-      finding += " at a similar stroke count";
+    finding += ` across ${b.before + b.after} matching days.`;
   }
   return (
     <div className="progress-focus">
@@ -141,7 +141,8 @@ function ProgressSummary({ data }: { data: Progress }) {
           <strong>
             {label(headline.sport)} · {description(b, headline.sport)}
           </strong>{" "}
-          {finding} across {b.before + b.after} matching days.
+          {b.unit === "swim" && "· "}
+          {finding}
           <ChevronRight size={16} />
         </a>
       ) : (
@@ -155,7 +156,7 @@ function ProgressSummary({ data }: { data: Progress }) {
               " across the two halves. "
             : ""}
           {data.previous.sessions + data.current.sessions
-            ? "Performance trends need three comparable days in each half."
+            ? "Each half needs five matching days for swim pace or three for other measures."
             : "No sessions recorded in this period. Try a longer range or check sync."}
         </span>
       )}
@@ -177,7 +178,7 @@ function BySport({ data }: { data: Progress }) {
         <span>Comparable effort</span>
         <span>Trend</span>
         <span>Latest</span>
-        <span>Change · last {data.weeks.length / 2} weeks</span>
+        <span>Last {data.weeks.length / 2} weeks</span>
       </div>
       {sports.map((s) => {
         const b = primary(data.sports[s]),
@@ -230,7 +231,12 @@ function BySport({ data }: { data: Progress }) {
             </div>
             <div className="sport-change">
               {b ? (
-                <ChangeLabel item={b} />
+                <>
+                  <ChangeLabel item={b} />
+                  {b.unit === "swim" && b.delta != null && (
+                    <small>Earlier → recent median</small>
+                  )}
+                </>
               ) : (
                 <span className="progress-change unknown">No benchmark</span>
               )}

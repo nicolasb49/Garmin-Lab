@@ -146,10 +146,12 @@ def swim_efforts(s, efficiency=False):
     """Use uninterrupted swim sets, grouped by the recovery BEFORE them."""
     if s.get("swimSource") != "lengths" or not s.get("poolLength"):
         return
+    skipped = s.get("skipSwimPace", ())
     for i, lap, previous in continuous_sets(s["laps"]):
         stroke = lap.get("stroke")
         if (
-            stroke not in ("freestyle", "breaststroke", "backstroke", "butterfly")
+            lap["t"] in skipped
+            or stroke not in ("freestyle", "breaststroke", "backstroke", "butterfly")
             or not lap.get("pace")
             or not lap.get("distance")
         ):
@@ -232,6 +234,15 @@ def strength_efforts(s, efficiency=False):
             )
 
 
+def trend_window(unit):
+    """Pool pace mixes training intentions even within the same stroke count band."""
+    return 5 if unit == "swim" else 3
+
+
+def rolling_median(values, window):
+    return median(values[-window:]) if len(values) >= window else None
+
+
 def summarize(rows, unit, split=None):
     """One equally weighted observation per training day, regardless of rep count."""
     by_day = defaultdict(list)
@@ -239,22 +250,23 @@ def summarize(rows, unit, split=None):
         by_day[point["day"]].append(point["value"])
     series = []
     values = []
+    window = trend_window(unit)
     for d, measurements in sorted(by_day.items()):
         values.append(median(measurements))
-        series.append(
-            {"day": d, "median": median(values[-3:]) if len(values) >= 3 else None}
-        )
+        series.append({"day": d, "median": rolling_median(values, window)})
     change = None
     if split is not None:
-        change = median_change(values, sum(day < split for day in by_day))["percent"]
-    elif len(values) >= 6:
-        old = median(values[:3])
+        n = sum(day < split for day in by_day)
+        change = median_change(values, n, window)["percent"]
+    elif len(values) >= 2 * window:
+        old = median(values[:window])
         if old:
-            change = 100 * (median(values[-3:]) - old) / old
+            change = 100 * (median(values[-window:]) - old) / old
     choose = min if unit in ("time", "swim", "pace") else max
     return {
         "points": rows,
         "daily": series,
+        "window": window,
         "change": change,
         "best": choose(r["value"] for r in rows),
         "latest": values[-1],
@@ -264,13 +276,17 @@ def summarize(rows, unit, split=None):
 
 def selected_sessions(conn, sport, start, end):
     for r in conn.execute(
-        """SELECT id,start,sport,distance,duration,stats,laps,exercises,
-            CASE WHEN sport IN ('running','cycling') THEN series END AS series FROM training_sessions
-            WHERE sport=? AND start>=? AND start<? ORDER BY start,id""",
+        """SELECT s.id,start,sport,distance,duration,stats,laps,exercises,
+            CASE WHEN sport IN ('running','cycling') THEN series END AS series,
+            json_extract(j.body,'$.skipSwimPace') AS skipped
+            FROM training_sessions s LEFT JOIN journals j ON sport='swimming' AND j.session_id=s.id
+            WHERE sport=? AND start>=? AND start<? ORDER BY start,s.id""",
         (sport, str(start), str(end + timedelta(days=1))),
     ):
         row = dict(r)
         row.update(json.loads(row.pop("stats")))
+        if skipped := row.pop("skipped"):
+            row["skipSwimPace"] = set(json.loads(skipped))
         local = row.pop("exercises")
         row["laps"] = (
             working_sets(json.loads(local)) if local else json.loads(row["laps"])
@@ -317,7 +333,11 @@ def compare(sessions, efficiency=False, match_temperature=False, split=None):
         sport = s["sport"]
         if sport == "swimming":
             efforts = swim_efforts(s, efficiency)
-            reason = "No matching pool sets with stroke and rest data"
+            reason = (
+                "No matching sets left after journal exclusions"
+                if s.get("skipSwimPace")
+                else "No matching pool sets with stroke and rest data"
+            )
         elif sport == "strength":
             efforts = strength_efforts(s, efficiency)
             reason = (

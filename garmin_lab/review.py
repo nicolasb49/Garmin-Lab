@@ -19,12 +19,12 @@ def difference(current, previous, usable=True):
     }
 
 
-def median_change(values, n):
+def median_change(values, n, minimum=3):
     """Compare equally weighted training days either side of the period boundary."""
     return difference(
         median(values[n:]) if n < len(values) else None,
         median(values[:n]) if n else None,
-        min(n, len(values) - n) >= 3,
+        min(n, len(values) - n) >= minimum,
     )
 
 

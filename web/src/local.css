@@ -17,6 +17,41 @@
   grid-template-columns: minmax(120px, 1fr) minmax(0, 3fr);
   gap: 12px;
 }
+.swim-exclusions {
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--bg);
+}
+.swim-exclusions legend {
+  float: left;
+  width: 100%;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.swim-exclusions details {
+  padding-top: 10px;
+  margin-top: 10px;
+}
+.swim-exclusions label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  cursor: pointer;
+}
+.swim-set-list {
+  max-height: 230px;
+  overflow: auto;
+  padding: 2px 6px 6px;
+}
+.swim-set-list label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px 8px;
+}
+.swim-set-list small {
+  grid-column: 2 / -1;
+}
 .workout-time {
   grid-template-columns: 1.45fr 1fr 1fr;
 }
