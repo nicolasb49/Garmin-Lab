@@ -25,6 +25,7 @@ import {
   type Benchmark,
   type Progress,
   type VolumeKey,
+  orderedSports,
   paceUnit,
   volumeSeries,
   volumeName,
@@ -140,7 +141,7 @@ export function TrainingVolume({
   const result = volumeSeries(data, chosen, rows);
   const stacked = !sport && chosen === "time";
   const series = stacked
-    ? [...sports, "other"].filter((k) =>
+    ? [...orderedSports(sports, data.priorities), "other"].filter((k) =>
         data.weeks.some((w) => w.sports[k] != null),
       )
     : ["value"];

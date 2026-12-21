@@ -303,9 +303,9 @@ def test_ftp_history_is_local_dated_and_never_backfilled_from_power():
     assert profile["ftpHistory"] == {today: 210}
     with db.connect() as conn:
         db.put(conn, "ftp_history", {yesterday: 210})
-    assert c.put("/api/profile", json={"ftp": 210, "name": "Pat"}).json()[
-        "ftpHistory"
-    ] == {yesterday: 210}
+    assert c.put(
+        "/api/profile", json={"ftp": 210, "zones": [80, 100, 120, 140, 160]}
+    ).json()["ftpHistory"] == {yesterday: 210}
     c.put("/api/profile", json={"ftp": 215})
     c.put("/api/profile", json={"ftp": 220})
     assert c.put("/api/profile", json={"ftp": -1}).status_code == 422

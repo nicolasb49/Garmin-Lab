@@ -189,21 +189,12 @@ SCOPE = {
     "load7",
     "garmin7",
 }
-TOPICS = {
-    "symptoms": "Symptoms",
-    "recovery": "Training tolerance & recovery",
-    "strength": "Strength",
-    "swimming": "Swimming",
-    "endurance": "Cycling & running",
-    "football": "Football",
-}
-FOCUS = {"health": "Symptoms & recovery", **TOPICS, "general": "Other"}
 
 
 class Settings(Input):
     minimum: int = Field(default=24, strict=True, ge=16, le=120)
     coverage: int = Field(default=60, strict=True, ge=50, le=100)
-    focus: dict[str, str] = Field(default_factory=dict, max_length=30)
+    focus: dict[str, str] = Field(default_factory=dict, max_length=31)
 
 
 class Query(Input):
@@ -273,33 +264,6 @@ def describe(snap):
     }
 
 
-def default_focus(goal):
-    text = goal.casefold()
-    if any(w in text for w in ("symptom", "injur", "pain")):
-        return "health"
-    for topic, terms in (
-        ("football", ("football", "soccer")),
-        ("recovery", ("tolerance", "recovery", "sleep")),
-        ("strength", ("strength", "muscle")),
-        ("swimming", ("swim",)),
-        ("endurance", ("cycl", "run", "endurance")),
-    ):
-        if any(t in text for t in terms):
-            return topic
-    return "general"
-
-
-def priorities(goals, settings):
-    focus = {goal: settings.focus.get(goal, default_focus(goal)) for goal in goals}
-    ordered = [
-        t
-        for k in focus.values()
-        for t in (["symptoms", "recovery"] if k == "health" else [k])
-        if t in TOPICS
-    ]
-    return focus, list(dict.fromkeys([*ordered, *TOPICS]))
-
-
 def discovery(snap):
     """Pick repeated conditions by availability only. Never search for the largest effect."""
     candidates = []
@@ -311,12 +275,12 @@ def discovery(snap):
     add("swimming", "load7", "swimEff")
     add("strength", "sleep", "lift")
     add("strength", "fatigue", "lift", 1)
-    add("endurance", "resting", "runEff", 1)
-    add("endurance", "resting", "rideEff", 1)
-    add("endurance", "fatigue", "run", 1)
-    add("endurance", "load7", "ride")
-    add("endurance", "priorLower", "runEff", window="24-48")
-    add("endurance", "priorStrength", "ride", window="0-24")
+    add("running", "resting", "runEff", 1)
+    add("cycling", "resting", "rideEff", 1)
+    add("running", "fatigue", "run", 1)
+    add("cycling", "load7", "ride")
+    add("running", "priorLower", "runEff", window="24-48")
+    add("cycling", "priorStrength", "ride", window="0-24")
     add("recovery", "minutes", "hrv", 1)
     add("recovery", "rpe", "fatigue", 1)
     add("recovery", "garmin7", "resting")

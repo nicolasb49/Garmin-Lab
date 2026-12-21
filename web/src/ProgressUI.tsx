@@ -54,14 +54,19 @@ export function rangeLabel(weeks: string) {
 export function ProgressData({
   weeks,
   activities,
+  revision,
   children,
 }: {
   weeks: string;
   activities: Activity[];
+  revision?: number;
   children: (data: Progress) => ReactNode;
 }) {
   const [retry, setRetry] = useState(0);
-  const version = useMemo(() => ({ activities, retry }), [activities, retry]);
+  const version = useMemo(
+    () => ({ activities, retry, revision }),
+    [activities, retry, revision],
+  );
   const { data, error } = useLocalData<Progress>(
     "progress?weeks=" + weeks,
     version,
@@ -174,7 +179,8 @@ export function ComparisonNote({ data }: { data: Progress }) {
         daily paces in the recent half.
       </p>
       <p>
-        Benchmarks favour comparable effort, coverage and recent dates. Recovery
+        Training priorities set the order of sports. Among eligible comparisons
+        the highest priority comes first, with coverage breaking ties. Recovery
         compares the same weekdays and requires at least 75% paired readings for
         changes. Its weekly lines need four readings per week. Missing
         observations remain blank.

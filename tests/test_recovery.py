@@ -66,7 +66,7 @@ def test_additive_migration_keeps_legacy_data(client):
             DROP TABLE check_ins;
             DROP TABLE rehab;
         """)
-        db.put(conn, "profile", {"name": "Alex"})
+        db.put(conn, "profile", {"ftp": 200})
         tables = ["manual_strength", "strength_entries", "journals", "meta"]
         before = [conn.execute("SELECT * FROM " + t).fetchall() for t in tables]
     db.init()

@@ -1,0 +1,147 @@
+"""Season priorities change presentation without changing the athlete's measurements."""
+
+from datetime import date, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+
+from garmin_lab import db, priorities
+from garmin_lab.api import app
+
+PREFS = "/api/recovery/preferences"
+EDITOR = PREFS + "?editor=true"
+INSIGHTS = "/api/insights"
+client = TestClient(app, base_url="http://127.0.0.1", headers={"X-Lab": "1"})
+
+
+@pytest.mark.parametrize(
+    ("legacy", "first"),
+    [("  swim  ", "Swim"), ("Gesund werden", "Gesund werden"), ("", "Run")],
+)
+def test_migration_promotes_season_once_and_keeps_thresholds_and_mappings(
+    legacy, first
+):
+    thresholds = {"ftp": 225, "zones": [90, 110, 125, 145, 165]}
+    with db.connect() as conn:
+        db.put(conn, "profile", {**thresholds, "name": "Alex", "focus": legacy})
+        db.put(conn, "recovery_goals", ["Run", "Swim"])
+        db.put(conn, "insight_settings", {"minimum": 35, "focus": {"Swim": "strength"}})
+    db.init()
+    db.init()
+    with db.connect() as conn:
+        assert db.get(conn, "profile") == thresholds
+        assert priorities.goals(conn) == [first] + [
+            g for g in ["Run", "Swim"] if g != first
+        ]
+        areas = {p["goal"]: p["area"] for p in priorities.current(conn)}
+        assert areas["Swim"] == "strength"
+    profile = client.get("/api/log").json()["profile"]
+    assert "name" not in profile and "focus" not in profile
+    assert client.put("/api/profile", json={"ftp": 180}).is_success
+    assert client.get(PREFS).json()["goals"][0] == first
+    assert client.get(INSIGHTS).json()["settings"]["minimum"] == 35
+
+
+def test_full_legacy_list_plus_long_focus_remains_editable():
+    with db.connect() as conn:
+        db.put(conn, "profile", {"focus": "X" * 200})
+        db.put(conn, "recovery_goals", [str(i) for i in range(30)])
+    db.init()
+    prefs = client.get(PREFS).json()
+    assert len(prefs["goals"]) == 31 and len(prefs["goals"][0]) == 200
+    assert client.put(PREFS, json=prefs).is_success
+
+
+def test_priority_order_shared_and_evidence_settings_independent():
+    prefs = client.get(PREFS).json()
+    prefs.update(goals=["Laufen", "Schwimmen", "Race"], focus={"Race": "cycling"})
+    assert client.put(PREFS, json=prefs).is_success
+    before = client.get(INSIGHTS).json()
+    assert before["order"][:3] == ["running", "swimming", "cycling"]
+    assert client.put(
+        INSIGHTS + "/settings", json={"minimum": 31, "coverage": 75}
+    ).is_success
+    assert client.get(EDITOR).json()["focus"] == prefs["focus"]
+    prefs.update(goals=["Race", "Laufen", "Schwimmen"])
+    assert client.put(PREFS, json=prefs).is_success
+    info = client.get(INSIGHTS).json()
+    assert info["revision"] != before["revision"]
+    assert info["order"][:3] == ["cycling", "running", "swimming"]
+    assert info["settings"]["minimum"] == 31 and info["settings"]["coverage"] == 75
+    assert [q["query"] for q in info["questions"]] == [
+        q["query"] for q in before["questions"]
+    ]
+    progress = client.get("/api/progress").json()
+    assert progress["priorities"][0] == {"goal": "Race", "area": "cycling"}
+    assert client.get("/api/review").json()["priorities"] == progress["priorities"]
+    assert "tracking" not in progress
+    assert (
+        client.put(PREFS, json={**prefs, "focus": {"Race": "invalid"}}).status_code
+        == 422
+    )
+    assert (
+        client.put(PREFS, json={**prefs, "goals": ["Race", "Race"]}).status_code == 422
+    )
+    assert client.get(EDITOR).json()["focus"] == {"Race": "cycling"}
+    assert client.put(PREFS, json={"goals": [], "labels": prefs["labels"]}).is_success
+    assert client.get("/api/progress").json()["priorities"] == []
+    assert client.get(EDITOR).json()["focus"] == {}
+
+
+def test_tracking_counts_only_rated_days_in_recent_half_without_notes():
+    today = date.today()
+    with db.connect() as conn:
+        db.put(conn, "recovery_goals", ["Stay healthy"])
+        for offset, level in [(0, 0), (0, 4), (13, 0), (14, 3)]:
+            conn.execute(
+                """INSERT INTO observations(day,region,symptom,level,notes)
+                   VALUES (?,1,4,?,'private note')""",
+                (str(today - timedelta(days=offset)), level),
+            )
+        conn.execute(
+            "INSERT INTO check_ins(day,notes) VALUES(?,'private note')", (str(today),)
+        )
+        conn.execute(
+            "INSERT INTO rehab(day,kind,notes) VALUES(?,'exercise','private note')",
+            (str(today),),
+        )
+    res = client.get("/api/progress?weeks=4")
+    assert res.json()["tracking"] == {
+        "ratedDays": 2,
+        "zeroDays": 1,
+        "rehab": 1,
+        "checkIns": 1,
+    }
+    assert "private note" not in res.text
+    assert res.json()["recovery"]["sleep"]["delta"] is None
+
+
+def test_area_suggestions_and_combined_goals():
+    areas = priorities.resolve(
+        [
+            "Gesundheit",
+            "Kraftaufbau",
+            "Radfahren und Laufen",
+            "Fußball",
+            "Schlaf",
+            "Kraulen",
+        ],
+        {},
+    )
+    assert list(areas.values()) == [
+        "health",
+        "strength",
+        "endurance",
+        "football",
+        "recovery",
+        "swimming",
+    ]
+    assert priorities.topic_order(areas) == [
+        "symptoms",
+        "recovery",
+        "strength",
+        "cycling",
+        "running",
+        "football",
+        "swimming",
+    ]

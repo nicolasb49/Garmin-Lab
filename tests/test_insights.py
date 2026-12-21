@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from garmin_lab import db
+from garmin_lab import db, priorities
 from garmin_lab.api import app
 from garmin_lab.insights import router
-from garmin_lab.insights.catalog import Query, Settings, priorities
+from garmin_lab.insights.catalog import Query, Settings
 from garmin_lab.insights.data import DAY, Session, Snapshot, prepare
 from garmin_lab.insights.engine import summarize
 from garmin_lab.insights.features import Pairs, pair, recorded
@@ -191,7 +191,8 @@ def test_empty_state_settings_goals_and_validation():
     assert saved["order"][0] == "football" and all(
         q["minimum"] == 35 for q in saved["questions"]
     )
-    assert priorities(["Swim", "Recover after injury"], Settings())[1][0] == "swimming"
+    focus = priorities.resolve(["Swim", "Recover after injury"], {})
+    assert priorities.topic_order(focus)[0] == "swimming"
     for q in (
         {"x": "hrv", "y": "hrv"},
         {"x": "hrvDelta", "y": "hrv"},

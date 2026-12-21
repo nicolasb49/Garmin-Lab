@@ -147,7 +147,7 @@ export function DailyEditor({
   );
 }
 
-export function QuickCheckIn() {
+export function QuickCheckIn({ refresh }: { refresh: () => void }) {
   const [open, setOpen] = useState(false),
     [saved, setSaved] = useState(false);
   return (
@@ -164,10 +164,14 @@ export function QuickCheckIn() {
       {open && (
         <DailyEditor
           initialDay={today()}
-          close={() => setOpen(false)}
+          close={() => {
+            setOpen(false);
+            refresh();
+          }}
           saved={() => {
             setOpen(false);
             setSaved(true);
+            refresh();
           }}
         />
       )}

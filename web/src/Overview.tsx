@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   ArrowRight,
   ChevronRight,
@@ -36,6 +37,8 @@ import {
   type Progress,
   type RangeProps,
   direction,
+  orderedSports,
+  featuredSport,
   primary,
   weeklyReadings,
 } from "./progress";
@@ -49,7 +52,9 @@ const readings = [
 function RecoverySummary({
   data,
   days,
+  refresh,
 }: {
+  refresh: () => void;
   data: Progress;
   days: View["days"];
 }) {
@@ -93,7 +98,7 @@ function RecoverySummary({
           );
         })}
       </div>
-      <QuickCheckIn />
+      <QuickCheckIn refresh={refresh} />
     </section>
   );
 }
@@ -105,18 +110,93 @@ const need: Record<string, string> = {
   strength: "Named exercises with sets and reps",
 };
 
+function RecoveryFocus({ data }: { data: Progress }) {
+  const { ratedDays, zeroDays, rehab, checkIns } = data.tracking!;
+  const area = data.priorities[0].area;
+  const symptoms = area !== "recovery";
+  const metric = readings
+    .filter(([key]) => data.recovery[key].delta != null)
+    .sort(([a], [b]) => data.recovery[b].pairs - data.recovery[a].pairs)[0];
+  const parts: string[] = [];
+  if (symptoms && ratedDays) {
+    parts.push(
+      `${ratedDays} ${ratedDays === 1 ? "day" : "days"} with symptom ratings · ${zeroDays} with only zero ratings`,
+    );
+  }
+  if (area !== "symptoms" && metric) {
+    const [key, name, , , unit] = metric;
+    const c = data.recovery[key];
+    const fmt = (v: number | null) =>
+      key === "sleep" ? duration(v) : num(v, unit, 1);
+    parts.push(
+      `${name} · ${fmt(c.previous)} → ${fmt(c.current)} across ${c.pairs} paired days`,
+    );
+  }
+  if (rehab && symptoms)
+    parts.push(`${rehab} rehab ${rehab === 1 ? "session" : "sessions"}`);
+  if (!parts.length)
+    parts.push(
+      area === "symptoms"
+        ? "No symptom ratings recorded"
+        : `${checkIns} daily check-in${checkIns === 1 ? "" : "s"} · Too few paired readings for a recovery comparison`,
+    );
+  return (
+    <a href={area === "symptoms" ? "#symptoms" : "#recovery"}>
+      <strong>
+        {area === "symptoms" ? "Symptoms" : "Recovery"} · Last{" "}
+        {data.weeks.length / 2} weeks
+      </strong>
+      {" · "}
+      {parts.join(" · ")} <ChevronRight size={16} />
+    </a>
+  );
+}
+
+function FocusSummary({
+  data,
+  activities,
+}: {
+  data: Progress;
+  activities: View["activities"];
+}) {
+  const focus = data.priorities[0];
+  const football = focus?.area === "football";
+  const sessions = football
+    ? activities.filter(
+        (a) =>
+          /football|soccer/i.test(a.sport) &&
+          a.start >= data.current.from &&
+          a.start.slice(0, 10) <= data.current.to,
+      ).length
+    : 0;
+  return (
+    <div className="progress-focus">
+      <ChartNoAxesCombined size={21} />
+      <div>
+        {focus && (
+          <a className="season-goal" href="#settings">
+            Season focus · {focus.goal}
+          </a>
+        )}
+        {data.tracking ? (
+          <RecoveryFocus data={data} />
+        ) : football ? (
+          <a href="#activities">
+            <strong>Football</strong> · {sessions}{" "}
+            {sessions === 1 ? "session" : "sessions"} recorded in the last{" "}
+            {data.weeks.length / 2} weeks.
+            <ChevronRight size={16} />
+          </a>
+        ) : (
+          <ProgressSummary data={data} />
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ProgressSummary({ data }: { data: Progress }) {
-  const matches = sports.map((sport) => ({
-    sport,
-    item: primary(data.sports[sport]),
-  }));
-  const headline = matches
-    .filter((m) => m.item?.delta != null)
-    .sort(
-      (a, b) =>
-        Math.min(b.item!.before, b.item!.after) -
-        Math.min(a.item!.before, a.item!.after),
-    )[0];
+  const headline = featuredSport(sports, data);
   const days = data.changes.trainingDays;
 
   const b = headline?.item;
@@ -134,8 +214,7 @@ function ProgressSummary({ data }: { data: Progress }) {
     finding += ` across ${b.before + b.after} matching days.`;
   }
   return (
-    <div className="progress-focus">
-      <ChartNoAxesCombined size={21} />
+    <>
       {b ? (
         <a href={"#" + headline.sport}>
           <strong>
@@ -160,7 +239,7 @@ function ProgressSummary({ data }: { data: Progress }) {
             : "No sessions recorded in this period. Try a longer range or check sync."}
         </span>
       )}
-    </div>
+    </>
   );
 }
 
@@ -180,7 +259,7 @@ function BySport({ data }: { data: Progress }) {
         <span>Latest</span>
         <span>Last {data.weeks.length / 2} weeks</span>
       </div>
-      {sports.map((s) => {
+      {orderedSports(sports, data.priorities).map((s) => {
         const b = primary(data.sports[s]),
           latest = b?.series.at(-1);
         const time = data.changes[s];
@@ -263,6 +342,7 @@ export default function Overview({
   change,
   ...view
 }: View & RangeProps & { status: Status }) {
+  const [revision, refresh] = useState(0);
   return (
     <div className="progress-workspace">
       <div className="pagehead progress-heading">
@@ -283,17 +363,32 @@ export default function Overview({
           Connect Garmin in Settings to start syncing <ArrowRight size={16} />
         </a>
       )}
-      <ProgressData activities={view.activities} weeks={weeks}>
-        {(data) => (
-          <>
-            <ProgressSummary data={data} />
-            <BySport data={data} />
-            <div className="progress-grid overview-grid">
-              <TrainingVolume data={data} />
-              <RecoverySummary data={data} days={view.days} />
-            </div>
-          </>
-        )}
+      <ProgressData
+        activities={view.activities}
+        weeks={weeks}
+        revision={revision}
+      >
+        {(data) => {
+          const recovery = (
+            <RecoverySummary
+              data={data}
+              days={view.days}
+              refresh={() => refresh((n) => n + 1)}
+            />
+          );
+          return (
+            <>
+              <FocusSummary data={data} activities={view.activities} />
+              {!data.tracking && <BySport data={data} />}
+              <div className="progress-grid overview-grid">
+                {data.tracking && recovery}
+                <TrainingVolume data={data} />
+                {!data.tracking && recovery}
+              </div>
+              {data.tracking && <BySport data={data} />}
+            </>
+          );
+        }}
       </ProgressData>
     </div>
   );

@@ -1,6 +1,7 @@
 """Evaluate and rank a fixed family separately from athlete-requested investigations."""
 
-from .catalog import PERFORMANCE, TOPICS, discovery, measures
+from ..priorities import TOPICS
+from .catalog import PERFORMANCE, discovery, measures
 from .features import LOWER, pair
 from .stats import analyze
 

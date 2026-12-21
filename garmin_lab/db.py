@@ -62,6 +62,8 @@ def init_observations(db):
 
 
 def init():
+    from .priorities import migrate_profile
+
     with connect() as db:
         db.executescript("""
         PRAGMA journal_mode=WAL;
@@ -147,6 +149,7 @@ def init():
                     AFTER {event} ON {table} {when} BEGIN
                     UPDATE insight_revision SET stamp=hex(randomblob(16)) WHERE id=1;
                     END""")
+        migrate_profile(db)
         if not db.execute("SELECT 1 FROM recovery_labels LIMIT 1").fetchone():
             db.executemany(
                 "INSERT OR IGNORE INTO recovery_labels(kind,name) VALUES(?,?)",

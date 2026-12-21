@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { RefreshCw, Check } from "lucide-react";
 import { api, clock, type Profile, type Status, stamp } from "./model";
-import { TrackingOptions } from "./TrackingOptions";
+import { TrackingOptions, usePriorities } from "./TrackingOptions";
 import { Metric } from "./components";
 
 export function Settings({
@@ -16,6 +16,9 @@ export function Settings({
   sync: () => void;
 }) {
   const [tracking, setTracking] = useState(false);
+  const [version, refresh] = useState(0);
+  const { data: options, error: optionsError } = usePriorities(version);
+  const goal = options?.goals[0];
   const [p, setP] = useState(profile),
     [error, setError] = useState(""),
     [saved, setSaved] = useState(false);
@@ -28,8 +31,6 @@ export function Settings({
     ).filter(Boolean);
     try {
       await api("profile", "PUT", {
-        name: p.name,
-        focus: p.focus,
         ftp: p.ftp,
         zones,
       });
@@ -43,101 +44,122 @@ export function Settings({
     <>
       <div className="pagehead">
         <h1>Settings</h1>
-        <button className="secondary" onClick={() => setTracking(true)}>
-          Training priorities & tracking
-        </button>
-        {tracking && <TrackingOptions close={() => setTracking(false)} />}
       </div>
       <div className="two">
-        <form
-          onChange={() => setSaved(false)}
-          onSubmit={save}
-          className="form panel"
-        >
-          <h2>Athlete profile</h2>
-          <label>
-            Display name
-            <input
-              value={p.name}
-              onChange={(e) => setP({ ...p, name: e.target.value })}
-              maxLength={60}
-            />
-          </label>
-          <label>
-            Season focus
-            <input
-              value={p.focus}
-              maxLength={200}
-              onChange={(e) => setP({ ...p, focus: e.target.value })}
-            />
-          </label>
-          <h3>Training thresholds</h3>
-          <div className="formgrid">
-            <div className="grid gap-1 content-start">
-              <small>Cycling FTP · automatic</small>
-              <a className="link justify-self-start" href="#cycling">
-                {profile.cyclingFtp.ftpEstimate == null
-                  ? "View required rides"
-                  : profile.cyclingFtp.ftpEstimate.toFixed(0) + " W · estimate"}
-              </a>
+        <div className="grid gap-[var(--gap)] min-w-0">
+          <section className="panel">
+            <div className="section-title flex-wrap">
+              <h2>Season focus</h2>
+              <button className="link" onClick={() => setTracking(true)}>
+                Training priorities & tracking
+              </button>
             </div>
-            <div className="grid gap-1 content-start">
-              <small>Swim CSS · automatic</small>
-              <a className="link justify-self-start" href="#swimming">
-                {profile.css == null
-                  ? "View required swims"
-                  : clock(profile.css) + " / 100 m"}
-              </a>
-            </div>
-          </div>
-          <label>
-            Manual FTP override · watts
-            <input
-              type="number"
-              min={1}
-              max={2000}
-              placeholder="Automatic"
-              value={p.ftp ?? ""}
-              onChange={(e) =>
-                setP({ ...p, ftp: Number(e.target.value) || null })
-              }
-            />
-          </label>
-          <small>
-            Leave blank to use each ride’s estimate for Power / FTP. A manual
-            value applies to all rides and leaves the automatic history intact.
-            Same-day edits replace that day’s manual entry.
-          </small>
-          <h3>Heart rate zones · bpm</h3>
-          <div className="grid grid-cols-5 gap-2">
-            {Array.from({ length: 5 }, (_, i) => (
-              <label key={i}>
-                Z{i + 1}
-                <input
-                  type="number"
-                  name={"z" + i}
-                  min={30}
-                  max={240}
-                  defaultValue={p.zones[i] ?? ""}
-                />
-              </label>
-            ))}
-          </div>
-          <small>
-            Enter the lower limit of each zone in ascending order, or leave all
-            five empty. These values apply to the entire training history.
-          </small>
-          {error && <p role="alert">{error}</p>}
-          <div className="flex items-center gap-3">
-            <button className="primary">Save profile</button>
-            {saved && (
-              <span className="flex items-center gap-2">
-                <Check size={16} />
-                Saved
-              </span>
+            {optionsError ? (
+              <p role="alert">{optionsError}</p>
+            ) : !options ? (
+              <p>Loading priorities…</p>
+            ) : goal ? (
+              <>
+                <strong className="season-goal">{goal}</strong>
+                <small>
+                  {
+                    options.topics[
+                      Object.hasOwn(options.focus, goal)
+                        ? options.focus[goal]
+                        : options.suggestions[goal]
+                    ]
+                  }{" "}
+                  · First priority
+                </small>
+              </>
+            ) : (
+              <p>Add a training priority to set your season focus.</p>
             )}
-          </div>
-        </form>
+            <p>
+              Reorder your goals to change what appears first in Overview,
+              Training review and Insights.
+            </p>
+          </section>
+          {tracking && (
+            <TrackingOptions
+              close={() => setTracking(false)}
+              saved={() => refresh((v) => v + 1)}
+            />
+          )}
+          <form
+            onChange={() => setSaved(false)}
+            onSubmit={save}
+            className="form panel"
+          >
+            <h2>Training thresholds</h2>
+            <div className="formgrid">
+              <div className="grid gap-1 content-start">
+                <small>Cycling FTP · automatic</small>
+                <a className="link justify-self-start" href="#cycling">
+                  {profile.cyclingFtp.ftpEstimate == null
+                    ? "View required rides"
+                    : profile.cyclingFtp.ftpEstimate.toFixed(0) +
+                      " W · estimate"}
+                </a>
+              </div>
+              <div className="grid gap-1 content-start">
+                <small>Swim CSS · automatic</small>
+                <a className="link justify-self-start" href="#swimming">
+                  {profile.css == null
+                    ? "View required swims"
+                    : clock(profile.css) + " / 100 m"}
+                </a>
+              </div>
+            </div>
+            <label>
+              Manual FTP override · watts
+              <input
+                type="number"
+                min={1}
+                max={2000}
+                placeholder="Automatic"
+                value={p.ftp ?? ""}
+                onChange={(e) =>
+                  setP({ ...p, ftp: Number(e.target.value) || null })
+                }
+              />
+            </label>
+            <small>
+              Leave blank to use each ride’s estimate for Power / FTP. A manual
+              value applies to all rides and leaves the automatic history
+              intact. Same-day edits replace that day’s manual entry.
+            </small>
+            <h3>Heart rate zones · bpm</h3>
+            <div className="grid grid-cols-5 gap-2">
+              {Array.from({ length: 5 }, (_, i) => (
+                <label key={i}>
+                  Z{i + 1}
+                  <input
+                    type="number"
+                    name={"z" + i}
+                    min={30}
+                    max={240}
+                    defaultValue={p.zones[i] ?? ""}
+                  />
+                </label>
+              ))}
+            </div>
+            <small>
+              Enter the lower limit of each zone in ascending order, or leave
+              all five empty. These values apply to the entire training history.
+            </small>
+            {error && <p role="alert">{error}</p>}
+            <div className="flex items-center gap-3">
+              <button className="primary">Save thresholds</button>
+              {saved && (
+                <span className="flex items-center gap-2">
+                  <Check size={16} />
+                  Saved
+                </span>
+              )}
+            </div>
+          </form>
+        </div>
         <div className="panel">
           <div className="section-title">
             <h2>Garmin Connect</h2>

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUp, ArrowDown, Plus, X } from "lucide-react";
 import { api } from "./model";
@@ -7,8 +7,17 @@ import type { Preferences, Category } from "./monitoring";
 import { useRecovery } from "./useRecovery";
 
 type Props = { close: () => void; saved?: (data: Preferences) => void };
+type Options = Preferences & {
+  focus: Record<string, string>;
+  suggestions: Record<string, string>;
+  topics: Record<string, string>;
+};
+export function usePriorities(version = 0) {
+  return useRecovery<Options>("preferences?editor=true", version);
+}
+
 export function TrackingOptions(props: Props) {
-  const { data, error } = useRecovery<Preferences>("preferences");
+  const { data, error } = usePriorities();
   // The chooser can open inside a symptom form or check-in. Keep forms separate.
   return createPortal(
     data ? (
@@ -22,19 +31,23 @@ export function TrackingOptions(props: Props) {
   );
 }
 
-function OptionsForm({
-  initial,
-  close,
-  saved,
-}: Props & { initial: Preferences }) {
-  const [goals, setGoals] = useState(initial.goals);
+function OptionsForm({ initial, close, saved }: Props & { initial: Options }) {
+  const original = useMemo(
+    () =>
+      initial.goals.map((goal) => ({
+        goal,
+        area: Object.hasOwn(initial.focus, goal) ? initial.focus[goal] : "",
+      })),
+    [initial],
+  );
+  const [goals, setGoals] = useState(original);
   const [labels, setLabels] = useState<
     (Omit<Category, "id"> & { id?: number })[]
   >(initial.labels);
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   function dismiss() {
-    const changed = goals !== initial.goals || labels !== initial.labels;
+    const changed = goals !== original || labels !== initial.labels;
     if (!busy && (!changed || confirm("Discard changes to tracking options?")))
       close();
   }
@@ -49,7 +62,12 @@ function OptionsForm({
     setBusy(true);
     try {
       const result = await api<Preferences>("recovery/preferences", "PUT", {
-        goals,
+        goals: goals.map(({ goal }) => goal.trim()),
+        focus: Object.fromEntries(
+          goals
+            .filter((g) => g.area)
+            .map(({ goal, area }) => [goal.trim(), area]),
+        ),
         labels,
       });
       saved?.(result);
@@ -68,24 +86,55 @@ function OptionsForm({
       >
         <h2>Training priorities & tracking</h2>
         <div>
-          <h3>Training priorities</h3>
+          <h3>Season focus</h3>
           <small>
-            Your first priority appears in Recovery. Reorder as your goals
-            change.
+            The first priority sets your season focus. Choose an analysis area
+            for each goal or let the app suggest one from the text. Reorder
+            goals to change the emphasis in Overview, Training review and
+            Insights.
           </small>
-          {goals.map((goal, i) => (
-            <div className="option-row" key={i}>
+          {goals.map(({ goal, area }, i) => (
+            <div className="option-row priority-row" key={i}>
               <span>{i + 1}</span>
-              <textarea
-                rows={2}
-                required
-                maxLength={180}
-                value={goal}
-                aria-label={"Priority " + (i + 1)}
-                onChange={(e) =>
-                  setGoals(goals.map((g, j) => (j === i ? e.target.value : g)))
-                }
-              />
+              <div>
+                <textarea
+                  rows={2}
+                  required
+                  maxLength={200}
+                  value={goal}
+                  aria-label={"Priority " + (i + 1)}
+                  onChange={(e) =>
+                    setGoals(
+                      goals.map((g, j) =>
+                        j === i ? { ...g, goal: e.target.value } : g,
+                      ),
+                    )
+                  }
+                />
+                <select
+                  aria-label={"Analysis area for priority " + (i + 1)}
+                  value={area}
+                  onChange={(e) =>
+                    setGoals(
+                      goals.map((g, j) =>
+                        j === i ? { ...g, area: e.target.value } : g,
+                      ),
+                    )
+                  }
+                >
+                  <option value="">
+                    Automatic
+                    {Object.hasOwn(initial.suggestions, goal)
+                      ? " · " + initial.topics[initial.suggestions[goal]]
+                      : " from goal text"}
+                  </option>
+                  {Object.entries(initial.topics).map(([key, title]) => (
+                    <option key={key} value={key}>
+                      {title}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <button
                 type="button"
                 className="icon"
@@ -121,8 +170,8 @@ function OptionsForm({
             className="link mt-3"
             type="button"
 
-            disabled={goals.length >= 30}
-            onClick={() => setGoals([...goals, ""])}
+            disabled={goals.length >= 31}
+            onClick={() => setGoals([...goals, { goal: "", area: "" }])}
           >
             <Plus />
             Add priority
@@ -204,7 +253,7 @@ function OptionsForm({
           </div>
         ))}
         {error && <p role="alert">{error}</p>}
-        <div className="flex justify-end gap-3">
+        <div className="preferences-actions flex justify-end gap-3">
           <button type="button" className="secondary" onClick={dismiss}>
             Cancel
           </button>

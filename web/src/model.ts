@@ -1,7 +1,5 @@
 import type { EditorRequest, Lift } from "./strength";
 export type Profile = {
-  name: string;
-  focus: string;
   ftp: number | null;
   ftpHistory: Record<string, number>;
   cyclingFtp: {

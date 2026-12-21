@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import db, local, recovery, strength
+from . import db, local, priorities, recovery, strength
 from .activities import refresh_analysis
 from .comparison import compare, selected_sessions
 from .cycling import ftp_estimates
@@ -135,7 +135,10 @@ def training_review(end: date | None = None):
     if end and (end > last or end.year < 1990):
         raise HTTPException(422, "Choose a completed date from 1990 onwards")
     with db.connect() as conn:
-        return review(sessions(conn, analysis_profile(conn)), days(conn), end or last)
+        return {
+            **review(sessions(conn, analysis_profile(conn)), days(conn), end or last),
+            "priorities": priorities.current(conn),
+        }
 
 
 @app.get("/api/comparison")

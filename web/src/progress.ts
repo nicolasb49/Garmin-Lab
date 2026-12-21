@@ -33,7 +33,15 @@ export type Benchmark = Change & {
   paceRange?: [number, number];
   series: Observation[];
 };
+export type Priority = { goal: string; area: string };
 export type Progress = {
+  priorities: Priority[];
+  tracking?: {
+    ratedDays: number;
+    zeroDays: number;
+    rehab: number;
+    checkIns: number;
+  };
   previous: Period;
   current: Period;
   changes: Record<string, Change>;
@@ -108,6 +116,35 @@ export function primary(groups: Benchmark[]) {
     pick(performance.filter((g) => g.after > 0)) ??
     performance[0]
   );
+}
+
+function sportRank(sport: string, priorities: Priority[]) {
+  const rank = priorities.findIndex(
+    ({ area }) =>
+      area === sport ||
+      (area === "endurance" && (sport === "cycling" || sport === "running")),
+  );
+  return rank < 0 ? priorities.length : rank;
+}
+
+export function orderedSports(sports: string[], priorities: Priority[]) {
+  return [...sports].sort(
+    (a, b) => sportRank(a, priorities) - sportRank(b, priorities),
+  );
+}
+
+export function featuredSport(sports: string[], data: Progress) {
+  const candidates = sports.flatMap((sport) => {
+    const item = primary(data.sports[sport]);
+    return item?.delta != null ? [{ sport, item }] : [];
+  });
+  return candidates.sort(
+    (a, b) =>
+      sportRank(a.sport, data.priorities) -
+        sportRank(b.sport, data.priorities) ||
+      Math.min(b.item.before, b.item.after) -
+        Math.min(a.item.before, a.item.after),
+  )[0];
 }
 
 export function missingReason(b: Benchmark) {

@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalize, baseQuery, outcomes } from "../src/insight.ts";
+import {
+  normalize,
+  baseQuery,
+  outcomes,
+  initialQuery,
+} from "../src/insight.ts";
 const data = {
   predictors: {
     hrv: {},
@@ -21,6 +26,25 @@ const data = {
   matches: { run: ["road"] },
   tags: ["sprint"],
 };
+test("Explore starts with a well-covered question in the highest available priority", () => {
+  const swim = { ...baseQuery, y: "swimEff" };
+  const run = { ...baseQuery, y: "run" };
+  const inputs = {
+    goals: ["Run", "Swim"],
+    order: ["running", "swimming"],
+    questions: [
+      { topic: "swimming", n: 50, query: swim },
+      { topic: "running", n: 4, query: baseQuery },
+      { topic: "running", n: 12, query: run },
+    ],
+  };
+  assert.equal(initialQuery(inputs), run);
+  assert.equal(
+    initialQuery({ ...inputs, order: ["strength", "swimming", "running"] }),
+    swim,
+  );
+  assert.equal(initialQuery({ ...inputs, goals: [] }), baseQuery);
+});
 test("changing questions keeps the lag chronological and clears hidden filters", () => {
   const q = normalize(data, {
     ...baseQuery,

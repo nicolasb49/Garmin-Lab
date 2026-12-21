@@ -15,6 +15,7 @@ import {
   type View,
 } from "./model";
 import { Blank, BackToOverview } from "./components";
+import { type Priority, orderedSports } from "./progress";
 
 const VolumeChart = lazy(() => import("./VolumeChart"));
 type Change = {
@@ -34,6 +35,7 @@ type Period = {
   hrSeconds: number;
 };
 type ReviewData = {
+  priorities: Priority[];
   previous: Period;
   current: Period;
   changes: Record<string, Change>;
@@ -100,7 +102,13 @@ export function Review({ activities, profile, open, go }: View) {
       </p>
     );
   const { current, previous, weeks, heat, changes } = result;
-  const groups = [...sports, ...(changes.other ? ["other"] : [])];
+  const recoveryFirst = ["health", "recovery", "symptoms"].includes(
+    result.priorities[0]?.area,
+  );
+  const groups = [
+    ...orderedSports(sports, result.priorities),
+    ...(changes.other ? ["other"] : []),
+  ];
   const selectedDay = heat.find((d) => d.day === selected);
   const zones = current.zones.reduce((s, n) => s + n, 0),
     oldZones = previous.zones.reduce((s, n) => s + n, 0);
@@ -109,7 +117,14 @@ export function Review({ activities, profile, open, go }: View) {
     <>
       <BackToOverview />
       <div className="pagehead">
-        <h1>Training review</h1>
+        <div>
+          <h1>Training review</h1>
+          {result.priorities[0] && (
+            <p className="season-goal">
+              Season focus · {result.priorities[0].goal}
+            </p>
+          )}
+        </div>
       </div>
       <div className="panel">
         <div className="review-range">
@@ -363,7 +378,7 @@ export function Review({ activities, profile, open, go }: View) {
                 </div>
               </section>
             </details>
-            <details className="review-detail">
+            <details className="review-detail" open={recoveryFirst}>
               <summary>Intensity and recovery</summary>
               <div className="two review-grid">
                 <section>

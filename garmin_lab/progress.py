@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from statistics import median, quantiles
 
 from . import comparison as match
-from . import strength
+from . import priorities, strength
 from .review import SPORTS, median_change, review
 from .swimming import continuous_sets
 
@@ -150,6 +150,23 @@ def progress(conn, days, end, weeks):
     summary = review(rows, days, end, weeks)
     del summary["heat"]
     split = summary["current"]["from"]
+    summary["priorities"] = priorities.current(conn)
+    if summary["priorities"] and summary["priorities"][0]["area"] in (
+        "health",
+        "symptoms",
+        "recovery",
+    ):
+        # Only count dates with explicit reports. An unlogged day is not a zero.
+        summary["tracking"] = dict(
+            conn.execute(
+                """SELECT COUNT(*) AS ratedDays, COUNT(*) FILTER (WHERE peak=0) AS zeroDays,
+                (SELECT COUNT(*) FROM rehab WHERE day BETWEEN ?1 AND ?2) AS rehab,
+                (SELECT COUNT(*) FROM check_ins WHERE day BETWEEN ?1 AND ?2) AS checkIns
+            FROM (SELECT MAX(level) AS peak FROM observations
+                  WHERE day BETWEEN ?1 AND ?2 GROUP BY day)""",
+                (split, str(end)),
+            ).fetchone()
+        )
     summary["sports"] = {
         sport: trends(match.selected_sessions(conn, sport, start, end), split)
         for sport in SPORTS

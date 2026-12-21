@@ -54,7 +54,7 @@ export function RecoveryHistory({
           <button className="priority-link" onClick={() => manage(true)}>
             <SlidersHorizontal size={14} />
             {priority
-              ? "Priority · " + priority
+              ? "Season focus · " + priority
               : "Training priorities & tracking"}
           </button>
         </div>

@@ -12,7 +12,7 @@ import {
 import { TrackingOptions } from "./TrackingOptions";
 import { useLocalData } from "./useRecovery";
 import {
-  baseQuery,
+  initialQuery,
   evidence,
   minLag,
   normalize,
@@ -376,7 +376,10 @@ function Preferences({
     e.preventDefault();
     start(true);
     try {
-      await api("insights/settings", "PUT", settings);
+      await api("insights/settings", "PUT", {
+        minimum: settings.minimum,
+        coverage: settings.coverage,
+      });
       refresh();
     } catch (e) {
       fail((e as Error).message);
@@ -422,40 +425,25 @@ function Preferences({
           </label>
         </div>
         <div>
-          <h3>Training priorities</h3>
+          <h3>Season focus & training priorities</h3>
           <p>
             Among findings with similar evidence, your first goals come first.
-            Assign an analysis area to each goal.
           </p>
         </div>
         {data.goals.map((goal, i) => (
-          <label className="priority-mapping" key={i}>
-            <span>
+          <div className="priority-mapping" key={i}>
+            <span className="season-goal">
               {i + 1}. {goal}
             </span>
-            <select
-              value={settings.focus[goal]}
-              onChange={(e) =>
-                edit({
-                  ...settings,
-                  focus: { ...settings.focus, [goal]: e.target.value },
-                })
-              }
-            >
-              {Object.entries(data.topics).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
+            <small>{data.topics[settings.focus[goal]]}</small>
+          </div>
         ))}
         <div className="actions">
           <button className="primary" disabled={busy}>
-            Save settings
+            Save evidence requirements
           </button>
           <button type="button" className="link" onClick={() => show(true)}>
-            Edit or reorder goals
+            Edit goals and analysis areas
           </button>
         </div>
         {error && <p role="alert">{error}</p>}
@@ -484,7 +472,7 @@ export default function Insights({
   const [weeks, period] = useState(52),
     [through, end] = useState(""),
     [version, reload] = useState(0),
-    [input, update] = useState(baseQuery);
+    [input, update] = useState<Query>();
   const selected = tabs.some(([id]) => id === tab) ? tab : "";
   const range = "weeks=" + weeks + "&end=" + (through || yesterday);
   const stamp = useMemo(
@@ -510,7 +498,11 @@ export default function Insights({
       <div className="pagehead">
         <div>
           <h1>Insights</h1>
-          <p>Personal observations across training, recovery and symptoms</p>
+          <p className="season-goal">
+            {data?.goals[0]
+              ? "Season focus · " + data.goals[0]
+              : "Personal observations across training, recovery and symptoms"}
+          </p>
         </div>
         <div className="review-range">
           <label>
@@ -561,7 +553,11 @@ export default function Insights({
       ) : context && data ? (
         <div key={range + data.revision}>
           {selected === "explore" ? (
-            <Explore {...context} input={input} update={update} />
+            <Explore
+              {...context}
+              input={input ?? initialQuery(data)}
+              update={update}
+            />
           ) : selected === "settings" ? (
             <Preferences data={data} refresh={refresh} />
           ) : (

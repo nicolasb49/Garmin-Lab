@@ -6,17 +6,10 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import Field, StrictBool
 
-from . import db
+from . import db, priorities
 from .planning import Input
 
 router = APIRouter(prefix="/api/recovery")
-DEFAULT_GOALS = [
-    "Reduce existing symptoms and return to injury-free training",
-    "Improve strength and build muscle",
-    "Improve swimming performance",
-    "Improve cycling and running performance",
-    "Return to football",
-]
 Identifier = Annotated[int, Field(strict=True, gt=0)]
 Rating = Annotated[int, Field(strict=True, ge=1, le=5)]
 
@@ -29,9 +22,11 @@ class Label(Input):
 
 
 class Preferences(Input):
-    goals: list[Annotated[str, Field(min_length=1, max_length=180)]] = Field(
-        max_length=30
+    # Allow a full legacy list of 30 goals plus the previous 200-character season focus.
+    goals: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
+        max_length=31
     )
+    focus: dict[str, str] | None = Field(default=None, max_length=31)
     labels: list[Label] = Field(max_length=200)
 
 
@@ -74,15 +69,23 @@ def labels(conn):
 
 def preferences(conn):
     return {
-        "goals": db.get(conn, "recovery_goals", DEFAULT_GOALS),
+        "goals": priorities.goals(conn),
         "labels": labels(conn),
     }
 
 
 @router.get("/preferences")
-def get_preferences():
+def get_preferences(editor: bool = False):
     with db.connect() as conn:
-        return preferences(conn)
+        conn.execute("BEGIN")
+        result = preferences(conn)
+        if editor:
+            result.update(
+                topics=priorities.FOCUS,
+                focus=db.get(conn, "insight_settings", {}).get("focus", {}),
+                suggestions=priorities.resolve(result["goals"], {}),
+            )
+        return result
 
 
 @router.put("/preferences")
@@ -97,6 +100,19 @@ def set_preferences(data: Preferences):
             )
         if len({(i.kind, i.name.casefold()) for i in data.labels}) != len(data.labels):
             raise HTTPException(422, "Use a different name for each region or symptom")
+        if len(set(data.goals)) != len(data.goals):
+            raise HTTPException(422, "Use a different name for each priority")
+        settings = db.get(conn, "insight_settings", {})
+        overrides = data.focus
+        if overrides is None:
+            overrides = {
+                g: k for g, k in settings.get("focus", {}).items() if g in data.goals
+            }
+        if any(
+            g not in data.goals or k not in priorities.FOCUS
+            for g, k in overrides.items()
+        ):
+            raise HTTPException(422, "Choose an analysis area for a current goal.")
         # Give existing IDs temporary names so two labels can safely swap names.
         conn.execute("UPDATE recovery_labels SET name=printf('%064d',id)")
         for item in data.labels:
@@ -106,6 +122,7 @@ def set_preferences(data: Preferences):
                 (item.id, item.kind, item.name, item.active),
             )
         db.put(conn, "recovery_goals", data.goals)
+        db.put(conn, "insight_settings", {**settings, "focus": overrides})
         return preferences(conn)
 
 

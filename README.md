@@ -28,9 +28,19 @@ You can plan, log strength and write journal entries without a key. To replace a
 | Symptoms | Record symptoms by date, including on rest days. Choose an entry from the last 28 days to edit it or open **Recovery trends** for a longer view. |
 | Insights | Review up to three personal findings, inspect the dates behind them, or compare two measures under matching conditions. **Evidence & goals** sets minimum coverage and personal priorities. |
 | Swimming, Cycling, Running and Strength | Start with **Progress** for a trend and training volume. Select a point to find its session. **Compare efforts** shows the individual observations and matching rules. **Weekly stats** includes calendar-week averages, totals and heart rate zones. **All activities** opens the full log for that sport. |
-| Settings | Configure training priorities, body regions and symptom choices. Edit name, focus, optional cycling FTP override in watts and five HR zone floors. Follow the automatic estimates to cycling or swimming progress. Run a sync or expand the coverage, gap and feed details. |
+| Settings | Set the season focus by reordering training priorities. Edit analysis areas, body regions and symptom choices. Set an optional cycling FTP override and five HR zone floors. Follow automatic estimates to cycling or swimming progress. Run a sync or expand the coverage, gap and feed details. |
 
 The calendar displays plans separately from completed sessions. A scheduled workout never counts as completed training. Sport and threshold settings affect local calculations only. The application does not send workouts, notes or profile changes to Garmin.
+
+### Season focus
+
+Open **Settings → Training priorities & tracking**. Your first priority is the season focus. Use the arrows to reorder goals. For each goal, choose an analysis area or keep **Automatic** for a suggestion based on English or German wording. A manual selection stays with the goal when you rename or move it. **Save preferences** updates the list across the app. You can also edit it from **Recovery** and **Insights → Evidence & goals**.
+
+- **Overview** and **Training review** list sports in priority order. The sport headline uses the highest-priority sport with enough matching days. Coverage breaks ties. With an empty list, coverage decides the headline.
+- For a symptom or recovery focus, **Overview** puts recovery and training volume first. The summary uses the recent half of the selected period. It counts only dates with recorded symptom ratings when reporting days with all ratings at zero. It can also show logged rehab sessions and the recovery measure with the most paired readings that meets the coverage requirement. **Training review** opens the intensity and recovery section. A football focus shows a count of recent football and soccer sessions.
+- **Insights** uses the order to rank findings within the same evidence category and to suggest a starting question in **Explore**. Priorities leave the measured values and evidence requirements unchanged.
+
+On upgrade, an existing season focus moves to the top once. If it already matches a goal, that goal moves up with its assigned area. The old display name is removed. Training thresholds and previous goals are preserved.
 
 ### Personal insights
 
@@ -47,7 +57,7 @@ The calendar displays plans separately from completed sessions. A scheduled work
 3. **Symptoms → Daily update** lets you add or edit just the symptoms for the chosen day. Select **Add symptom**, choose a region, type and intensity, add an optional note and select **Save symptoms**. These entries also appear in the daily check-in. Editing them here leaves wellbeing, fatigue and check-in notes unchanged. You can record symptoms without logging any training.
 4. **Log rehab** from Recovery. Select physiotherapy, rehab exercises, mobility or another recovery intervention. Minutes and notes are optional. Open an entry in **Rehabilitation history** to read, edit or delete it. Rehab entries do not add training time or load.
 
-Open **Settings → Training priorities & tracking** or select the priority below the Recovery heading. Edit, add, remove and reorder goals. The first is displayed in Recovery. Priorities never change calculations. **Manage choices** also opens the controls for regions and symptoms. Renaming a label renames it throughout history. Deactivation hides it from new observations and keeps existing entries accessible. Create a new choice when its meaning changes.
+Open **Settings → Training priorities & tracking** or select the season focus below the Recovery heading. **Manage choices** also opens the controls for regions and symptoms. Renaming a label renames it throughout history. Deactivation hides it from new observations and keeps existing entries accessible. Create a new choice when its meaning changes.
 
 #### Reading the charts
 
@@ -106,7 +116,7 @@ The backend runs one sync at startup and every hour while the application is ope
 
 - **Performance by sport** shows one benchmark per discipline. Repeated efforts on the same date contribute one daily median. Latest shows the last matching day. Comparing the medians of both halves requires five distinct days per half for swim pace and three for other measures. The line in **Progress** takes the median of that many consecutive matching days. For running, cycling and strength, performance changes under 1% are labelled stable as a display convention.
 - **Swimming** defaults to pool pace for the same set distance, stroke, pool length and prior rest band. **Stroke count** optionally narrows the comparison. Similar stroke counts can occur with different equipment and effort. The headline describes recent pace, and the row shows both medians without a performance rating. The swim pace sparkline uses the same five-day median as the chart.
-- With enough data, running and cycling favour similar heart rates and strength favours identical rep counts. Within each measure, coverage across both halves, total matching days and recency take priority. The headline uses the best represented of those benchmarks. A personal record or an especially large gain gets no extra weight. If coverage is thin, the latest reading and the missing evidence remain visible.
+- With enough data, running and cycling favour similar heart rates and strength favours identical rep counts. Within each measure, coverage across both halves, total matching days and recency take priority. [Season focus](#season-focus) determines which eligible benchmark appears first. A personal record or an especially large gain gets no extra weight. If coverage is thin, the latest reading and the missing evidence remain visible.
 - **Training volume** includes completed sessions only. Choose time or training days on Overview. A sport also offers distance or strength volume when applicable. Missing dates or measurements suppress the change in totals. **Endurance** tracks the longest daily run or ride by type, or longest uninterrupted freestyle set by pool length. This describes recorded workload. A longer session alone cannot establish improved fitness.
 - **Recovery** pairs each reading with the same weekday one half-period earlier. Both averages use those pairs. A change requires at least 75% of possible pairs. Sparklines show weekly averages with at least four readings per week. Open **View trends** for individual days.
 - **Cycling → Estimated FTP** shows your 90-day estimate and its history. Open any point to inspect the ride that set that value. Choose **Show full history** to include earlier dates outside the selected period.

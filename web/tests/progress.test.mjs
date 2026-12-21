@@ -4,6 +4,8 @@ import {
   direction,
   missingReason,
   primary,
+  orderedSports,
+  featuredSport,
   volumeSeries,
   weeklyReadings,
 } from "../src/progress.ts";
@@ -20,6 +22,38 @@ const swim = {
 const effort = { ...swim, metric: "efficiency", percent: 2, delta: 2 };
 const longer = { ...swim, metric: "endurance", unit: "distance", percent: 25 };
 const missing = { ...effort, delta: null, percent: null, after: 0 };
+
+test("goals prioritise eligible sports without manufacturing a trend", () => {
+  const sports = ["swimming", "running", "cycling", "strength"];
+  const data = {
+    sports: {
+      swimming: [swim],
+      running: [{ ...swim, unit: "pace", before: 12, after: 11 }],
+      cycling: [
+        { ...swim, metric: "power", unit: "watts", before: 6, after: 6 },
+      ],
+      strength: [{ ...missing, metric: "load", unit: "kg" }],
+    },
+    priorities: [{ area: "strength" }, { area: "swimming" }],
+  };
+  assert.deepEqual(orderedSports(sports, data.priorities), [
+    "strength",
+    "swimming",
+    "running",
+    "cycling",
+  ]);
+  assert.equal(featuredSport(sports, data).sport, "swimming");
+  data.priorities = [{ area: "cycling" }];
+  assert.equal(featuredSport(sports, data).sport, "cycling");
+  data.priorities = [{ area: "endurance" }];
+  assert.equal(featuredSport(sports, data).sport, "running");
+  assert.deepEqual(orderedSports(sports, []), sports);
+  assert.equal(
+    featuredSport(sports, { ...data, priorities: [] }).sport,
+    "running",
+  );
+  assert.equal(featuredSport(["strength"], data), undefined);
+});
 
 test("swim pace stays descriptive even at similar stroke counts", () => {
   assert.equal(direction(swim), "neutral");

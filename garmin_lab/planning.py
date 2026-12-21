@@ -16,8 +16,6 @@ class Input(BaseModel):
 
 
 class Profile(Input):
-    name: str = Field(default="", max_length=60)
-    focus: str = Field(default="", max_length=200)
     ftp: int | None = Field(default=None, gt=0, le=2000)
     zones: list[Annotated[int, Field(ge=30, le=240)]] = Field(
         default_factory=list, max_length=5
@@ -36,7 +34,8 @@ class Profile(Input):
 
 def analysis_profile(conn):
     """Compute thresholds on read so syncs and reimports replace any old manual CSS."""
-    profile = {**Profile().model_dump(), **db.get(conn, "profile", {})}
+    stored = db.get(conn, "profile", {})
+    profile = {k: stored.get(k, v) for k, v in Profile().model_dump().items()}
     profile["ftpHistory"] = db.get(conn, "ftp_history", {})
     profile["css"], profile["cssSamples"] = critical_swim_speed(conn)
     return profile

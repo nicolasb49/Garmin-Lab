@@ -92,6 +92,35 @@
 .tracking-options h3 {
   margin: 0 0 6px;
 }
+.priority-row {
+  padding-block: 6px;
+}
+.priority-row > div {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 5px;
+}
+.priority-row select {
+  font-size: 12px;
+  min-height: 32px;
+  padding: 5px 8px;
+  color: var(--dim);
+}
+.priority-row:first-of-type > span {
+  font-weight: 700;
+  color: var(--accent);
+}
+.season-goal {
+  overflow-wrap: anywhere;
+}
+.tracking-options .preferences-actions {
+  position: sticky;
+  bottom: -1px;
+  padding-block: 12px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
 .tracking-options .option-row input:not([type="checkbox"]) {
   font-size: 13px;
 }

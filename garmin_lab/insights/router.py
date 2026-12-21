@@ -6,8 +6,8 @@ from threading import RLock
 from fastapi import APIRouter, HTTPException
 from fastapi import Query as Param
 
-from .. import db, recovery
-from .catalog import FOCUS, Query, Settings, describe, priorities
+from .. import db, priorities
+from .catalog import Query, Settings, describe
 from .data import DAY, prepare
 from .engine import evaluate, screen, summarize
 
@@ -25,7 +25,7 @@ def snapshot(end, weeks):
         conn.execute("BEGIN")
         stamp = conn.execute("SELECT stamp FROM insight_revision").fetchone()[0]
         settings = Settings.model_validate(db.get(conn, "insight_settings", {}))
-        goals = db.get(conn, "recovery_goals", recovery.DEFAULT_GOALS)
+        goals = priorities.goals(conn)
         key = (db.DATABASE, stamp, start, end)
         if _cache.get("key") != key:
             data = prepare(conn, start, end)
@@ -52,13 +52,14 @@ def period(data, stamp):
 @router.get("")
 def overview(weeks: int = 52, end: date | None = None):
     data, stamp, settings, goals = snapshot(end, weeks)
-    focus, order = priorities(goals, settings)
+    focus = priorities.resolve(goals, settings.focus)
+    order = priorities.topic_order(focus)
     return {
         **period(data, stamp),
         **summarize(screened(data, settings), order),
         **describe(data),
         "settings": {**settings.model_dump(), "focus": focus},
-        "topics": FOCUS,
+        "topics": priorities.FOCUS,
         "goals": goals,
         "order": order,
     }
@@ -94,9 +95,13 @@ def explore(query: Query, weeks: int = 52, end: date | None = None):
 @router.put("/settings")
 def save_settings(settings: Settings):
     with db.connect() as conn:
-        goals = db.get(conn, "recovery_goals", recovery.DEFAULT_GOALS)
+        conn.execute("BEGIN IMMEDIATE")
+        goals = priorities.goals(conn)
+        if "focus" not in settings.model_fields_set:
+            stored = db.get(conn, "insight_settings", {}).get("focus", {})
+            settings.focus = {g: stored[g] for g in goals if g in stored}
         if any(
-            goal not in goals or key not in FOCUS
+            goal not in goals or key not in priorities.FOCUS
             for goal, key in settings.focus.items()
         ):
             raise HTTPException(422, "Choose an analysis area for a current goal.")

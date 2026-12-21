@@ -102,6 +102,20 @@ export const baseQuery: Query = {
   tag: "",
 };
 
+// Start with paired observations in the first relevant area, regardless of effect size.
+export function initialQuery(data: Overview) {
+  if (!data.goals.length) return baseQuery;
+  for (const topic of data.order) {
+    const candidate = data.questions
+      .filter((q) => q.topic === topic && q.n > 0)
+      .sort((a, b) => b.n - a.n)[0];
+    if (candidate) return candidate.query;
+  }
+  return (
+    data.questions.find((q) => q.topic === data.order[0])?.query ?? baseQuery
+  );
+}
+
 export function outcomes(data: Overview, x: string) {
   return Object.entries(data.outcomes).filter(
     ([key, m]) =>

@@ -35,8 +35,11 @@
   align-items: center;
   margin: auto 0;
 }
-.insights .form label.priority-mapping {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 260px);
+.insights .form .priority-mapping {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 210px);
   align-items: center;
 }
 .insights .form fieldset {
@@ -204,7 +207,7 @@
     padding-inline: 7px;
   }
   .insights .formgrid,
-  .insights .form label.priority-mapping {
+  .insights .form .priority-mapping {
     grid-template-columns: minmax(0, 1fr);
   }
   .insights .actions {
