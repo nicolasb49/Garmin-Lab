@@ -11,7 +11,7 @@ from pydantic import Field, StrictBool, model_validator
 
 from . import db
 from .planning import Input
-from .strength import exercise_key, recorded_exercises
+from .strength import exercise_key, missing_set_log, recorded_exercises
 
 router = APIRouter(prefix="/api")
 Rating = Annotated[float, Field(strict=True, ge=1, le=10)]
@@ -119,7 +119,10 @@ def write_journal(sid: str, data: Journal):
 def exercises(row):
     if row["exercises"]:
         return json.loads(row["exercises"])
-    return recorded_exercises(json.loads(row["laps"]))
+    laps = json.loads(row["laps"])
+    if missing_set_log(laps, row["reported"]):
+        return []
+    return recorded_exercises(laps)
 
 
 def reusable(movements, *, keep_notes=False):
@@ -146,7 +149,7 @@ def library():
         ]
         workouts = []
         for row in conn.execute("""
-            SELECT id,name,start,origin,exercises,laps FROM training_sessions
+            SELECT id,name,start,origin,exercises,laps,json_extract(stats,'$.sets') AS reported FROM training_sessions
             WHERE sport='strength' ORDER BY start DESC
         """):
             movements = exercises(row)
@@ -198,7 +201,8 @@ def delete_template(template_id: int):
 def read_sets(sid: str):
     with db.connect() as conn:
         row = conn.execute(
-            "SELECT exercises,laps,origin FROM training_sessions WHERE id=? AND sport='strength'",
+            """SELECT exercises,laps,origin,json_extract(stats,'$.sets') AS reported
+                FROM training_sessions WHERE id=? AND sport='strength'""",
             (sid,),
         ).fetchone()
         if not row:

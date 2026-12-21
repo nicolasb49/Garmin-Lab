@@ -11,7 +11,13 @@ import numpy as np
 
 from .efficiency import half_comparison, steady_blocks
 from .review import median_change
-from .strength import estimated_max, exercise_key, external_volume, working_sets
+from .strength import (
+    estimated_max,
+    exercise_key,
+    external_volume,
+    missing_set_log,
+    working_sets,
+)
 from .swimming import continuous_sets
 
 
@@ -258,7 +264,7 @@ def summarize(rows, unit, split=None):
 
 def selected_sessions(conn, sport, start, end):
     for r in conn.execute(
-        """SELECT id,name,start,sport,distance,duration,stats,laps,exercises,
+        """SELECT id,start,sport,distance,duration,stats,laps,exercises,
             CASE WHEN sport IN ('running','cycling') THEN series END AS series FROM training_sessions
             WHERE sport=? AND start>=? AND start<? ORDER BY start,id""",
         (sport, str(start), str(end + timedelta(days=1))),
@@ -269,6 +275,12 @@ def selected_sessions(conn, sport, start, end):
         row["laps"] = (
             working_sets(json.loads(local)) if local else json.loads(row["laps"])
         )
+        if (
+            sport == "strength"
+            and not local
+            and missing_set_log(row["laps"], row.get("sets"))
+        ):
+            row["laps"] = []
         blob = row.pop("series")
         if sport in ("running", "cycling"):
             row["samples"] = json.loads(zlib.decompress(blob)) if blob else []

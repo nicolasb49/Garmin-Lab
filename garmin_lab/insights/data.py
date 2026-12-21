@@ -87,6 +87,8 @@ def session(row, profile):
     complete = False
     if sport == "strength":
         strength.summary(local, row["laps"], stats)
+        if stats.get("needsSets"):
+            laps = []
         sets = [s for s in laps if s["kind"] == "set" and s["type"] == "active"]
         lifts = {
             strength.exercise_key(s["exercise"]) for s in sets if s.get("exercise")

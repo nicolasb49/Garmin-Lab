@@ -293,6 +293,9 @@ export function ActivityTable({
                             })}{" "}
                       · {a.start.slice(11, 16)}
                     </small>
+                    {a.needsSets && (
+                      <small className="local-source">Sets not logged</small>
+                    )}
                     {a.origin !== "garmin" && (
                       <small className="local-source">{originLabel(a)}</small>
                     )}

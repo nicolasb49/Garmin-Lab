@@ -21,7 +21,7 @@ export function ftpTimeline(
         r.sport === "cycling" && r.start >= from && r.start.slice(0, 10) <= to,
     )
     .sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
-  const tests = eligible.filter((r) => r.rampFtp != null);
+  const unpowered = eligible.filter((r) => r.noPower).length;
   const efforts = eligible.filter(
     (r) => r.power20 != null && r.ftpEstimate != null,
   );
@@ -39,5 +39,5 @@ export function ftpTimeline(
     points.push({ x, watts: ride.ftpEstimate!, source });
     expires = Date.parse(source.start.slice(0, 10)) + windowDays * 86400000;
   }
-  return { efforts, tests, points };
+  return { efforts, points, unpowered, total: eligible.length };
 }

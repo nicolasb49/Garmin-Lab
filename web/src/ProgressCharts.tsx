@@ -133,7 +133,10 @@ export function TrainingVolume({
           ...(sport === "swimming" ? ["activeTime" as const] : []),
           "trainingDays",
         ];
-  const [chosen, setChosen] = useState<VolumeKey>(choices[0]);
+  const missingSets = sport === "strength" && rows?.some((a) => a.needsSets);
+  const [chosen, setChosen] = useState<VolumeKey>(
+    missingSets ? "time" : choices[0],
+  );
   const result = volumeSeries(data, chosen, rows);
   const stacked = !sport && chosen === "time";
   const series = stacked

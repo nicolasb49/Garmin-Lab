@@ -2,7 +2,6 @@
 
 from collections import deque
 from datetime import date, timedelta
-from re import fullmatch
 
 from .comparison import best_power, selected_sessions, streams
 
@@ -10,29 +9,20 @@ WINDOW_DAYS = 90
 
 
 def effort(ride):
-    """Use one uninterrupted effort. Only a labelled Zwift ramp may use a minute."""
+    """Only time-weighted watts over a continuous 20-minute interval qualify."""
     if ride.get("unlocatedPause"):
         return {}
-    name = " ".join(ride["name"].casefold().split())
-    ramp = fullmatch(r"zwift *[-–—:] *(ftp )?ramp test( lite)?", name)
-    seconds = 60 if ramp else 1200
     best = max(
         (
             point
             for fragment in streams(ride["samples"])
-            if (point := best_power(fragment, seconds)) is not None
+            if (point := best_power(fragment, 1200)) is not None
         ),
         key=lambda point: point["value"],
         default=None,
     )
     if best is None:
         return {}
-    if ramp:
-        return {
-            "rampFtp": best["value"] * 0.75,
-            "rampPower": best["value"],
-            "rampOffset": best["offset"],
-        }
     return {"power20": best["value"], "power20Offset": best["offset"]}
 
 
@@ -56,6 +46,11 @@ def ftp_estimates(conn, through):
 
     for ride in selected_sessions(conn, "cycling", date.min, through):
         day = date.fromisoformat(ride["start"][:10])
+        if ride.get("power") is None and not any(
+            sample.get("power") is not None for sample in ride["samples"]
+        ):
+            rides[ride["id"]] = {"noPower": True}
+            continue
         measurement = effort(ride)
         if watts := measurement.get("power20"):
             while peaks and peaks[-1][2] <= watts:

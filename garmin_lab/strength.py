@@ -8,6 +8,18 @@ def exercise_key(name):
     return " ".join(name.replace("_", " ").split()).casefold()
 
 
+def missing_set_log(laps, reported=None):
+    """Distinguish a Garmin placeholder from a real single working set."""
+    active = [s for s in laps if s["kind"] == "set" and s["type"] == "active"]
+    if not active:
+        return reported == 1
+    return (
+        len(active) == 1
+        and reported in (None, 1)
+        and not (active[0].get("exercise") and active[0].get("reps"))
+    )
+
+
 def recorded_exercises(laps):
     """Keep unknown sets editable without guessing a movement or body weight."""
     active = (s for s in laps if s["kind"] == "set" and s["type"] == "active")
@@ -44,7 +56,13 @@ def summary(local, laps, stats):
         sets = working_sets(json.loads(local))
         stats.update(sets=len(sets), reps=sum(s["reps"] for s in sets))
     else:
-        sets = working_sets(recorded_exercises(json.loads(laps)))
+        recorded = json.loads(laps)
+        if missing_set_log(recorded, stats.get("sets")):
+            stats["needsSets"] = True
+            for key in ("sets", "reps", "volume"):
+                stats.pop(key, None)
+            return
+        sets = working_sets(recorded_exercises(recorded))
         if not sets:
             return
         stats.setdefault("sets", len(sets))

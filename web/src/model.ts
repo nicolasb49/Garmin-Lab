@@ -77,9 +77,8 @@ export type Activity = {
   ftpSourceId?: string;
   power20?: number;
   power20Offset?: number;
-  rampFtp?: number;
-  rampPower?: number;
-  rampOffset?: number;
+  noPower?: boolean;
+  needsSets?: boolean;
   np?: number;
   calories?: number;
   trainingEffect?: number;

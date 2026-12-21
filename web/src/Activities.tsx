@@ -186,7 +186,6 @@ const details: Record<string, (a: Activity) => string> = {
   "External volume": (a) => num(a.volume, " kg·reps", 1),
   "Best 20 min": (a) => num(a.power20, " W", 1),
   "FTP estimate · at ride": (a) => num(a.ftpEstimate, " W"),
-  "Ramp estimate": (a) => num(a.rampFtp, " W"),
   "Power / FTP": (a) =>
     a.ftpReference == null
       ? "—"
@@ -322,6 +321,12 @@ export function Details({
           ))}
         </div>
       )}
+      {rows[active].noPower && (
+        <p>
+          No power data recorded. This ride counts towards training volume and
+          is excluded from FTP and power comparisons.
+        </p>
+      )}
       {rows[active].sport === "strength" && (
         <StrengthDetails
           key={rows[active].id}
@@ -357,7 +362,7 @@ export function Details({
       {rows[active].origin !== "manual" && (
         <details onToggle={(e) => setRecording(e.currentTarget.open)}>
           <summary>
-            {rows[active].origin === "enriched"
+            {rows[active].origin === "enriched" || rows[active].needsSets
               ? "Original Garmin recording and intervals"
               : "Recording and intervals"}
           </summary>

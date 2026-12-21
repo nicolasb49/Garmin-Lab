@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { dateText, num, type View } from "./model";
+import { dateText, duration, num, type View } from "./model";
 import { Blank } from "./components";
 import {
   type Benchmark,
@@ -175,6 +175,47 @@ function Records({
   );
 }
 
+function MissingSets({ view }: { view: View }) {
+  const pending = view.activities.filter((a) => a.needsSets);
+  if (!pending.length) return null;
+  return (
+    <section className="panel missing-sets">
+      <details>
+        <summary>
+          Sets not logged · {pending.length}{" "}
+          {pending.length === 1 ? "workout" : "workouts"} · All time
+        </summary>
+        <p>
+          These Garmin recordings have one incomplete set. They count towards
+          time and frequency. Add exercises to the original workout to include
+          sets, reps and volume.
+        </p>
+        <div className="set-queue">
+          {pending.map((a) => (
+            <div key={a.id}>
+              <button className="set-session" onClick={() => view.open([a])}>
+                <b>
+                  {dateText(a.start, { dateStyle: "medium" })} ·{" "}
+                  {a.start.slice(11, 16)}
+                </b>
+                <small>
+                  {a.name} · {duration(a.duration)}
+                </small>
+              </button>
+              <button
+                className="link"
+                onClick={() => view.logStrength({ target: a })}
+              >
+                Log exercises <ArrowRight />
+              </button>
+            </div>
+          ))}
+        </div>
+      </details>
+    </section>
+  );
+}
+
 export type Selection = {
   exercise?: string;
   metric?: string;
@@ -239,6 +280,7 @@ export function SportProgress({
   const reset = () => update(base);
   return (
     <>
+      {strength && <MissingSets view={view} />}
       <div className="progress-grid">
         <section className="panel benchmark">
           <div className="section-title">

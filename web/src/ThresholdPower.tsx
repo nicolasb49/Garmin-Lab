@@ -109,19 +109,18 @@ export function ThresholdPower({ view, data }: { view: View; data: Progress }) {
   const source = activities.find((a) => a.id === ftpSourceId);
   const from = all ? "" : data.previous.from,
     to = data.current.to;
-  const { efforts, tests, points } = ftpTimeline(
+  const { efforts, points, unpowered, total } = ftpTimeline(
     activities,
     windowDays,
     from,
     to,
   );
-  const test = tests.at(-1);
   const manual = Object.entries(profile.ftpHistory)
     .filter(([day]) => day >= from && day <= to)
     .sort();
   const before =
     activities.some(
-      (a) => a.start < data.previous.from && (a.power20 || a.rampFtp),
+      (a) => a.start < data.previous.from && a.sport === "cycling",
     ) ||
     Object.keys(profile.ftpHistory).some((day) => day < data.previous.from);
   return (
@@ -155,9 +154,8 @@ export function ThresholdPower({ view, data }: { view: View; data: Progress }) {
               {watts(points[0].watts)} → {watts(points.at(-1)?.watts)} ·{" "}
             </b>
           )}
-          {efforts.length}{" "}
-          {efforts.length === 1 ? "qualifying ride" : "qualifying rides"} ·{" "}
-          {fullDate(efforts[0].start)}
+          {efforts.length} of {total} {total === 1 ? "ride" : "rides"} qualified
+          · {fullDate(efforts[0].start)}
           {points.length > 1
             ? " – " +
               fullDate(efforts.at(-1)!.start) +
@@ -172,18 +170,21 @@ export function ThresholdPower({ view, data }: { view: View; data: Progress }) {
         {windowDays} days including that ride. It can be low without an all-out
         effort or fall when a peak leaves the window.
       </p>
-      {test && (
+      {unpowered > 0 && (
         <div className="ftp-reference">
           <div>
-            <b>Zwift ramp test · {watts(test.rampFtp)}</b>
+            <b>
+              {unpowered} {unpowered === 1 ? "ride" : "rides"} without power
+              data
+            </b>
             <small>
-              Separate estimate · 75% of the best minute (
-              {num(test.rampPower, " W", 1)})
+              Time, distance and heart rate still count where recorded. These
+              rides have no effect on FTP.
             </small>
           </div>
-          <button className="link" onClick={() => open([test])}>
-            {fullDate(test.start)} <ArrowUpRight />
-          </button>
+          <a className="link" href="#activities/cycling">
+            View rides <ArrowRight />
+          </a>
         </div>
       )}
       <div className="ftp-reference">
@@ -199,35 +200,31 @@ export function ThresholdPower({ view, data }: { view: View; data: Progress }) {
           Settings <ArrowRight />
         </a>
       </div>
-      {(efforts.length > 0 || tests.length > 0 || manual.length > 0) && (
+      {(efforts.length > 0 || manual.length > 0) && (
         <details>
           <summary>Source rides and manual entries</summary>
           <small>
             20-minute efforts include recorded zeros. Pauses, missing power and
-            gaps over 10 seconds break an effort. A ramp test is identified by
-            its Zwift title and calculated separately. Test completion cannot be
-            verified.
+            gaps over 10 seconds break an effort. Speed and heart rate never
+            substitute for power measurements.
           </small>
-          {[...efforts, ...tests]
-            .sort((a, b) => b.start.localeCompare(a.start))
-            .map((ride) => (
-              <button
-                className="ftp-evidence"
-                key={ride.id}
-                onClick={() => open([ride])}
-              >
-                <span>
-                  {fullDate(ride.start)} · {ride.start.slice(11, 16)}
-                  <small>
-                    {ride.rampFtp ? "Ramp · 1 min" : "20 min"} at{" "}
-                    {clock(ride.rampOffset ?? ride.power20Offset)} ·{" "}
-                    {num(ride.rampPower ?? ride.power20, " W", 1)}
-                  </small>
-                </span>
-                <b>{watts(ride.rampFtp ?? ride.ftpEstimate)}</b>
-                <ArrowUpRight size={16} />
-              </button>
-            ))}
+          {[...efforts].reverse().map((ride) => (
+            <button
+              className="ftp-evidence"
+              key={ride.id}
+              onClick={() => open([ride])}
+            >
+              <span>
+                {fullDate(ride.start)} · {ride.start.slice(11, 16)}
+                <small>
+                  20 min at {clock(ride.power20Offset)} ·{" "}
+                  {num(ride.power20, " W", 1)}
+                </small>
+              </span>
+              <b>{watts(ride.ftpEstimate)}</b>
+              <ArrowUpRight size={16} />
+            </button>
+          ))}
           {manual.length > 0 && (
             <dl>
               {manual.map(([day, w]) => (

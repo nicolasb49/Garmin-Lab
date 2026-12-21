@@ -98,19 +98,44 @@ def test_backfill_same_day_and_reimport_change_only_the_supported_dates():
         assert rides["2"]["ftpSourceId"] == "3"
 
 
-def test_ramp_test_is_separate_and_never_inferred_from_a_short_effort():
+def test_only_twenty_minutes_qualify_regardless_of_title():
     end = date.today()
-    ramp = samples(120, 600) + [{"t": t, "power": 320} for t in range(605, 666, 5)]
     with db.connect() as conn:
-        add(conn, 1, str(end), ramp, name="Zwift - FTP Ramp Test")
-        add(conn, 2, str(end), ramp, name="Short sprint")
-        add(conn, 3, str(end), samples(500, 1200), name="Zwift - Ramp Test Lite")
+        add(conn, 1, str(end), samples(320, 600), name="Zwift - FTP Ramp Test")
         current, rides = ftp_estimates(conn, end)
-        assert "ftpEstimate" not in current
-        assert rides["1"]["rampPower"] == 320
-        assert rides["1"]["rampFtp"] == 240
-        assert not rides["2"]
-        assert "power20" not in rides["3"]
+        assert current == {"windowDays": 90}
+        assert not rides["1"]
+        add(conn, 2, str(end), samples(200), name="Zwift - Ramp Test Lite")
+        current, rides = ftp_estimates(conn, end)
+        assert current["ftpEstimate"] == 190
+        assert rides["2"]["power20"] == 200
+
+
+def test_outdoor_ride_without_watts_is_training_but_not_ftp_evidence():
+    end = date.today()
+    with db.connect() as conn:
+        add(conn, 1, str(end - timedelta(days=1)), samples(210), power=210)
+        add(
+            conn,
+            2,
+            str(end),
+            [{"t": t, "hr": 150, "distance": t * 10} for t in range(0, 1801, 5)],
+            variant="road_biking",
+            hr=150,
+        )
+    result = log()
+    outdoor, powered = result["activities"]
+    assert outdoor["noPower"]
+    assert (
+        outdoor["hr"] == 150
+        and outdoor["duration"] == 1800
+        and outdoor["distance"] == 12000
+    )
+    assert all(
+        k not in outdoor for k in ("power20", "ftpEstimate", "ftpPct", "ftpSourceId")
+    )
+    assert result["profile"]["cyclingFtp"]["ftpSourceId"] == powered["id"]
+    assert result["profile"]["cyclingFtp"]["ftpEstimate"] == pytest.approx(199.5)
 
 
 def test_log_and_profile_keep_manual_override_separate_from_historical_estimates():

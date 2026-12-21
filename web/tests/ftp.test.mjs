@@ -14,7 +14,12 @@ const ride = (id, start, power, source) => ({
 test("FTP chart keeps the source even outside the range and includes only effort days", () => {
   const peak = ride("1", "2026-01-03", 220);
   const easy = ride("2", "2026-01-07", 180, peak);
-  const ramp = { id: "3", start: "2026-01-10", sport: "cycling", rampFtp: 255 };
+  const outdoor = {
+    id: "3",
+    start: "2026-01-10",
+    sport: "cycling",
+    noPower: true,
+  };
   const other = {
     id: "4",
     start: "2026-01-09",
@@ -22,12 +27,13 @@ test("FTP chart keeps the source even outside the range and includes only effort
     ftpEstimate: 209,
   };
   const result = ftpTimeline(
-    [other, easy, ramp, peak],
+    [other, easy, outdoor, peak],
     90,
     "2026-01-04",
     "2026-01-10",
   );
-  assert.deepEqual(result.tests, [ramp]);
+  assert.equal(result.unpowered, 1);
+  assert.equal(result.total, 3);
   assert.deepEqual(result.efforts, [easy]);
   assert.equal(result.points.length, 1);
   assert.equal(result.points[0].watts, 209);

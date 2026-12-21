@@ -40,7 +40,7 @@ export function StrengthDetails({
       ? "Use this Garmin recording’s time and name? Your sets and journal will move to the recording and the manual session will be removed."
       : manual
         ? "Delete this manual workout and its journal?"
-        : "Remove your local exercise entries and restore Garmin set totals? The journal will stay.";
+        : "Remove your local exercise entries and restore the original Garmin data? The journal will stay.";
     if (!confirm(prompt)) return;
     setBusy(true);
     setError("");
@@ -90,8 +90,9 @@ export function StrengthDetails({
       </div>
       {exercises?.length === 0 && (
         <p>
-          Add your exercises here to keep one session with Garmin’s time and
-          heart rate.
+          {activity.needsSets
+            ? "Garmin saved a single incomplete set. This workout counts towards time and frequency. Add the exercises to include sets, reps and volume."
+            : "Add your exercises here to keep one session with Garmin’s time and heart rate."}
         </p>
       )}
       {exercises?.map((e, i) => (

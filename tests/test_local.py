@@ -334,3 +334,60 @@ def test_estimate_requires_weight_reps_and_high_effort():
         {"bodyweight": True},
     ]:
         assert estimated_max({**eligible, **patch}) is None
+
+
+@pytest.mark.parametrize("kind", ["unnamed", "no-reps", "summary-only"])
+def test_unlogged_garmin_single_sets_can_be_completed_without_duplicating_workout(
+    client, kind
+):
+    c = client
+    laps = seed()
+    if kind == "unnamed":
+        del laps[0]["exercise"]
+    elif kind == "no-reps":
+        laps[0]["reps"] = 0
+    else:
+        laps = []
+    with db.connect() as conn:
+        conn.execute("UPDATE sessions SET laps=? WHERE id=?", (db.encode(laps), GARMIN))
+    path = "/api/strength/" + GARMIN
+    original = "/api/activities/" + GARMIN
+    [session] = log(c)
+    assert session["needsSets"] and session["origin"] == "garmin"
+    assert session["duration"] == 2700 and session["hr"] == 140
+    assert not any(key in session for key in ["sets", "reps", "volume"])
+    assert c.get(original).json()["laps"] == laps
+    assert c.get(path).json()["exercises"] == []
+    assert c.get("/api/strength/library").json()["workouts"] == []
+    [week] = [
+        w for w in c.get("/api/trends?sport=strength&weeks=4").json() if w["count"]
+    ]
+    assert week["count"] == 1 and week["duration"] == 2700
+    assert week["sets"] is week["reps"] is week["volume"] is None
+    data = c.get("/api/progress?weeks=4").json()
+    assert data["current"]["trainingDays"] == 1
+    assert data["current"]["sports"]["strength"] == 2700
+    assert data["sports"]["strength"] == [] and data["records"] == {}
+    assert not comparison(c)["groups"] and not comparison(c, "efficiency")["groups"]
+
+    one_set = [{"name": "Squat", "sets": [{"weight": 65, "reps": 6}]}]
+    assert c.put(path, json={"exercises": one_set}).status_code == 200
+    [completed] = log(c)
+    assert not completed.get("needsSets") and completed["origin"] == "enriched"
+    assert completed["hr"] == 140 and completed["id"] == GARMIN
+    assert totals(c) == [1, 1, 6, 2700, 390]
+    assert comparison(c)["records"]["Squat"]["kg"]["value"] == 65
+    assert c.put(path, json={"exercises": SETS}).status_code == 200
+    assert totals(c) == [1, 3, 27, 2700, 740]
+    assert c.get(original).json()["laps"] == laps
+    assert c.delete(path).status_code == 200
+    assert log(c)[0]["needsSets"]
+
+
+def test_identified_garmin_single_set_counts_normally(client):
+    seed()
+    [workout] = log(client)
+    assert not workout.get("needsSets")
+    assert totals(client) == [1, 1, 10, 2700, 500]
+    assert len(client.get("/api/strength/library").json()["workouts"]) == 1
+    assert comparison(client)["records"]["Barbell bench press"]["kg"]["value"] == 50

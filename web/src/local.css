@@ -239,3 +239,36 @@
     font-size: 11px;
   }
 }
+
+.missing-sets {
+  padding-block: 16px;
+}
+.missing-sets details {
+  margin: 0;
+  border: none;
+  padding: 0;
+}
+.missing-sets summary {
+  color: var(--accent);
+}
+.set-queue {
+  margin-top: 12px;
+  max-height: 340px;
+  overflow-y: auto;
+}
+.set-queue > div {
+  padding: 12px 4px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.set-session {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.set-session:hover b {
+  color: var(--accent);
+}

@@ -73,7 +73,9 @@ export function WeeklyTrends({
   const swimming = sport === "swimming";
   const keys =
     sport === "strength"
-      ? ["sets", "reps", "volume", "duration", "hr"]
+      ? rows.some((a) => a.needsSets)
+        ? ["duration", "sets", "reps", "volume", "hr"]
+        : ["sets", "reps", "volume", "duration", "hr"]
       : sport === "cycling"
         ? ["distance", "power", "kph", "duration", "hr", "vo2"]
         : swimming
@@ -102,6 +104,12 @@ export function WeeklyTrends({
         lineColor={color(sport)}
       />
       <small>Weeks start on Monday and include the current week so far.</small>
+      {sport === "strength" && rows.some((a) => a.needsSets) && (
+        <small>
+          Workouts without logged sets count towards time and frequency. Weekly
+          set, rep and volume totals cover recorded work only.
+        </small>
+      )}
       {sport === "strength" && (
         <small>
           Volume counts external weight × reps for sessions with complete loads.
