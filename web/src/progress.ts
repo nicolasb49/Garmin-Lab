@@ -31,10 +31,13 @@ export type Benchmark = Change & {
   after: number;
   window: number;
   paceRange?: [number, number];
+  earlierRange?: [number, number];
+  recentRange?: [number, number];
   series: Observation[];
 };
 export type Priority = { goal: string; area: string };
 export type Progress = {
+  breaks: { from: string; to: string }[];
   priorities: Priority[];
   tracking?: {
     ratedDays: number;
@@ -53,6 +56,46 @@ export type Progress = {
     Record<string, { day: string; id: string; value: number; reps: number }>
   >;
 };
+export type PeriodComparison = Pick<
+  Progress,
+  "previous" | "current" | "recovery" | "changes" | "sports"
+>;
+
+export type BenchmarkRecord = Pick<
+  Benchmark,
+  "metric" | "event" | "condition" | "unit"
+> & { day: string; value: number; id: string };
+export function benchmarkKey(b: Benchmark | BenchmarkRecord) {
+  return JSON.stringify([b.metric, b.event, b.condition, b.unit]);
+}
+
+export function timelineLink(sport = "", item?: Benchmark) {
+  return (
+    "#timeline" +
+    (sport ? "/" + sport : "") +
+    (item ? "?group=" + encodeURIComponent(benchmarkKey(item)) : "")
+  );
+}
+
+// Each plotted point is a daily median. A record is an individual effort,
+// which can differ even on the same day.
+export function bestDay(b: Benchmark) {
+  if (b.series.length < 2 || b.unit === "swim" || workload(b.metric)) return;
+  const best = b.series.reduce((a, p) =>
+    (paceUnit(b.unit) ? p.value < a.value : p.value > a.value) ? p : a,
+  );
+  return b.series.some((p) => p.value !== best.value) ? best : undefined;
+}
+
+// Compare the recent median with the earlier middle half, never with a
+// baseline which already includes those same sessions.
+export function relativeToEarlier(b: Benchmark) {
+  if (!b.earlierRange || b.delta == null || b.current == null) return;
+  const [low, high] = b.earlierRange;
+  if (b.current >= low && b.current <= high) return "inside";
+  if (paceUnit(b.unit)) return b.current < low ? "faster" : "slower";
+  return b.current < low ? "below" : "above";
+}
 
 export const ranges = [
   ["4", "4 weeks"],

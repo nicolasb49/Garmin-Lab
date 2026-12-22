@@ -127,6 +127,9 @@ export function ThresholdPower({ view, data }: { view: View; data: Progress }) {
     <section className="panel threshold-power">
       <div className="section-title">
         <h2>Estimated FTP</h2>
+        <a className="link" href="#timeline/cycling">
+          Open timeline <ArrowRight />
+        </a>
         {before && (
           <button className="link" onClick={() => setAll(!all)}>
             {all ? "Use selected period" : "Show full history"}

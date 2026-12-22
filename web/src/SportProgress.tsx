@@ -4,13 +4,19 @@ import { clock, dateText, duration, num, type View } from "./model";
 import { Blank } from "./components";
 import {
   type Benchmark,
+  type BenchmarkRecord,
+  benchmarkKey,
+  timelineLink,
   type Progress,
   primary,
   metricName,
   paceUnit,
   workload,
 } from "./progress";
-import { ChangeLabel, formatValue, Guidance } from "./ProgressUI";
+import { ChangeLabel, formatValue } from "./ProgressUI";
+import { Reading, fullDay } from "./Reading";
+import { SeasonTrack } from "./SeasonTrack";
+import { useLocalData } from "./useRecovery";
 import { ThresholdPower } from "./ThresholdPower";
 import { PerformanceChart, TrainingVolume } from "./ProgressCharts";
 
@@ -83,16 +89,19 @@ function GroupChart({
   sport,
   view,
   compare,
+  record,
 }: {
   item: Benchmark;
   data: Progress;
   sport: string;
   view: View;
   compare: () => void;
+  record?: BenchmarkRecord;
 }) {
   const [chosen, setDay] = useState("");
   const selected = b.series.find((p) => p.day === chosen) ?? b.series.at(-1)!;
   const activities = view.activities.filter((a) => selected.ids.includes(a.id));
+  const source = record && view.activities.find((a) => a.id === record.id);
   const fmt = (v: number | null) => formatValue(v, b.unit);
   const matched = b.delta != null;
   const detail =
@@ -129,7 +138,34 @@ function GroupChart({
           </div>
         </>
       )}
-      <PerformanceChart data={data} item={b} sport={sport} select={setDay} />
+      <SeasonTrack
+        view={view}
+        from={data.previous.from}
+        to={data.current.to}
+        breaks={data.breaks}
+      />
+      <PerformanceChart
+        data={data}
+        item={b}
+        sport={sport}
+        select={setDay}
+        record={record}
+      />
+      {source && record && (
+        <button
+          className="link record-link"
+          onClick={() => view.open([source])}
+        >
+          <i />{" "}
+          {b.metric === "estimated"
+            ? "Highest estimate"
+            : b.unit === "swim"
+              ? "Fastest matching set"
+              : "Personal record"}{" "}
+          · {formatValue(record.value, b.unit)} · {fullDay(record.day)}{" "}
+          <ArrowUpRight />
+        </button>
+      )}
       <div className="chart-caption">
         <span>
           {b.series.length >= b.window
@@ -159,12 +195,21 @@ function GroupChart({
           </details>
         )}
       </div>
-      <Guidance item={b} sport={sport} />
-      {b.metric !== "endurance" && b.metric !== "bodyweight" && (
-        <a onClick={compare} href={"#" + sport + "/" + detail} className="link">
-          Compare individual efforts <ArrowRight />
+      <Reading data={data} item={b} sport={sport} view={view} />
+      <div className="chart-actions">
+        <a href={timelineLink(sport, b)} className="link">
+          See in timeline <ArrowRight />
         </a>
-      )}
+        {b.metric !== "endurance" && b.metric !== "bodyweight" && (
+          <a
+            onClick={compare}
+            href={"#" + sport + "/" + detail}
+            className="link"
+          >
+            Compare individual efforts <ArrowRight />
+          </a>
+        )}
+      </div>
     </>
   );
 }
@@ -319,6 +364,12 @@ export function SportProgress({
     ? matches.find((g) => g.condition === selection.condition)
     : matches[0];
   const base = { exercise: strength ? active : undefined };
+  const { data: records, error: recordError } = useLocalData<BenchmarkRecord[]>(
+    b && ["pace", "power", "load", "bodyweight", "estimated"].includes(b.metric)
+      ? "progress/records?sport=" + sport
+      : null,
+    view.activities,
+  );
   const reset = () => update(base);
   return (
     <>
@@ -431,6 +482,7 @@ export function SportProgress({
           </div>
           {b ? (
             <GroupChart
+              record={records?.find((r) => benchmarkKey(r) === benchmarkKey(b))}
               key={current + b.event + b.condition}
               item={b}
               data={data}
@@ -460,6 +512,11 @@ export function SportProgress({
                 </button>
               )}
             </Blank>
+          )}
+          {recordError && (
+            <small role="alert">
+              Personal records unavailable · {recordError}
+            </small>
           )}
         </section>
         <TrainingVolume data={data} rows={rows} sport={sport} />

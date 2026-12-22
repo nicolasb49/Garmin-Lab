@@ -59,6 +59,9 @@ export function RecoveryHistory({
           </button>
         </div>
         <div className="actions">
+          <a className="link" href={"#timeline?end=" + end}>
+            Open timeline
+          </a>
           <button
             className="secondary"
             onClick={() =>

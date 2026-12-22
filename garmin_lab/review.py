@@ -1,6 +1,6 @@
-"""Descriptive comparisons over two equal blocks of whole weeks."""
+"""Descriptive comparisons over two equal blocks of local calendar days."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 from statistics import mean, median
 
 SPORTS = ("swimming", "cycling", "running", "strength")
@@ -30,8 +30,16 @@ def median_change(values, n, minimum=3):
 
 def review(sessions, days, end, weeks=8):
     half = weeks * 7 // 2
+    start = end - timedelta(days=half - 1)
+    return compare_periods(sessions, days, start - timedelta(days=half), start, end)
+
+
+def compare_periods(sessions, days, previous, start, end):
+    half = (end - start).days + 1
     calendar = [
-        (end - timedelta(days=i)).isoformat() for i in reversed(range(half * 2))
+        (first + timedelta(days=i)).isoformat()
+        for first in (previous, start)
+        for i in range(half)
     ]
     by_day = {d["day"]: d for d in days}
     daily = {stamp: [] for stamp in calendar}
@@ -84,11 +92,21 @@ def review(sessions, days, end, weeks=8):
                 old["sports"].get(sport, 0) if old["time"] is not None else None,
                 timed,
             )
+    # Pair first Monday with first Monday, etc. For partial weeks, never
+    # substitute another weekday or shift a pair to fill a missing reading.
+    earlier = {
+        (i // 7, date.fromisoformat(d).weekday()): d
+        for i, d in enumerate(calendar[:half])
+    }
+    paired_dates = [
+        (d, earlier.get((i // 7, date.fromisoformat(d).weekday())))
+        for i, d in enumerate(calendar[half:])
+    ]
     recovery = {}
     for key in RECOVERY:
         pairs = [
             (by_day.get(day, {}).get(key), by_day.get(prev, {}).get(key))
-            for day, prev in zip(calendar[half:], calendar[:half], strict=True)
+            for day, prev in paired_dates
         ]
         matched = [(a, b) for a, b in pairs if a is not None and b is not None]
         current = mean(a for a, _ in matched) if matched else None
@@ -112,6 +130,10 @@ def review(sessions, days, end, weeks=8):
         "current": new,
         "changes": changes,
         "recovery": recovery,
-        "weeks": [totals(calendar[i : i + 7]) for i in range(0, len(calendar), 7)],
+        "weeks": [
+            totals(block[i : i + 7])
+            for block in (calendar[:half], calendar[half:])
+            for i in range(0, half, 7)
+        ],
         "heat": heat,
     }

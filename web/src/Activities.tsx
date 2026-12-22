@@ -237,11 +237,13 @@ function SwimTime({ a }: { a: Activity }) {
 }
 export function Details({
   rows,
+  journal,
   close,
   reload,
   ...local
 }: LocalActions & {
   rows: Activity[];
+  journal?: boolean;
   close: () => void;
   reload: () => Promise<void>;
 }) {
@@ -341,7 +343,8 @@ export function Details({
         <div key={a.id} hidden={i !== active}>
           <Journal
             activity={a}
-            paceChanged={reload}
+            initiallyOpen={journal}
+            refresh={reload}
             changed={(dirty) => {
               setChanges((previous) =>
                 previous[a.id] === dirty

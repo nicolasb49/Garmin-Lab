@@ -179,6 +179,9 @@ export default function SportPage({
       </nav>
       {weekly ? (
         <section className="panel analysis">
+          <a className="link back" href={"#timeline/" + sport}>
+            Open timeline
+          </a>
           <WeeklyTrends {...view} rows={rows} sport={sport} weeks={weeks} />
           <details>
             <summary>Period totals and averages</summary>
@@ -187,6 +190,9 @@ export default function SportPage({
         </section>
       ) : compare ? (
         <section className="panel analysis">
+          <a className="link back" href={"#timeline/" + sport}>
+            Open timeline
+          </a>
           <div className="progress-range effort-switch">
             <a
               href={"#" + sport + "/progress"}

@@ -505,6 +505,9 @@ export default function Insights({
           </p>
         </div>
         <div className="review-range">
+          <a className="link" href={"#timeline?end=" + (through || yesterday)}>
+            Open timeline <ArrowRight />
+          </a>
           <label>
             Period
             <select

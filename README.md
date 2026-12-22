@@ -23,6 +23,7 @@ You can plan, log strength and write journal entries without a key. To replace a
 | View | What you can do |
 | --- | --- |
 | Overview | Compare performance by sport, weekly volume, active days and recovery. Select a sport row for the matching efforts. Open **Training review** for a dated 28-day comparison, **Daily check-in** to log how you feel or **View trends** for recovery and rehab. |
+| Timeline | Line up comparable efforts, training, recovery and symptoms by date. Tap a day to inspect it or drag across dates to compare periods. |
 | Activities | Filter by name, discipline or local date. Open a session for key measurements. Expand **More measurements** or **Recording and intervals** for samples, zoom, laps, lengths and sets. Select two sessions to compare. |
 | Calendar | Switch between month and week. Select a date to build a workout with ordered steps, minutes, repeats and targets. Edit or delete plans, set race priorities and schedule training blocks. Phones start in week view. |
 | Symptoms | Record symptoms by date, including on rest days. Choose an entry from the last 28 days to edit it or open **Recovery trends** for a longer view. |
@@ -109,6 +110,21 @@ The backend runs one sync at startup and every hour while the application is ope
 - **Threshold ratios** use the cycling FTP estimate at the time of the ride or the manual override, and the automatic swim CSS estimate. Cycling power / FTP is average watts divided by the applicable FTP. Swim speed / CSS is CSS pace divided by recorded active pace. Ratios are percentages. These comparisons do not account for terrain, current, drafting or intermittent work. Changes recalculate all history.
 - **Zone load** is a local Edwards-style estimate in arbitrary units. For each adjacent pair of unique FIT timestamps, credit the first valid HR reading for up to the next reading or session end. Ignore gaps longer than 10 seconds, HR outside 30–240 bpm and time stopped by timer events. Without timer events, pauses cannot be identified precisely. Each zone includes its lower bound. Multiply active minutes in zones 1–5 by 1–5 and sum. Below Z1 adds no load. The customizable boundaries differ from fixed maximum-HR percentages. See [training load methods and limitations](https://pmc.ncbi.nlm.nih.gov/articles/PMC12418198/). Sensor gaps lower the estimate. HR can lag intervals and does not capture strength or mechanical stress well.
 - **Garmin estimates** include Garmin load, training effect, sleep, Body Battery and VO₂ max. They are distinct from the local load scale. Recovery measures apply to the whole athlete. No composite readiness score, medical conclusion or training prescription is inferred.
+
+### Reading a chart
+
+On a sport’s **Progress** page, the dashed horizontal lines show each period’s median. Shading covers the middle 50% of matching daily values in that period. It appears once there are three matching days for most measures, or five for swim pace. The band describes the spread of your readings. It does not measure statistical confidence.
+
+**Best day** highlights a daily median within the visible range. The gold marker and source link identify the best individual matching effort in your full log for fixed-distance runs, timed cycling power, pool pace and eligible lifts. The marker appears when the effort falls inside the chart. Estimates and actual lifts remain separate. Open **View evidence** for the contributing sessions, dates, ranges, coverage and limitations. Training volume lists weekly totals and highlights the highest complete week.
+
+### Timeline
+
+Use **See in timeline** to follow a specific benchmark from Progress, or open **Timeline** and choose a sport and effort. **Through** moves the end of the range. **Metrics** controls individual rows, including heart rate zones 4–5, sleep, HRV, fatigue, wellbeing, rehab and individual symptoms. Choose all training or just the selected sport for training time and zone minutes. Recovery and the daily log always cover all sports.
+
+- Hover to read across rows. Tap or click to pin a date and open its workouts, journal or check-in. With the chart focused, use arrow keys to move one day and Page Up or Page Down to move a week. Each row has its own scale. Missing measurements stay blank.
+- Select a race flag or training block to open the plan. Grey bars mark at least three consecutive observed days without a recorded workout across all sports. A missing date breaks the sequence. Journal and rehab markers open local entries.
+- Drag in either direction or use the **Compare periods** dates. The selected dates are compared with the immediately preceding period of equal length. Set **Earlier period starts** to compare with a different non-overlapping period, including dates outside the chart. **Zoom to selection** magnifies the selected dates. **Full range** keeps the comparison and **Reset comparison** returns to the original halves.
+- Recovery pairs the first Monday of each period, then the second Monday, and so on for each weekday. Changes require pairs on at least 75% of days. Training time changes require full coverage and known durations. The summary describes what changed together without inferring a cause. All explanations are generated locally from the measured values.
 
 ### Performance comparisons
 

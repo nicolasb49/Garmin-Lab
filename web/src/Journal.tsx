@@ -14,7 +14,8 @@ type Entry = {
 type Props = {
   activity: Activity;
   changed: (dirty: boolean) => void;
-  paceChanged: () => Promise<void>;
+  refresh: () => Promise<void>;
+  initiallyOpen?: boolean;
 };
 
 type SwimSet = { set: number; offset: number; event: string; value: number };
@@ -83,7 +84,7 @@ function SwimExclusions({
   );
 }
 
-function JournalForm({ activity, changed, paceChanged }: Props) {
+function JournalForm({ activity, changed, refresh }: Props) {
   const id = activity.id;
   const [entry, setEntry] = useState<Entry>(),
     [error, setError] = useState(""),
@@ -127,7 +128,7 @@ function JournalForm({ activity, changed, paceChanged }: Props) {
       setEntry(result);
       changed(false);
       setSaved(true);
-      if (skipped.length || entry?.skipSwimPace?.length) await paceChanged();
+      await refresh();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -211,10 +212,11 @@ function JournalForm({ activity, changed, paceChanged }: Props) {
 }
 
 export function Journal(props: Props) {
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = useState(!!props.initiallyOpen);
   return (
     <details
       className="journal"
+      open={props.initiallyOpen || undefined}
       onToggle={(e) => {
         if (e.currentTarget.open) setOpened(true);
       }}

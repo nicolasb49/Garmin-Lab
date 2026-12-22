@@ -125,6 +125,9 @@ export function Review({ activities, profile, open, go }: View) {
             </p>
           )}
         </div>
+        <a className="link" href={"#timeline?end=" + current.to}>
+          Open timeline <ArrowUpRight />
+        </a>
       </div>
       <div className="panel">
         <div className="review-range">

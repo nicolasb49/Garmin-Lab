@@ -8,6 +8,7 @@ import {
   CalendarDays,
   HeartPulse,
   ChartNoAxesCombined,
+  ChartGantt,
   Activity as Pulse,
   CloudCheck,
   Cloud,
@@ -39,20 +40,24 @@ import { Settings } from "./Settings";
 import type { EditorRequest } from "./strength";
 import "./local.css";
 import "./progress.css";
+import "./timeline.css";
 
 const Overview = lazy(() => import("./Overview"));
 const SportPage = lazy(() => import("./SportPage"));
 const StrengthEditor = lazy(() => import("./StrengthEditor"));
 const Insights = lazy(() => import("./Insights"));
+const Timeline = lazy(() => import("./Timeline"));
 const navigation = [
   ["overview", "Overview", LayoutDashboard],
+  ["timeline", "Timeline", ChartGantt],
   ["insights", "Insights", ChartNoAxesCombined],
   ["activities", "Activities", Pulse],
   ["training", "Calendar", CalendarDays],
   ["symptoms", "Symptoms", HeartPulse],
 ] as const;
 function readRoute() {
-  const [name, tab] = location.hash.slice(1).toLowerCase().split("/");
+  const [path, query] = location.hash.slice(1).split("?");
+  const [name, tab] = path.toLowerCase().split("/");
   // Keep old Performance bookmarks pointing to the cross-sport review.
   const page =
     name === "performance"
@@ -66,7 +71,16 @@ function readRoute() {
           ].includes(name)
         ? name
         : "overview";
-  return { page, tab };
+  const params = new URLSearchParams(query);
+  const end = params.get("end") ?? "";
+  const through =
+    /^\d{4}-\d{2}-\d{2}$/.test(end) &&
+    end >= "1990-01-01" &&
+    end <= today() &&
+    Number.isFinite(Date.parse(end))
+      ? end
+      : "";
+  return { page, tab, group: params.get("group"), through };
 }
 function Navigation({ page, status }: { page: string; status?: Status }) {
   const current = ["review", "recovery"].includes(page) ? "overview" : page;
@@ -162,14 +176,19 @@ function Navigation({ page, status }: { page: string; status?: Status }) {
   );
 }
 function App() {
-  const [{ page, tab }, setPage] = useState(readRoute),
+  const [{ page, tab, group, through }, setPage] = useState(readRoute),
     [log, setLog] = useState<Log>(),
     [status, setStatus] = useState<Status>(),
     [err, setErr] = useState("");
   const [weeks, change] = useState("12");
   const [editor, logStrength] = useState<EditorRequest>();
   const [plan, edit] = useState<Plan>(),
-    [detail, open] = useState<Activity[]>();
+    [detail, setDetail] = useState<Activity[]>();
+  const [journal, showJournal] = useState(false);
+  function open(rows?: Activity[], withJournal = false) {
+    showJournal(withJournal);
+    setDetail(rows);
+  }
   function go(p: string) {
     location.hash = p.toLowerCase();
   }
@@ -275,6 +294,17 @@ function App() {
                 )}
                 {page === "symptoms" && <SymptomsPage />}
                 {page === "review" && <Review {...view} />}
+                {page === "timeline" && (
+                  <Timeline
+                    key={[tab, group, through].join("/")}
+                    {...view}
+                    through={through}
+                    initialSport={tab}
+                    group={group}
+                    weeks={weeks}
+                    change={change}
+                  />
+                )}
                 {page === "insights" && (
                   <Insights {...view} tab={tab} inspecting={!!detail} />
                 )}
@@ -309,6 +339,7 @@ function App() {
                 <Details
                   key={detail.map((a) => a.id).join("/")}
                   rows={detail}
+                  journal={journal}
                   close={() => open(undefined)}
                   reload={reload}
                   activities={view.activities}

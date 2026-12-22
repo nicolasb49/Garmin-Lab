@@ -5,6 +5,8 @@ import {
   CartesianGrid,
   ComposedChart,
   Line,
+  ReferenceArea,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -23,6 +25,9 @@ import {
 import { axis, grid, tooltip, Blank } from "./components";
 import {
   type Benchmark,
+  type BenchmarkRecord,
+  bestDay,
+  timelineLink,
   type Progress,
   type VolumeKey,
   orderedSports,
@@ -162,6 +167,14 @@ export function TrainingVolume({
   const count = rows
     ? rows.length
     : data.previous.sessions + data.current.sessions;
+  const completeWeeks = result.weeks.filter(
+    (w) => !w.partial && w.value != null,
+  );
+  const peak = completeWeeks.reduce<(typeof completeWeeks)[number] | undefined>(
+    (best, w) => (!best || w.value! > best.value! ? w : best),
+    undefined,
+  );
+  const totalWeeks = result.weeks.length;
   return (
     <section className="panel training-volume">
       <div className="section-title">
@@ -308,11 +321,58 @@ export function TrainingVolume({
               "."}
         </Blank>
       )}
-      {sport && (
-        <a href={"#activities/" + sport} className="link volume-link">
-          All activities <ArrowUpRight />
-        </a>
+      {sport && count > 0 && (
+        <div className="reading volume-reading">
+          <strong>
+            {peak && peak.value! > 0
+              ? "Highest complete week · " +
+                fmt(peak.value) +
+                " · " +
+                dateText(peak.day) +
+                " – " +
+                dateText(peak.end)
+              : "No complete week with this measurement"}
+          </strong>
+          <p>
+            {completeWeeks.length} of {totalWeeks} weeks have full coverage.
+            {delta != null &&
+              previous != null &&
+              current != null &&
+              " Weekly average went from " +
+                fmt((previous * 2) / totalWeeks) +
+                " to " +
+                fmt((current * 2) / totalWeeks) +
+                "."}
+          </p>
+          <details>
+            <summary>View weekly totals</summary>
+            <div className="evidence-sessions">
+              {[...result.weeks].reverse().map((w) => (
+                <div key={w.day}>
+                  <span>
+                    {dateText(w.day, { dateStyle: "medium" })} –{" "}
+                    {dateText(w.end)}
+                  </span>
+                  <b>
+                    {fmt(w.value)}
+                    {w.partial && " · Partial"}
+                  </b>
+                </div>
+              ))}
+            </div>
+          </details>
+        </div>
       )}
+      <div className="chart-actions">
+        <a href={timelineLink(sport)} className="link">
+          Open timeline <ArrowUpRight />
+        </a>
+        {sport && (
+          <a href={"#activities/" + sport} className="link volume-link">
+            All activities <ArrowUpRight />
+          </a>
+        )}
+      </div>
     </section>
   );
 }
@@ -322,11 +382,13 @@ export function PerformanceChart({
   data,
   sport,
   select,
+  record,
 }: {
   item: Benchmark;
   data: Progress;
   sport: string;
   select: (day: string) => void;
+  record?: BenchmarkRecord;
 }) {
   const chart = b.series.map((p) => ({ ...p, x: stamp(p.day) }));
   const c = color(sport),
@@ -338,81 +400,179 @@ export function PerformanceChart({
       data.weeks.length > 52 ? { month: "short", year: "2-digit" } : undefined,
     );
   const ticks = Array.from({ length: 5 }, (_, i) => lo + (i * (hi - lo)) / 4);
+  const split = stamp(data.current.from) - 43200000;
+  const best = bestDay(b);
+  const halves = [
+    {
+      start: lo,
+      end: split,
+      band: b.earlierRange,
+      value: b.previous,
+      name: "Earlier",
+    },
+    {
+      start: split,
+      end: hi,
+      band: b.recentRange,
+      value: b.current,
+      name: "Recent",
+    },
+  ];
   return (
-    <div className="performance-chart">
-      <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart
-          data={chart}
-          margin={{ top: 10, right: 24, left: 0, bottom: 0 }}
-          onClick={(state) => {
-            const day = chart.find(
-              (p) => p.x === Number(state.activeLabel),
-            )?.day;
-            if (day) select(day);
-          }}
-        >
-          <CartesianGrid {...grid} />
-          <XAxis
-            {...axis}
-            dataKey="x"
-            type="number"
-            domain={[lo, hi]}
-            ticks={ticks}
-            tickFormatter={dayText}
-            minTickGap={10}
-          />
-          <YAxis
-            {...axis}
-            width={59}
-            reversed={paceUnit(b.unit)}
-            domain={["auto", "auto"]}
-            tickFormatter={(v) => formatValue(v, b.unit, true)}
-          />
-          <ReferenceLine
-            x={stamp(data.current.from)}
-            stroke="#92a4bc"
-            strokeDasharray="4 4"
-          />
-          <Tooltip
-            {...tooltip}
-            content={({ active, payload }) => {
-              const p = payload?.[0]?.payload as
-                (typeof chart)[number] | undefined;
-              return active && p ? (
-                <div className="effort-tooltip">
-                  <small>{dateText(p.day, { dateStyle: "medium" })}</small>
-                  <b>{formatValue(p.value, b.unit)}</b>
-                  {p.rolling != null && (
-                    <small>
-                      {b.window} matching days · median ·{" "}
-                      {formatValue(p.rolling, b.unit)}
-                    </small>
-                  )}
-                </div>
-              ) : null;
+    <>
+      {halves.some((h) => h.band) && (
+        <div className="median-labels">
+          {halves.map((h) => (
+            <span key={h.name}>
+              {h.name} ·{" "}
+              {h.band ? formatValue(h.value, b.unit, true) : "Few days"}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="performance-chart">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart
+            data={chart}
+            margin={{ top: 10, right: 24, left: 0, bottom: 0 }}
+            onClick={(state) => {
+              const day = chart.find(
+                (p) => p.x === Number(state.activeLabel),
+              )?.day;
+              if (day) select(day);
             }}
-          />
-          <Line
-            dataKey="value"
-            stroke={c}
-            strokeOpacity={0}
-            strokeWidth={1.5}
-            dot={{ fill: c, stroke: "white", strokeOpacity: 1, r: 4 }}
-            activeDot={{ r: 5 }}
-            isAnimationActive={false}
-          />
-          {chart.length >= b.window && (
+          >
+            <CartesianGrid {...grid} />
+            <XAxis
+              {...axis}
+              dataKey="x"
+              type="number"
+              domain={[lo, hi]}
+              ticks={ticks}
+              tickFormatter={dayText}
+              minTickGap={10}
+            />
+            <YAxis
+              {...axis}
+              width={59}
+              reversed={paceUnit(b.unit)}
+              domain={["auto", "auto"]}
+              tickFormatter={(v) => formatValue(v, b.unit, true)}
+            />
+            {halves.map(
+              (h) =>
+                h.band && (
+                  <ReferenceArea
+                    key={h.name}
+                    x1={h.start}
+                    x2={h.end}
+                    y1={h.band[0]}
+                    y2={h.band[1]}
+                    fill={c}
+                    fillOpacity={0.14}
+                    stroke="none"
+                  />
+                ),
+            )}
+            {halves.map(
+              (h) =>
+                h.band &&
+                h.value != null && (
+                  <ReferenceLine
+                    key={h.name}
+                    segment={[
+                      { x: h.start, y: h.value },
+                      { x: h.end, y: h.value },
+                    ]}
+                    stroke="#405878"
+                    strokeWidth={1.6}
+                    strokeDasharray="6 4"
+                  />
+                ),
+            )}
+            <ReferenceLine x={split} stroke="#92a4bc" strokeDasharray="4 4" />
+            <Tooltip
+              {...tooltip}
+              content={({ active, payload }) => {
+                const p = payload?.[0]?.payload as
+                  (typeof chart)[number] | undefined;
+                return active && p ? (
+                  <div className="effort-tooltip">
+                    <small>{dateText(p.day, { dateStyle: "medium" })}</small>
+                    <b>{formatValue(p.value, b.unit)}</b>
+                    {best?.day === p.day && (
+                      <small>Best daily median in range</small>
+                    )}
+                    {p.rolling != null && (
+                      <small>
+                        {b.window} matching days · median ·{" "}
+                        {formatValue(p.rolling, b.unit)}
+                      </small>
+                    )}
+                  </div>
+                ) : null;
+              }}
+            />
             <Line
-              dataKey="rolling"
+              dataKey="value"
               stroke={c}
-              strokeWidth={2.6}
-              dot={{ r: 1.6 }}
-              activeDot={false}
+              strokeOpacity={0}
+              strokeWidth={1.5}
+              dot={{ fill: c, stroke: "white", strokeOpacity: 1, r: 4 }}
+              activeDot={{ r: 5 }}
               isAnimationActive={false}
             />
-          )}
-        </ComposedChart>
-      </ResponsiveContainer>
-    </div>
+            {chart.length >= b.window && (
+              <Line
+                dataKey="rolling"
+                stroke={c}
+                strokeWidth={2.6}
+                dot={{ r: 1.6 }}
+                activeDot={false}
+                isAnimationActive={false}
+              />
+            )}
+            {best && (
+              <ReferenceDot
+                x={stamp(best.day)}
+                y={best.value}
+                r={6}
+                stroke={c}
+                strokeWidth={2}
+                fill="white"
+              />
+            )}
+            {record &&
+              record.day >= data.previous.from &&
+              record.day <= data.current.to && (
+                <ReferenceDot
+                  x={stamp(record.day)}
+                  y={record.value}
+                  fill="none"
+                  stroke="#b37c0e"
+                  strokeWidth={2}
+                  r={8}
+                  ifOverflow="extendDomain"
+                />
+              )}
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="benchmark-key">
+        {halves.some((h) => h.band) && (
+          <>
+            <span>┄ Median</span>
+            <span>
+              <i style={{ background: c, opacity: 0.25 }} /> Middle 50%
+            </span>
+          </>
+        )}
+        {best && (
+          <button className="link" onClick={() => select(best.day)}>
+            ◎ Best day · {dateText(best.day)}
+          </button>
+        )}
+      </div>
+    </>
   );
 }

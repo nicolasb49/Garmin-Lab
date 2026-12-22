@@ -7,13 +7,14 @@ export function useRecovery<T>(path: string, version = 0) {
   return useLocalData<T>("recovery/" + path, version);
 }
 
-export function useLocalData<T>(path: string, version: unknown = 0) {
+export function useLocalData<T>(path: string | null, version: unknown = 0) {
   const [result, setResult] = useState<{
     path: string;
     data?: T;
     error?: string;
   }>();
   useEffect(() => {
+    if (!path) return;
     let stale = false;
     api<T>(path)
       .then((data) => {

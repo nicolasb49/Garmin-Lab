@@ -18,7 +18,7 @@ from .garmin import ROOT
 from .insights.router import router as insights_router
 from .metrics import calculate, weekly
 from .planning import Plan, Profile, analysis_profile
-from .progress import progress
+from .progress import period_progress, progress, records_for_sport
 from .review import review
 from .sync import Sync
 
@@ -73,10 +73,12 @@ async def local_only(request: Request, call_next):
 
 def sessions(conn, profile, ride_estimates=None):
     rows = conn.execute("""SELECT id,name,start,sport,duration,distance,stats,histogram,fit_status,origin,
-        exercises, CASE WHEN sport='strength' THEN laps END AS strength_laps
+        exercises, CASE WHEN sport='strength' THEN laps END AS strength_laps,
+        EXISTS(SELECT 1 FROM journals WHERE session_id=training_sessions.id) AS hasJournal
         FROM training_sessions ORDER BY start DESC""")
     for row in rows:
         rec = dict(row)
+        rec["hasJournal"] = bool(rec["hasJournal"])
         sets = rec.pop("exercises")
         laps = rec.pop("strength_laps")
         stats = json.loads(rec.pop("stats"))
@@ -123,10 +125,40 @@ def log():
 
 
 @app.get("/api/progress")
-def training_progress(weeks: Literal["4", "12", "26", "52", "104"] = "12"):
+def training_progress(
+    weeks: Literal["4", "12", "26", "52", "104"] = "12", end: date | None = None
+):
+    if end and (end > date.today() or end.year < 1990):
+        raise HTTPException(422, "Choose a date through today")
     with db.connect() as conn:
         conn.execute("BEGIN")
-        return progress(conn, days(conn), date.today(), int(weeks))
+        return progress(conn, days(conn), end or date.today(), int(weeks))
+
+
+@app.get("/api/progress/records")
+def benchmark_records(sport: Literal["running", "cycling", "swimming", "strength"]):
+    with db.connect() as conn:
+        return records_for_sport(conn, sport, date.today())
+
+
+@app.get("/api/timeline")
+def timeline(
+    sport: Literal["running", "cycling", "swimming", "strength"],
+    start: date,
+    end: date,
+    previous: date | None = None,
+):
+    length = (end - start).days + 1
+    if start.year < 1990 or end > date.today() or not 1 <= length <= 728:
+        raise HTTPException(422, "Select up to 104 weeks through today")
+    previous = previous or start - timedelta(days=length)
+    if previous.year < 1990 or (start - previous).days < length:
+        raise HTTPException(422, "Choose an earlier, non-overlapping comparison period")
+    with db.connect() as conn:
+        conn.execute("BEGIN")
+        result = period_progress(conn, days(conn), previous, start, end, (sport,))
+        del result["heat"], result["weeks"]
+        return result
 
 
 @app.get("/api/review")

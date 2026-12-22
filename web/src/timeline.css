@@ -1,0 +1,531 @@
+/* Shared interpretation and chart annotations */
+.reading {
+  padding: 15px 16px;
+  background: #f1f6fc;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.reading > strong {
+  color: #193b65;
+  line-height: 1.5;
+}
+.reading p {
+  color: var(--dim);
+  margin-top: 5px;
+}
+.reading details,
+.season-track details,
+.track-select {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.reading details {
+  margin-top: 10px;
+}
+.reading summary,
+.time-guide summary {
+  font-size: 13px;
+  color: var(--accent);
+}
+.reading details[open] > summary,
+.season-track details[open] > summary {
+  margin-bottom: 10px;
+}
+.reading details > small {
+  margin-top: 5px;
+}
+.reading-periods {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 12px;
+  margin-block: 10px;
+}
+.reading .guidance {
+  margin-top: 12px;
+  padding-top: 10px;
+}
+.evidence-sessions {
+  overflow-y: auto;
+  max-height: 250px;
+}
+.evidence-sessions > div,
+.chart-actions,
+.time-window,
+.time-hint,
+.time-session {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.evidence-sessions > div {
+  border-top: 1px solid #dfe7ef;
+  padding: 8px 0;
+}
+.evidence-sessions .link,
+.record-link,
+.season-track .link,
+.time-detail .link {
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+}
+.evidence-sessions .link {
+  display: flex;
+  margin-top: 3px;
+}
+.chart-actions {
+  margin-top: 16px;
+}
+.chart-actions .volume-link {
+  margin: 0;
+}
+.record-link {
+  font-size: 12px;
+  margin-top: 6px;
+}
+.record-link i {
+  background: #d48a10;
+}
+.benchmark-key {
+  color: var(--dim);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: center;
+  font-size: 12px;
+}
+.benchmark-key .link {
+  font-size: 12px;
+}
+.median-labels,
+.benchmark > .season-track {
+  margin: 0 24px 6px 59px;
+}
+.median-labels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  text-align: center;
+  font-size: 12px;
+  color: var(--dim);
+  font-weight: 550;
+}
+.season-track > div {
+  position: relative;
+  margin-bottom: 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+.season-blocks button {
+  background: #e9f1fb;
+  color: #315d99;
+  font-size: 11px;
+  min-width: 4px;
+  height: 21px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 4px;
+}
+.season-track details {
+  margin: 5px 0;
+}
+.season-track summary,
+.season-track .link {
+  font-size: 12px;
+}
+.season-track .link,
+.time-detail > .link {
+  display: flex;
+  margin-block: 6px;
+}
+.season-gaps {
+  height: 6px;
+}
+.season-gaps span {
+  position: absolute;
+  min-width: 3px;
+  height: 6px;
+  background: #b9c5d5;
+  border-radius: 4px;
+}
+.season-races,
+.time-events > div {
+  height: 24px;
+  position: relative;
+}
+.season-races button,
+.time-events button {
+  position: absolute;
+  transform: translateX(-50%);
+  padding: 4px;
+  background: white;
+  border-radius: 5px;
+  color: #a16c17;
+}
+.time-events button {
+  color: #7558a8;
+}
+.time-events button:has(.lucide-heart-pulse) {
+  color: #c14c68;
+}
+.season-races button:hover,
+.time-events button:hover {
+  z-index: 1;
+  background: var(--bg);
+}
+
+/* One shared horizontal scale across every track. */
+.time-board {
+  --rail: 166px;
+}
+.progress-grid:not(.overview-grid) {
+  align-items: start;
+}
+.progress-grid:not(.overview-grid) .progress-bars {
+  margin-block: 16px;
+}
+.time-tools,
+.time-fields {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.time-tools select {
+  padding: 8px;
+  text-overflow: ellipsis;
+}
+.time-measure {
+  flex: 1;
+  min-width: min(100%, 190px);
+}
+.track-select {
+  position: relative;
+}
+.track-select summary.secondary {
+  margin: 0;
+  color: var(--dim);
+}
+.track-select summary::-webkit-details-marker {
+  display: none;
+}
+.track-select > div {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: min(255px, 75vw);
+  background: white;
+  padding: 10px;
+  border-radius: 12px;
+  box-shadow: 0 6px 26px #20395420;
+  border: 1px solid var(--line);
+  overflow: auto;
+  max-height: min(60vh, 430px);
+  z-index: 4;
+}
+.track-select label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.track-select label:hover {
+  background: var(--bg);
+}
+.track-select input {
+  flex: none;
+}
+.time-window {
+  font-size: 13px;
+  color: var(--dim);
+  margin: 18px 0 10px;
+  justify-content: flex-start;
+}
+.time-window span {
+  margin-right: auto;
+}
+.time-context {
+  margin-left: var(--rail);
+}
+.time-context .season-track details {
+  margin-left: calc(-1 * var(--rail));
+}
+.time-lane,
+.time-ruler {
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  align-items: center;
+}
+.time-lane {
+  border-top: 1px solid var(--line);
+}
+.time-rows {
+  position: relative;
+  border-bottom: 1px solid var(--line);
+}
+.time-ticks,
+.time-day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.time-ticks,
+.time-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+.time-day {
+  padding-right: 10px;
+}
+.time-day button {
+  width: 24px;
+}
+.lane-info {
+  display: grid;
+  gap: 2px;
+  padding: 11px 8px 11px 0;
+  font-size: 12px;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.lane-info i {
+  margin-right: 6px;
+}
+.lane-info strong {
+  font-size: 17px;
+  color: var(--bright);
+  letter-spacing: -0.03em;
+}
+.lane-info small {
+  font-size: 11px;
+}
+.lane-plot {
+  min-height: 82px;
+  height: 100%;
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(to right, #e9edf4 1px, transparent 1px) left / 25%
+    100%;
+  box-shadow: inset -1px 0 #e9edf4;
+}
+.lane-plot svg {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.lane-dot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  height: 10px;
+  width: 10px;
+  border: 2px solid white;
+  z-index: 2;
+  pointer-events: none;
+}
+.time-surface {
+  position: absolute;
+  inset: 0 0 0 var(--rail);
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.time-cursor,
+.time-surface > div {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+.time-cursor {
+  width: 1px;
+  background: #224b86;
+}
+.time-earlier {
+  background: #788ea624;
+  border-inline: 1px solid #62779250;
+}
+.time-later {
+  background: #2164da18;
+  border-inline: 1px solid #2164da60;
+}
+.time-hint {
+  margin: 11px 0 0;
+}
+.time-hint i {
+  border-radius: 2px;
+  margin: 0 3px 0 8px;
+}
+.time-detail {
+  background: var(--bg);
+  padding: 14px 18px;
+  border-radius: 10px;
+  margin-top: 16px;
+}
+.time-detail .section-title {
+  margin-bottom: 8px;
+}
+.time-session {
+  padding: 5px 0;
+}
+.time-session button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 550;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.time-session svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.time-guide {
+  margin-top: 14px;
+  border-top: 0;
+  padding: 0;
+}
+.time-fields {
+  margin-bottom: 18px;
+  align-items: end;
+}
+.time-fields label {
+  font-size: 12px;
+  color: var(--dim);
+  min-width: 0;
+}
+.time-fields input {
+  display: block;
+  padding: 8px;
+  margin-top: 4px;
+}
+.time-fields small {
+  padding-bottom: 2px;
+}
+.time-comparison .reading > strong {
+  font-size: 16px;
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  .sidebar .primary-nav a svg {
+    display: none;
+  }
+  .sidebar .primary-nav a {
+    font-size: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .sidebar .primary-nav a {
+    flex-direction: column;
+    font-size: 11px;
+  }
+  .time-board {
+    --rail: 126px;
+  }
+  .time-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) auto;
+    gap: 6px;
+  }
+  .time-measure {
+    grid-area: 2/1/3/-1;
+    width: 100%;
+  }
+  .time-tools select,
+  .track-select summary.secondary {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .time-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .time-fields input {
+    font-size: 12px;
+    padding: 5px;
+  }
+  .time-day {
+    padding-right: 4px;
+  }
+  .time-day b,
+  .time-ticks {
+    font-size: 11px;
+  }
+  .time-ticks span:nth-child(even):not(:last-child) {
+    display: none;
+  }
+  .lane-info {
+    font-size: 11px;
+  }
+  .lane-info strong {
+    font-size: 15px;
+  }
+  .lane-info small {
+    font-size: 10px;
+  }
+  .lane-plot {
+    min-height: 74px;
+  }
+}
+@media (max-width: 480px) {
+  .sidebar .primary-nav a {
+    font-size: 10px;
+    padding-inline: 1px;
+  }
+  .time-board {
+    --rail: 110px;
+  }
+  .time-day button {
+    width: 19px;
+  }
+  .time-day b {
+    font-size: 10px;
+  }
+  .time-hint {
+    font-size: 11px;
+  }
+  .time-tools select,
+  .track-select summary.secondary {
+    font-size: 11px;
+  }
+  .time-fields {
+    gap: 6px;
+  }
+  .time-detail,
+  .reading {
+    padding: 12px;
+  }
+  .median-labels {
+    font-size: 11px;
+  }
+}
+@media (max-width: 360px) {
+  .sidebar .primary-nav a {
+    font-size: 9px;
+  }
+  .time-board {
+    --rail: 95px;
+  }
+  .time-tools {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .time-tools .track-select {
+    grid-column: 1/-1;
+  }
+  .time-day {
+    padding-right: 0;
+  }
+}

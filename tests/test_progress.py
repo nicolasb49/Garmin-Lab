@@ -312,3 +312,126 @@ def test_ftp_history_is_local_dated_and_never_backfilled_from_power():
     profile = c.put("/api/profile", json={"ftp": None}).json()
     assert profile["ftp"] is None
     assert profile["ftpHistory"] == {today: 220, yesterday: 210}
+
+
+def test_timeline_disjoint_comparison_excludes_gap_and_uses_same_benchmarks():
+    c = client()
+    today = date.today()
+    # Two four-day blocks, separated by an exceptionally heavy intervening lift.
+    start = today - timedelta(days=3)
+    earlier = start - timedelta(days=14)
+    with db.connect() as conn:
+        for i, weight in enumerate([20, 25, 30, 35, 100, 25, 30, 35, 40]):
+            day = (
+                earlier + timedelta(days=i) if i < 5 else start + timedelta(days=i - 5)
+            )
+            key = f"manual-{i}"
+            conn.execute(
+                "INSERT INTO manual_strength VALUES(?,?,?,?)",
+                (key, str(day), "Gym", 1500),
+            )
+            exercises = [{"name": "Squat", "sets": [{"reps": 5, "weight": weight}]}]
+            conn.execute(
+                "INSERT INTO strength_entries VALUES(?,?)", (key, db.encode(exercises))
+            )
+            conn.execute(
+                "INSERT INTO days VALUES(?,?)", (str(day), db.encode({"hrv": i}))
+            )
+        conn.execute(
+            "INSERT INTO journals VALUES(?,?)",
+            (key, db.encode({"notes": "private text"})),
+        )
+    result = c.get(
+        f"/api/timeline?sport=strength&previous={earlier}&start={start}&end={today}"
+    ).json()
+    assert result["previous"]["sessions"] == result["current"]["sessions"] == 4
+    assert result["changes"]["time"]["delta"] == 0
+    assert result["recovery"]["hrv"]["delta"] == 5
+    assert list(result["sports"]) == ["strength"]
+    b = next(g for g in result["sports"]["strength"] if g["metric"] == "load")
+    assert b["delta"] == 5
+    assert b["earlierRange"] == [23.75, 31.25]
+    assert b["recentRange"] == [28.75, 36.25]
+    assert all("manual-4" not in p["ids"] for p in b["series"])
+    records = c.get("/api/progress/records?sport=strength").json()
+    assert records == [
+        {
+            "metric": "load",
+            "event": "Squat",
+            "condition": "5 reps",
+            "unit": "kg",
+            "day": str(earlier + timedelta(days=4)),
+            "id": "manual-4",
+            "value": 100,
+        }
+    ]
+    log = c.get("/api/log").json()
+    assert [a["id"] for a in log["activities"] if a["hasJournal"]] == [key]
+    assert "private text" not in str([result, records, log])
+
+
+def test_custom_timeline_matches_progress_and_rejects_bad_windows():
+    c = client()
+    yesterday = date.today() - timedelta(days=1)
+    start = yesterday - timedelta(days=13)
+    endpoint = f"/api/timeline?sport=running&start={start}&end={yesterday}"
+    result = c.get(endpoint).json()
+    progress = c.get(f"/api/progress?weeks=4&end={yesterday}").json()
+    for field in ("current", "previous", "recovery", "changes"):
+        assert result[field] == progress[field]
+    assert result["sports"]["running"] == progress["sports"]["running"]
+    assert (
+        c.get(endpoint + f"&previous={start - timedelta(days=13)}").status_code == 422
+    )
+    for a, b in [
+        (yesterday, start),
+        (start, date.today() + timedelta(days=1)),
+        (yesterday - timedelta(days=728), yesterday),
+        ("0001-01-01", "0001-01-02"),
+    ]:
+        assert (
+            c.get(f"/api/timeline?sport=running&start={a}&end={b}").status_code == 422
+        )
+    assert c.get("/api/progress?end=9999-12-31").status_code == 422
+
+
+def test_partial_weeks_pair_weekdays_without_replacing_missing_readings():
+    from garmin_lab.review import compare_periods
+
+    monday = date(2025, 1, 6)
+    wednesday = date(2025, 2, 5)
+    days = [
+        {"day": str(start + timedelta(days=i)), "hrv": i + 10}
+        for start in [monday, wednesday]
+        for i in range(7)
+    ]
+    data = compare_periods([], days, monday, wednesday, wednesday + timedelta(days=6))
+    assert data["recovery"]["hrv"]["pairs"] == 7
+    # The only common weekdays in two four-day windows are Wednesday and Thursday.
+    short = compare_periods([], days, monday, wednesday, wednesday + timedelta(days=3))
+    assert short["recovery"]["hrv"]["pairs"] == 2
+    assert short["recovery"]["hrv"]["previous"] == 12.5
+    assert short["recovery"]["hrv"]["current"] == 10.5
+    assert short["recovery"]["hrv"]["delta"] is None
+    assert short["changes"]["time"]["delta"] == 0
+
+
+def test_progress_breaks_require_covered_days_and_end_at_any_session():
+    with db.connect() as conn:
+        for i in (0, 1, 2, 4, 5, 6, 7, 8):
+            conn.execute(
+                "INSERT INTO days VALUES(?, '{}')",
+                (str(date.today() - timedelta(days=i)),),
+            )
+        conn.execute(
+            "INSERT INTO manual_strength VALUES('gym',?,'Gym',1000)",
+            (str(date.today() - timedelta(days=6)),),
+        )
+        conn.execute(
+            "INSERT INTO strength_entries VALUES('gym',?)",
+            (db.encode([{"name": "Squat", "sets": [{"reps": 5, "weight": 40}]}]),),
+        )
+    data = client().get("/api/progress?weeks=4").json()
+    assert data["breaks"] == [
+        {"from": str(date.today() - timedelta(days=2)), "to": str(date.today())}
+    ]

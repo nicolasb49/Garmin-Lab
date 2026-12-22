@@ -37,6 +37,7 @@ export type Activity = {
   sport: string;
   name: string;
   fit_status: string;
+  hasJournal?: boolean;
   origin: "garmin" | "enriched" | "manual";
   volume?: number | null;
   duration?: number;
@@ -139,7 +140,7 @@ export type Status = {
 export type Actions = {
   logStrength: (request: EditorRequest) => void;
   edit: (plan: Plan) => void;
-  open: (activities: Activity[]) => void;
+  open: (activities: Activity[], journal?: boolean) => void;
   go: (page: string) => void;
 };
 export type View = Log & Actions;
