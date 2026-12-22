@@ -285,7 +285,7 @@ def training_facts(conn, days, q):
                     else "No sport mapping for this goal."
                 )
             yield fact("Priority · " + goal["goal"], body, "#settings")
-    if q.topic in ("performance", "overview", "before", "weekly"):
+    if q.topic in ("performance", "overview", "before"):
         for s in selected:
             groups = block["sports"][s]
             g = (

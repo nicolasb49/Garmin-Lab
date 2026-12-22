@@ -1,0 +1,90 @@
+.weekly-review.panel {
+  border-left: 4px solid #148c7a;
+  background: linear-gradient(120deg, #f1faf8 0%, white 66%);
+  min-width: 0;
+}
+.weekly-review h2,
+.weekly-review .section-title,
+.weekly-actions,
+.source-detail {
+  display: flex;
+  align-items: center;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+}
+.weekly-review h2 {
+  gap: 9px;
+}
+.weekly-review select {
+  width: auto;
+  max-width: 100%;
+  font-size: 13px;
+}
+.weekly-review > p,
+.weekly-actions {
+  margin-top: 12px;
+}
+.weekly-review .section-title {
+  margin-bottom: 6px;
+}
+.analyst-answer {
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.analyst-answer > small:last-child {
+  margin-top: 14px;
+}
+.analyst-point {
+  margin-block: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 17px;
+  background: #fff;
+}
+.analyst-point h3 {
+  margin: 5px 0;
+  font-weight: 650;
+}
+.analyst-point > p {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.interpretation {
+  margin: 12px 0;
+  padding: 12px 15px;
+  border-radius: 8px;
+  background: #eef5ff;
+}
+.interpretation strong {
+  font-size: 12px;
+  color: #2459a3;
+}
+.interpretation p {
+  margin: 4px 0;
+  line-height: 1.55;
+}
+.analyst-answer .link,
+.weekly-actions .link {
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.source-detail {
+  margin-top: 12px;
+}
+.source-detail details,
+.analyst-answer details {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.source-detail details button {
+  display: block;
+  margin: 8px 0;
+}
+.source-detail summary,
+.analyst-answer summary {
+  font-size: 13px;
+  color: var(--accent);
+}

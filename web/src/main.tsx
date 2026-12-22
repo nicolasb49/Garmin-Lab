@@ -1,3 +1,4 @@
+import { EvidenceContext } from "./Answer";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -279,59 +280,61 @@ function App() {
                       : status.issues.length + " sync issues · View details"}
                   </button>
                 )}
-              <Suspense fallback={<p>Loading analysis…</p>}>
-                {page === "overview" && (
-                  <Overview
-                    {...view}
-                    status={status}
-                    weeks={weeks}
-                    change={change}
-                  />
-                )}
-                {page === "training" && (
-                  <Training key={tab} {...view} week={tab} />
-                )}
-                {page === "activities" && (
-                  <Activities key={tab} {...view} initialSport={tab} />
-                )}
-                {page === "symptoms" && <SymptomsPage />}
-                {page === "review" && <Review {...view} />}
-                {page === "bricks" && <Bricks {...view} reload={reload} />}
-                {page === "timeline" && (
-                  <Timeline
-                    key={[tab, query].join("/")}
-                    query={query ?? ""}
-                    {...view}
-                    through={through}
-                    initialSport={tab}
-                    group={group}
-                    weeks={weeks}
-                    change={change}
-                  />
-                )}
-                {page === "insights" && (
-                  <Insights {...view} tab={tab} inspecting={!!detail} />
-                )}
-                {page === "recovery" && <RecoveryHistory {...view} />}
-                {sports.includes(page) && (
-                  <SportPage
-                    key={page}
-                    {...view}
-                    sport={page}
-                    tab={tab}
-                    weeks={weeks}
-                    change={change}
-                  />
-                )}
-                {page === "settings" && (
-                  <Settings
-                    profile={view.profile}
-                    status={status}
-                    reload={reload}
-                    sync={sync}
-                  />
-                )}
-              </Suspense>
+              <EvidenceContext.Provider value={view}>
+                <Suspense fallback={<p>Loading analysis…</p>}>
+                  {page === "overview" && (
+                    <Overview
+                      {...view}
+                      status={status}
+                      weeks={weeks}
+                      change={change}
+                    />
+                  )}
+                  {page === "training" && (
+                    <Training key={tab} {...view} week={tab} />
+                  )}
+                  {page === "activities" && (
+                    <Activities key={tab} {...view} initialSport={tab} />
+                  )}
+                  {page === "symptoms" && <SymptomsPage />}
+                  {page === "review" && <Review {...view} />}
+                  {page === "bricks" && <Bricks {...view} reload={reload} />}
+                  {page === "timeline" && (
+                    <Timeline
+                      key={[tab, query].join("/")}
+                      query={query ?? ""}
+                      {...view}
+                      through={through}
+                      initialSport={tab}
+                      group={group}
+                      weeks={weeks}
+                      change={change}
+                    />
+                  )}
+                  {page === "insights" && (
+                    <Insights {...view} tab={tab} inspecting={!!detail} />
+                  )}
+                  {page === "recovery" && <RecoveryHistory {...view} />}
+                  {sports.includes(page) && (
+                    <SportPage
+                      key={page}
+                      {...view}
+                      sport={page}
+                      tab={tab}
+                      weeks={weeks}
+                      change={change}
+                    />
+                  )}
+                  {page === "settings" && (
+                    <Settings
+                      profile={view.profile}
+                      status={status}
+                      reload={reload}
+                      sync={sync}
+                    />
+                  )}
+                </Suspense>
+              </EvidenceContext.Provider>
               {plan && (
                 <Builder
                   initial={plan}

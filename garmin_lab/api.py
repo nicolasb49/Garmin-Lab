@@ -12,6 +12,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import bricks, db, local, moments, priorities, recovery, strength
 from .activities import refresh_analysis
+from .analyst import weekly as weekly_analyst
 from .analyst.evidence import router as evidence_router
 from .analyst.runtime import router as runtime_router
 from .comparison import compare, selected_sessions
@@ -35,6 +36,8 @@ async def lifespan(app):
     sync.stop.clear()
     timer = Thread(target=sync.schedule, daemon=True)
     timer.start()
+    reviewer = Thread(target=weekly_analyst.schedule, args=(sync,), daemon=True)
+    reviewer.start()
     yield
     sync.stop.set()
     timer.join(timeout=2)
@@ -47,6 +50,7 @@ app.include_router(local.router)
 app.include_router(bricks.router)
 app.include_router(evidence_router)
 app.include_router(runtime_router)
+app.include_router(weekly_analyst.router)
 app.include_router(recovery.router)
 app.include_router(insights_router)
 app.add_middleware(
