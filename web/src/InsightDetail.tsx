@@ -1,3 +1,4 @@
+import { Explain } from "./Explain";
 import { useState } from "react";
 import {
   CartesianGrid,
@@ -187,6 +188,15 @@ export function InsightDetail({ q, source }: { q: Result; source: Sources }) {
   const supported = q.status !== "insufficient";
   return (
     <div className="insight-detail">
+      <Explain
+        focus={{
+          topic: "insight",
+          start: q.start,
+          end: q.end,
+          query: q.query,
+          automatic: !q.manual,
+        }}
+      />
       <div className="evidence-grid">
         <div>
           <h3>{supported ? "Observed difference" : "Why this was withheld"}</h3>

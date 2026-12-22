@@ -1,3 +1,4 @@
+import { Explain } from "./Explain";
 import { Pencil } from "lucide-react";
 import { useState, useMemo, useEffect, useRef, Suspense } from "react";
 import {
@@ -226,6 +227,16 @@ export function RecoveryTrends({
           </label>
         )}
       </div>
+      <Explain
+        focus={{
+          topic: "chart",
+          start,
+          end,
+          weekly,
+          lanes: [key, second].filter(Boolean),
+          exposure: sportFilter,
+        }}
+      />
       {graph(key, "#2164da")}
       {second && graph(second, "#088474")}
       {showFocus && (

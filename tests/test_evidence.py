@@ -79,3 +79,22 @@ def test_evidence_keeps_only_relevant_fields_and_ids():
         evidence(Focus(topic="sessions", sport="cycling"))["facts"][0]["level"]
         == "insufficient"
     )
+
+
+def test_selected_recovery_chart_honours_baseline_and_measurement():
+    with db.connect() as c:
+        for i in range(20):
+            d = str(date.today() - timedelta(days=i + 1))
+            c.execute(
+                "INSERT INTO days VALUES (?,?)",
+                (d, db.encode({"battery": 75 if i else 82, "score": 66})),
+            )
+    r = evidence(Focus(topic="chart", lanes=["battery"]))
+    assert len(r["facts"]) == 1
+    assert "82.0" in r["facts"][0]["text"] and "75.0" in r["facts"][0]["text"]
+    assert "66" not in r["facts"][0]["text"]
+
+
+def test_empty_ftp_and_incomplete_volume_never_claim_a_change():
+    for q in (Focus(topic="ftp"), Focus(topic="volume", metric="distance")):
+        assert evidence(q)["facts"][0]["level"] == "insufficient"

@@ -88,3 +88,27 @@
   font-size: 13px;
   color: var(--accent);
 }
+button.link.explain {
+  color: #126657;
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 6px;
+  padding: 6px 10px;
+  background: #e6f5f0;
+  border: 1px solid #c8e9df;
+  border-radius: 9px;
+  white-space: nowrap;
+  line-height: 1.35;
+}
+button.link.explain:hover {
+  background: #d6eee7;
+  text-decoration: none;
+}
+.reading > .explain {
+  margin: 10px 0;
+}
+.moment-grid .explain {
+  margin-top: 5px;
+}

@@ -1,3 +1,4 @@
+import { Explain } from "./Explain";
 import { useEffect, useState, lazy } from "react";
 
 import { ArrowUpRight } from "lucide-react";
@@ -133,6 +134,14 @@ export function Review({ activities, profile, open, go }: View) {
         <div className="review-range">
           <div>
             <h2>{range(current)}</h2>
+            <Explain
+              focus={{
+                topic: "overview",
+                start: current.from,
+                previous: previous.from,
+                end: current.to,
+              }}
+            />
             <small>28 days · Compared with {range(previous)}</small>
           </div>
           <div className="flex items-center gap-3">

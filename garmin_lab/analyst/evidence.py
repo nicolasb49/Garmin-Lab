@@ -32,6 +32,9 @@ router = APIRouter(prefix="/api/analyst")
 Sport = Literal["", "running", "cycling", "strength", "swimming"]
 Topic = Literal[
     "overview",
+    "chart",
+    "volume",
+    "ftp",
     "performance",
     "training",
     "return",
@@ -67,8 +70,12 @@ class Focus(Input):
     query: Query | None = None
     automatic: bool = False
     weekday: int | None = Field(default=None, ge=0, le=6)
+    event: str = Field(default="", max_length=120)
     metric: str = Field(default="", max_length=120)
     all_sports: bool = False
+    exposure: str = Field(default="", max_length=100)
+    weekly: bool = False
+    lanes: list[str] = Field(default_factory=list, max_length=24)
 
     @model_validator(mode="after")
     def limits(self):
@@ -130,7 +137,7 @@ def brick_facts(conn, q):
     ]
     yield fact(
         "Bike to run",
-        f"{len(active)} linked bricks match the selection. Only matched runs contribute pace differences.",
+        f"{len(active)} linked brick{'s' if len(active) != 1 else ''} in this selection. Only matched runs contribute pace differences.",
         "#bricks",
         [s for p in active for s in (p["ride"], p["run"])],
     )
@@ -432,6 +439,12 @@ def collect(conn, q):
         {"day": r["day"], **json.loads(r["metrics"])}
         for r in conn.execute("SELECT day,metrics FROM days")
     ]
+    from .charts import chart, ftp
+
+    if q.topic == "ftp":
+        return ftp(conn, q)
+    if q.topic in ("chart", "volume"):
+        return chart(conn, days, q)
     if q.topic == "return":
         events = discover(conn, days, q.start, min(q.end, date.today() - DAY))
         return [
@@ -440,6 +453,34 @@ def collect(conn, q):
             if e["title"].startswith("Return")
             and (not q.sport or e["sport"] == q.sport)
         ]
+    if q.lanes:
+        primary = list(training_facts(conn, days, q))
+        extra = list(
+            chart(
+                conn,
+                days,
+                q.model_copy(
+                    update={
+                        "sport": "" if q.all_sports else q.sport,
+                        "lanes": [
+                            l for l in q.lanes if l not in ("sleep", "hrv", "resting")
+                        ],
+                    }
+                ),
+            )
+        )
+        highlighted = []
+        if q.event and q.end < date.today():
+            for e in discover(conn, days, q.start, q.end):
+                if (
+                    e["title"] == q.event
+                    and e["day"] == str(q.start)
+                    and e["end"] == str(q.end)
+                    and e["sport"] == q.sport
+                ):
+                    highlighted.append(fact(e["title"], e["text"], e["link"]))
+                    break
+        return [*highlighted, *primary, *extra]
     return training_facts(conn, days, q)
 
 

@@ -1,3 +1,5 @@
+import { Explain } from "./Explain";
+import { eventFocus } from "./chartFocus";
 import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { type Activity, dateText } from "./model";
@@ -84,6 +86,10 @@ export function Moments({
               <a className="link" href={e.link}>
                 Explore comparison <ArrowRight />
               </a>
+              <Explain
+                label="Ask AI"
+                focus={{ ...eventFocus(e.link), event: e.title }}
+              />
             </article>
           ))}
         </div>

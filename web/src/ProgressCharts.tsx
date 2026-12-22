@@ -1,3 +1,4 @@
+import { Explain } from "./Explain";
 import { useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import {
@@ -179,6 +180,16 @@ export function TrainingVolume({
     <section className="panel training-volume">
       <div className="section-title">
         <h2>Training volume</h2>
+        <Explain
+          focus={{
+            topic: "volume",
+            metric: chosen === "time" ? "duration" : chosen,
+            sport: sport || "",
+            start: data.current.from,
+            end: data.current.to,
+            previous: data.previous.from,
+          }}
+        />
         <select
           aria-label="Training volume"
           value={chosen}

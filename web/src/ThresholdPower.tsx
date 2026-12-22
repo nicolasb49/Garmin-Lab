@@ -1,3 +1,4 @@
+import { Explain } from "./Explain";
 import { useState } from "react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import {
@@ -127,6 +128,14 @@ export function ThresholdPower({ view, data }: { view: View; data: Progress }) {
     <section className="panel threshold-power">
       <div className="section-title">
         <h2>Estimated FTP</h2>
+        <Explain
+          focus={{
+            topic: "ftp",
+            sport: "cycling",
+            start: from || efforts[0]?.start.slice(0, 10) || data.previous.from,
+            end: to,
+          }}
+        />
         <a className="link" href="#timeline/cycling">
           Open timeline <ArrowRight />
         </a>

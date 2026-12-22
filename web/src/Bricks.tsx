@@ -1,3 +1,5 @@
+import { Explain } from "./Explain";
+import { brickFocus } from "./chartFocus";
 import { useMemo, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, Bike, Link2 } from "lucide-react";
 import {
@@ -645,6 +647,28 @@ export default function Bricks({
                 </div>
               ) : (
                 <>
+                  <div className="brick-actions">
+                    <Explain
+                      focus={brickFocus(
+                        filter,
+                        temperature,
+                        all.at(-1)!.day,
+                        today(),
+                      )}
+                    />
+                    {selected && rows.some((r) => r.run === selected) && (
+                      <Explain
+                        label="Explain selected brick"
+                        focus={brickFocus(
+                          filter,
+                          temperature,
+                          all.at(-1)!.day,
+                          today(),
+                          selected,
+                        )}
+                      />
+                    )}
+                  </div>
                   <BrickCharts rows={rows} filters={filter} select={show} />
                   <div ref={list} className="panel brick-list">
                     <div className="section-title">

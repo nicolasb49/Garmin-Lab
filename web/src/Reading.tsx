@@ -1,3 +1,4 @@
+import { Explain } from "./Explain";
 import { ArrowUpRight } from "lucide-react";
 import { dateText, duration, label, num, type View } from "./model";
 import { changeLabel, description, formatValue, Guidance } from "./ProgressUI";
@@ -139,6 +140,18 @@ export function Reading({
           ? context(recovery[0], recovery[1], recovery[2])
           : "Too few weekday pairs to compare recovery."}
       </p>
+      <Explain
+        focus={{
+          topic: b ? "performance" : "training",
+          sport,
+          start: data.current.from,
+          end: data.current.to,
+          previous: data.previous.from,
+          benchmark: b ? [b.metric, b.event, b.condition, b.unit] : null,
+          all_sports: allSports,
+          lanes: visible,
+        }}
+      />
       <details>
         <summary>
           View evidence
