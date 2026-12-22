@@ -177,6 +177,11 @@ export default function SportPage({
           Weekly stats
         </a>
       </nav>
+      {(sport === "cycling" || sport === "running") && (
+        <a className="link brick-shortcut" href="#bricks">
+          Bike → run · Brick analysis
+        </a>
+      )}
       {weekly ? (
         <section className="panel analysis">
           <a className="link back" href={"#timeline/" + sport}>

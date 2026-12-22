@@ -96,6 +96,11 @@ def init():
             exercises TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS journals(
             session_id TEXT PRIMARY KEY, body TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS brick_links(
+            run_id TEXT PRIMARY KEY, ride_id TEXT NOT NULL,
+            decision TEXT NOT NULL CHECK(decision IN ('confirmed','excluded')));
+        CREATE UNIQUE INDEX IF NOT EXISTS confirmed_brick_ride
+            ON brick_links(ride_id) WHERE decision='confirmed';
 
         CREATE TABLE IF NOT EXISTS recovery_labels(
             id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('region','symptom')),

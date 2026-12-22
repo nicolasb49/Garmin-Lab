@@ -625,3 +625,10 @@ a.sport-line:hover {
   margin-top: 16px;
   padding-top: 16px;
 }
+
+.brick-shortcut {
+  justify-self: start;
+  background: #eaf2ff;
+  padding: 8px 13px;
+  border-radius: 8px;
+}

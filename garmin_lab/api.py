@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import db, local, priorities, recovery, strength
+from . import bricks, db, local, priorities, recovery, strength
 from .activities import refresh_analysis
 from .comparison import compare, selected_sessions
 from .cycling import ftp_estimates
@@ -42,6 +42,7 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(local.router)
+app.include_router(bricks.router)
 app.include_router(recovery.router)
 app.include_router(insights_router)
 app.add_middleware(
@@ -112,6 +113,7 @@ def log():
         conn.execute("BEGIN")
         profile = analysis_profile(conn)
         profile["cyclingFtp"], estimates = ftp_estimates(conn, date.today())
+        linked = bricks.linked_sessions(conn)
         plans = [
             dict(id=r["id"], **json.loads(r["body"]))
             for r in conn.execute("SELECT * FROM plans ORDER BY day,id")
@@ -119,7 +121,10 @@ def log():
         return {
             "profile": profile,
             "plans": plans,
-            "activities": list(sessions(conn, profile, estimates)),
+            "activities": [
+                {**a, "brickPartner": linked[a["id"]]} if a["id"] in linked else a
+                for a in sessions(conn, profile, estimates)
+            ],
             "days": days(conn),
         }
 

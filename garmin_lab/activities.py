@@ -10,7 +10,7 @@ from .fit import clean, number, parse_fit, sport_name, unpack
 from .garmin import DETAIL, DOWNLOAD, GarminError
 from .swimming import summarize_swim
 
-ANALYSIS_VERSION = 3
+ANALYSIS_VERSION = 4
 
 
 def normalize(summary, detail, parsed):
@@ -71,6 +71,13 @@ def normalize(summary, detail, parsed):
     for leg in parsed:
         leg["stats"]["analysisVersion"] = ANALYSIS_VERSION
         if len(parsed) == 1 and leg["sport"] in ("running", "cycling"):
+            span = number(
+                leg["stats"].get("elapsedTime"),
+                summary.get("elapsedDuration"),
+                dto.get("elapsedDuration"),
+            )
+            if span:
+                leg["stats"]["elapsedTime"] = span
             variant = (summary.get("activityType") or {}).get("typeKey")
             if variant and variant != leg["sport"]:
                 leg["stats"]["variant"] = variant
@@ -238,7 +245,8 @@ def refresh_analysis(db):
     """Upgrade derived fields once from local originals. Preserve plans and source data."""
     sources = db.execute(
         """SELECT DISTINCT source FROM sessions
-        WHERE coalesce(json_extract(stats,'$.analysisVersion'),0)<?""",
+        WHERE coalesce(json_extract(stats,'$.analysisVersion'),0)
+              < CASE WHEN sport IN ('cycling','running') THEN ? ELSE 3 END""",
         (ANALYSIS_VERSION,),
     ).fetchall()
     for (aid,) in sources:

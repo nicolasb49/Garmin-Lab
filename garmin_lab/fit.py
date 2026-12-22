@@ -221,6 +221,8 @@ def split_sessions(rows):
         )
         if sport in ("running", "cycling"):
             stats["variant"] = str(session.get("sub_sport") or sport)
+            if span := number(session.get("total_elapsed_time")):
+                stats["elapsedTime"] = span
             temp = session.get("avg_temperature")
             if isinstance(temp, (float, int)) and isfinite(temp):
                 stats["temperature"] = temp

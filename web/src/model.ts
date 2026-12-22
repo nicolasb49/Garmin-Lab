@@ -38,6 +38,7 @@ export type Activity = {
   name: string;
   fit_status: string;
   hasJournal?: boolean;
+  brickPartner?: string;
   origin: "garmin" | "enriched" | "manual";
   volume?: number | null;
   duration?: number;

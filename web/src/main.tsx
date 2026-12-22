@@ -47,6 +47,7 @@ const SportPage = lazy(() => import("./SportPage"));
 const StrengthEditor = lazy(() => import("./StrengthEditor"));
 const Insights = lazy(() => import("./Insights"));
 const Timeline = lazy(() => import("./Timeline"));
+const Bricks = lazy(() => import("./Bricks"));
 const navigation = [
   ["overview", "Overview", LayoutDashboard],
   ["timeline", "Timeline", ChartGantt],
@@ -66,6 +67,7 @@ function readRoute() {
             ...navigation.map(([id]) => id),
             ...sports,
             "review",
+            "bricks",
             "recovery",
             "settings",
           ].includes(name)
@@ -294,6 +296,7 @@ function App() {
                 )}
                 {page === "symptoms" && <SymptomsPage />}
                 {page === "review" && <Review {...view} />}
+                {page === "bricks" && <Bricks {...view} reload={reload} />}
                 {page === "timeline" && (
                   <Timeline
                     key={[tab, group, through].join("/")}

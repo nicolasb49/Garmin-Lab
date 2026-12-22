@@ -241,6 +241,11 @@ function DayDetails({
         </button>
       </div>
       {!rows.length && <p>No session recorded.</p>}
+      {rows.some((a) => a.brickPartner) && (
+        <a className="link" href="#bricks">
+          Bike → run · Brick analysis <ArrowUpRight />
+        </a>
+      )}
       {rows.map((a) => (
         <div key={a.id} className="time-session">
           <button onClick={() => view.open([a])}>
@@ -519,6 +524,9 @@ function Workspace({
           <span>
             {spanLabel({ from, to })} · {days.length} days
           </span>
+          <a className="link" href="#bricks">
+            Brick analysis <ArrowUpRight />
+          </a>
           <button
             className="link"
             onClick={() =>
