@@ -77,9 +77,15 @@ export function Weekly() {
       </small>
       {!expanded && r && (
         <p>
-          {r.comments[0]?.interpretation ||
+          {r.comments[0] ? (
+            <>
+              <strong>AI interpretation · </strong>
+              {r.comments[0].interpretation}
+            </>
+          ) : (
             r.facts.find((f) => f.title === "All training")?.text ||
-            r.facts[0]?.text}
+            r.facts[0]?.text
+          )}
         </p>
       )}
       {expanded && r && <Answer report={r} />}

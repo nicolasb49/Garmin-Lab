@@ -42,9 +42,12 @@ def value(v, unit):
         return f"{v / 60:.0f} min"
     if unit == "distance":
         return f"{v / 1000:.2f} km"
-    return f"{v:.1f} " + {"watts": "W", "weight": "kg", "estimated": "kg"}.get(
-        unit, unit
-    )
+    return f"{v:.1f} " + {
+        "watts": "W",
+        "weight": "kg",
+        "estimated": "kg",
+        "volume": "kg·reps",
+    }.get(unit, unit)
 
 
 def performance(g):
@@ -64,7 +67,10 @@ def link(sport, previous, start, end, lanes, group=None, scope="all"):
         "scope": scope,
     }
     if group:
-        params["group"] = db.encode(key(group))
+        # Match the browser's JSON.stringify, including the en dash in HR bands.
+        params["group"] = json.dumps(
+            key(group), ensure_ascii=False, separators=(",", ":")
+        )
     return f"#timeline/{sport}?" + urlencode(params)
 
 

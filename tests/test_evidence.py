@@ -98,3 +98,16 @@ def test_selected_recovery_chart_honours_baseline_and_measurement():
 def test_empty_ftp_and_incomplete_volume_never_claim_a_change():
     for q in (Focus(topic="ftp"), Focus(topic="volume", metric="distance")):
         assert evidence(q)["facts"][0]["level"] == "insufficient"
+
+
+def test_timeline_explanations_only_include_selected_rows():
+    q = Focus(topic="training", sport="running", lanes=["sleep", "rehab"])
+    with db.connect() as c:
+        c.execute(
+            "INSERT INTO rehab(day,kind,minutes,notes) VALUES(?,?,?,?)",
+            (str(q.end), "other", 30, "privatenote"),
+        )
+    data = evidence(q)
+    assert [f["title"] for f in data["facts"]] == ["Sleep", "Rehab"]
+    assert "1 logged" in data["facts"][1]["text"]
+    assert "privatenote" not in db.encode(data)

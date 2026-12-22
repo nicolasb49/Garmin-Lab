@@ -1,3 +1,4 @@
+import { ConversationProvider } from "./Conversation";
 import { EvidenceContext } from "./Answer";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -10,6 +11,7 @@ import {
   HeartPulse,
   ChartNoAxesCombined,
   ChartGantt,
+  MessageCircle,
   Activity as Pulse,
   CloudCheck,
   Cloud,
@@ -46,6 +48,7 @@ import "./timeline.css";
 const Overview = lazy(() => import("./Overview"));
 const SportPage = lazy(() => import("./SportPage"));
 const StrengthEditor = lazy(() => import("./StrengthEditor"));
+const Ask = lazy(() => import("./Ask"));
 const Insights = lazy(() => import("./Insights"));
 const Timeline = lazy(() => import("./Timeline"));
 const Bricks = lazy(() => import("./Bricks"));
@@ -53,6 +56,7 @@ const navigation = [
   ["overview", "Overview", LayoutDashboard],
   ["timeline", "Timeline", ChartGantt],
   ["insights", "Insights", ChartNoAxesCombined],
+  ["ask", "Ask", MessageCircle],
   ["activities", "Activities", Pulse],
   ["training", "Calendar", CalendarDays],
   ["symptoms", "Symptoms", HeartPulse],
@@ -299,6 +303,7 @@ function App() {
                   {page === "symptoms" && <SymptomsPage />}
                   {page === "review" && <Review {...view} />}
                   {page === "bricks" && <Bricks {...view} reload={reload} />}
+                  {page === "ask" && <Ask />}
                   {page === "timeline" && (
                     <Timeline
                       key={[tab, query].join("/")}
@@ -373,4 +378,8 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <ConversationProvider>
+    <App />
+  </ConversationProvider>,
+);

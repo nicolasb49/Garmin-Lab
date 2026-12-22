@@ -13,6 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import bricks, db, local, moments, priorities, recovery, strength
 from .activities import refresh_analysis
 from .analyst import weekly as weekly_analyst
+from .analyst.chat import router as chat_router
 from .analyst.evidence import router as evidence_router
 from .analyst.runtime import router as runtime_router
 from .comparison import compare, selected_sessions
@@ -50,6 +51,7 @@ app.include_router(local.router)
 app.include_router(bricks.router)
 app.include_router(evidence_router)
 app.include_router(runtime_router)
+app.include_router(chat_router)
 app.include_router(weekly_analyst.router)
 app.include_router(recovery.router)
 app.include_router(insights_router)

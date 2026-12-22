@@ -50,6 +50,14 @@ def test_changes_need_coverage():
 
 
 def test_link_preserves_matching_band():
-    g = {"metric": "pace", "event": "5 km", "condition": "B & C", "unit": "pace"}
+    g = {
+        "metric": "pace",
+        "event": "140–<145 bpm",
+        "condition": "B & C",
+        "unit": "pace",
+    }
     url = link("running", "2025-01-01", "2025-02-01", "2025-02-07", ["time"], g)
-    assert "B & C" in parse_qs(urlsplit(url).fragment.split("?")[1])["group"][0]
+    assert (
+        parse_qs(urlsplit(url).fragment.split("?")[1])["group"][0]
+        == '["pace","140–<145 bpm","B & C","pace"]'
+    )

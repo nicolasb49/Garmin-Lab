@@ -24,6 +24,7 @@ You can plan, log strength and write journal entries without a key. To replace a
 | --- | --- |
 | Overview | Compare performance by sport, weekly volume, active days and recovery. Select a sport row for the matching efforts. Open **Training review** for a dated 28-day comparison, **Daily check-in** to log how you feel or **View trends** for recovery and rehab. |
 | Timeline | Line up comparable efforts, training, recovery and symptoms by date. Tap a day to inspect it or drag across dates to compare periods. |
+| Ask | Ask about a comparison, a return from a break or what preceded your strongest efforts. Follow up using the same dates and sport. |
 | Brick analysis | Open from Cycling, Running or Timeline. Review bike-to-run links and compare your pace after a ride with your standalone runs. |
 | Activities | Filter by name, discipline or local date. Open a session for key measurements. Expand **More measurements** or **Recording and intervals** for samples, zoom, laps, lengths and sets. Select two sessions to compare. |
 | Calendar | Switch between month and week. Select a date to build a workout with ordered steps, minutes, repeats and targets. Edit or delete plans, set race priorities and schedule training blocks. Phones start in week view. |
@@ -250,3 +251,11 @@ The local `weekly_reviews` archive stores dates, measured summaries, sources, go
 ### Explain this
 
 Use **Explain this** on a sport benchmark, training volume, cycling FTP, recovery selection, Insights result, brick comparison, Timeline or training review. **Ask AI** on a Timeline event keeps its dates and training scope. The server rebuilds the selected measures, including filters, using the current log. It supplies the figures directly beside qualitative model comments. Expanding **Sessions** opens supporting activities. Unsupported comparisons show their limitations. When Ollama is offline the same measurements are available.
+
+### Ask Garmin Lab
+
+Open **Ask** or choose **Ask about this** from an explanation or weekly review. Try “What happened before my strongest runs on Sundays?” followed by “Compare with Thursdays.” The app ranks daily results within a matched benchmark and lists up to five dates per weekday with previous-day sessions and sleep. These selected examples cannot establish what caused a change. For relationships such as lower-body strength and running pace, the app uses the existing Insights evidence thresholds.
+
+Try “How do I run after 90 minutes of cycling at 80% FTP?” The default search includes rides within 15 minutes and five percentage points of your targets. The answer displays the actual filters, matched days and available comparisons. For finer control, start with the filters in Brick analysis.
+
+Qwen selects from supported analyses. Python reads the log and calculates the measurements. If AI is disabled or unavailable, keyword matching supports common questions. Check the analysis, dates and sport above each answer. Use **Refine dates and sport** to override them or **New conversation** to clear the context. The last 20 turns are kept in page memory. Only the two most recent answered questions, current selection and current question go to the local classifier. Refreshing clears the conversation. Saved weekly reviews remain available.

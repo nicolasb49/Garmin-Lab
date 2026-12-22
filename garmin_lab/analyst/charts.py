@@ -110,6 +110,17 @@ def chart(conn, days, q):
     ):
         readings.setdefault(r["day"], {}).update(dict(r))
     for k in metrics:
+        if k == "rehab":
+            row = conn.execute(
+                "SELECT COUNT(*),COUNT(DISTINCT day) FROM rehab WHERE day BETWEEN ? AND ?",
+                (str(q.start), str(q.end)),
+            ).fetchone()
+            yield fact(
+                "Rehab",
+                f"{row[0]} logged sessions across {row[1]} dates. Unlogged days are unknown.",
+                link("", q.previous, q.start, q.end, ["rehab"]),
+            )
+            continue
         if k.startswith("symptom-"):
             yield from symptom_facts(conn, q.model_copy(update={"metric": k}))
             continue

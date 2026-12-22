@@ -112,3 +112,133 @@ button.link.explain:hover {
 .moment-grid .explain {
   margin-top: 5px;
 }
+.ask-page {
+  max-width: 980px;
+  margin: auto;
+}
+.ask-page .pagehead > div:last-child,
+.ask-tools,
+.ask-prompts small,
+.ask-turn > h3,
+.ask-tools summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ask-prompts > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(252px, 100%), 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+.ask-prompts button {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 17px;
+  border-radius: 12px;
+  border: 1px solid #d6e5ec;
+  background: linear-gradient(130deg, #f3faf9, #f9fbff);
+  color: #163557;
+  text-align: left;
+  font-weight: 550;
+  line-height: 1.55;
+}
+.ask-prompts button:hover {
+  border-color: var(--accent);
+  background: #f1f6ff;
+}
+.ask-prompts small {
+  color: #087562;
+  width: 100%;
+  justify-content: space-between;
+  font-weight: 600;
+}
+.ask-turn {
+  scroll-margin: 20px;
+  min-width: 0;
+}
+.ask-turn > h3 {
+  margin: 0 0 14px;
+  padding: 16px;
+  background: #e4efff;
+  border-radius: 12px;
+  color: #153960;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.ask-turn > h3 svg {
+  flex-shrink: 0;
+}
+.ask-compose textarea {
+  margin: 10px 0;
+  width: 100%;
+  resize: vertical;
+  min-height: 80px;
+  padding: 14px;
+  line-height: 1.55;
+}
+.ask-compose > label {
+  color: #193b65;
+  font-size: 16px;
+  font-weight: 650;
+}
+.ask-compose > small {
+  margin-top: 12px;
+}
+.ask-tools {
+  justify-content: space-between;
+}
+.ask-tools details {
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+.ask-tools details[open] {
+  width: 100%;
+}
+.ask-tools summary {
+  font-size: 13px;
+  color: var(--accent);
+  gap: 8px;
+}
+.ask-tools details > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.ask-tools input,
+.ask-tools select {
+  margin-top: 5px;
+  min-width: 0;
+  width: 100%;
+}
+.ask-page .link {
+  white-space: normal;
+  text-align: left;
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  .sidebar nav.primary-nav a {
+    padding: 7px 4px;
+    gap: 4px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 540px) {
+  .sidebar nav.primary-nav a {
+    min-width: 0;
+    padding-inline: 0;
+    font-size: 10px;
+  }
+  .sidebar nav.primary-nav {
+    display: grid;
+    grid-template-columns: 1.08fr 1fr 0.93fr 0.64fr 1fr 1.04fr 1.18fr;
+  }
+}
+@media (max-width: 374px) {
+  .sidebar nav.primary-nav a {
+    font-size: 9px;
+  }
+}

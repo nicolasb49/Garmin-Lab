@@ -30,13 +30,17 @@ export function LocalAI() {
     void read();
   }, []);
   async function save(change: Partial<Preferences>) {
+    if (!info || busy) return;
+    const settings = { ...info.settings, ...change };
+    update({ ...info, settings });
     setBusy(true);
     setNotice("");
     try {
-      await api("analyst/settings", "PUT", { ...info!.settings, ...change });
-      await read();
+      await api("analyst/settings", "PUT", settings);
       setNotice("Saved on this Mac.");
+      await read();
     } catch (e) {
+      update(info);
       setNotice((e as Error).message);
     } finally {
       setBusy(false);

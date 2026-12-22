@@ -18,6 +18,8 @@ def test_only_valid_references_and_no_generated_numbers_or_advice():
     facts = rt.synthetic()["facts"]
     for text in [
         "Faster by 300 percent",
+        "You ran slower by about sixteen seconds per kilometer.",
+        "Your overnight recovery time was stable.",
         "This proves a diagnosis.",
         "You should run harder.",
         "Double your mileage",

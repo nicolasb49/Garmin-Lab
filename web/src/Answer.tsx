@@ -1,32 +1,11 @@
+import { useConversation } from "./Conversation";
 import { createContext, useContext } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { type View, dateText } from "./model";
+import { groupSources, type Source, type Report } from "./answerData";
+export type { Report, Focus } from "./answerData";
 import "./analyst.css";
 
-export type Focus = {
-  topic: string;
-  sport?: string;
-  start?: string;
-  previous?: string;
-  end?: string;
-  [key: string]: unknown;
-};
-type Source = {
-  id: string;
-  title: string;
-  text: string;
-  level: string;
-  link: string;
-  ids: string[];
-};
-export type Report = {
-  focus: Focus;
-  facts: Source[];
-  notice: string;
-  comments: { source: string; interpretation: string; followup: string }[];
-  model: string | null;
-  created?: string;
-};
 export const EvidenceContext = createContext<Pick<
   View,
   "activities" | "open"
@@ -59,11 +38,8 @@ export function Answer({
   report: Report;
   ask?: (question: string) => void;
 }) {
-  const picked = r.comments.map((c) => c.source);
-  const all = r.facts.filter((f) => !picked.includes(f.id));
-  const top = picked.length
-    ? picked.flatMap((id) => r.facts.filter((f) => f.id === id))
-    : all.splice(0, 3);
+  const chat = useConversation();
+  const { top, all } = groupSources(r);
   function entry(f: Source) {
     const c = r.comments.find((c) => c.source === f.id);
     return (
@@ -78,14 +54,17 @@ export function Answer({
           <div className="interpretation">
             <strong>AI interpretation</strong>
             <p>{c.interpretation}</p>
-            {c.followup &&
-              (ask ? (
-                <button className="link" onClick={() => ask(c.followup)}>
-                  {c.followup}
-                </button>
-              ) : (
-                <p>{c.followup}</p>
-              ))}
+            {c.followup && (
+              <button
+                className="link"
+                disabled={chat.working}
+                onClick={() =>
+                  ask ? ask(c.followup) : chat.continueFrom(r, c.followup)
+                }
+              >
+                {c.followup}
+              </button>
+            )}
           </div>
         )}
         <SourceDetail fact={f} />
@@ -115,6 +94,15 @@ export function Answer({
           <summary>More evidence · {all.length}</summary>
           {all.map(entry)}
         </details>
+      )}
+      {!ask && (
+        <button
+          className="link"
+          disabled={chat.working}
+          onClick={() => chat.continueFrom(r)}
+        >
+          Ask about this <ArrowUpRight />
+        </button>
       )}
       {r.model && (
         <small>
