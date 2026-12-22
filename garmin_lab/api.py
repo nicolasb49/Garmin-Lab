@@ -13,6 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import bricks, db, local, moments, priorities, recovery, strength
 from .activities import refresh_analysis
 from .analyst.evidence import router as evidence_router
+from .analyst.runtime import router as runtime_router
 from .comparison import compare, selected_sessions
 from .cycling import ftp_estimates
 from .garmin import ROOT
@@ -45,6 +46,7 @@ app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 app.include_router(local.router)
 app.include_router(bricks.router)
 app.include_router(evidence_router)
+app.include_router(runtime_router)
 app.include_router(recovery.router)
 app.include_router(insights_router)
 app.add_middleware(

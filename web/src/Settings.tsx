@@ -1,3 +1,4 @@
+import { LocalAI } from "./LocalAI";
 import { useState, type FormEvent } from "react";
 import { RefreshCw, Check } from "lucide-react";
 import { api, clock, type Profile, type Status, stamp } from "./model";
@@ -80,6 +81,7 @@ export function Settings({
               Training review and Insights.
             </p>
           </section>
+          <LocalAI />
           {tracking && (
             <TrackingOptions
               close={() => setTracking(false)}
