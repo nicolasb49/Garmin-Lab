@@ -48,13 +48,20 @@ import {
   countDays,
   offset,
   selection,
+  preset,
   trainingByDate,
 } from "./timelineData";
 import { SeasonTrack } from "./SeasonTrack";
+import { Moments } from "./Moments";
 import { TimelinePlot } from "./TimelinePlot";
 
 type Props = View &
-  RangeProps & { initialSport?: string; group: string | null; through: string };
+  RangeProps & {
+    query: string;
+    initialSport?: string;
+    group: string | null;
+    through: string;
+  };
 type State = { sport: string; group: string | null };
 type Measures = {
   day: string;
@@ -399,6 +406,8 @@ function Comparison({
 }
 
 function Workspace({
+  initial,
+  weeks,
   sport,
   group,
   choose,
@@ -410,13 +419,17 @@ function Workspace({
   data: Progress;
   history: History;
   view: View;
+  initial: ReturnType<typeof preset>;
+  weeks: string;
   choose: (s: State) => void;
   refresh: () => void;
 } & State) {
   const [picked, setPicked] = useState<string>();
   const [zoom, setZoom] = useState<Span>();
-  const [selected, setSelected] = useState<Selection>();
-  const [all, setAll] = useState(true);
+  const [selected, setSelected] = useState<Selection | undefined>(
+    initial?.selection,
+  );
+  const [all, setAll] = useState(initial?.all ?? true);
   const [visibility, toggle] = useState<Record<string, boolean>>({});
   const [editor, setEditor] = useState<"day" | number>();
   const comparison = useRef<HTMLDivElement>(null);
@@ -438,8 +451,10 @@ function Workspace({
   const visible = lanes.filter(
     (l) =>
       visibility[l.key] ??
-      (["performance", "time", "hrv", "sleep"].includes(l.key) ||
-        (latestSymptom && l.key === pair(latestSymptom))),
+      (initial?.lanes
+        ? initial.lanes.includes(l.key)
+        : ["performance", "time", "hrv", "sleep"].includes(l.key) ||
+          (latestSymptom && l.key === pair(latestSymptom))),
   );
   if (!visible.length) visible.push(lanes[0]);
   function inspect(day: string) {
@@ -455,8 +470,30 @@ function Workspace({
     setEditor(undefined);
     refresh();
   }
+  const comparePanel = (
+    <div ref={comparison}>
+      <Comparison
+        data={data}
+        view={view}
+        sport={sport}
+        item={item}
+        selected={selected}
+        set={select}
+        all={all}
+        visible={visible.map((l) => l.key)}
+      />
+    </div>
+  );
   return (
     <>
+      <Moments
+        end={data.current.to}
+        weeks={weeks}
+        activities={activities}
+        sport={sport}
+        focused={!!initial}
+      />
+      {initial && comparePanel}
       <section className="panel time-board">
         <div className="time-tools">
           <select
@@ -533,7 +570,8 @@ function Workspace({
               comparison.current?.scrollIntoView({ block: "start" })
             }
           >
-            {selected ? "View comparison" : "Compare periods"} ↓
+            {selected ? "View comparison" : "Compare periods"}{" "}
+            {initial ? "↑" : "↓"}
           </button>
           {selected &&
             countDays(selected) > 1 &&
@@ -602,18 +640,7 @@ function Workspace({
           </p>
         </details>
       </section>
-      <div ref={comparison}>
-        <Comparison
-          data={data}
-          view={view}
-          sport={sport}
-          item={item}
-          selected={selected}
-          set={select}
-          all={all}
-          visible={visible.map((l) => l.key)}
-        />
-      </div>
+      {!initial && comparePanel}
       {editor === "day" && (
         <DailyEditor
           initialDay={pinned}
@@ -635,12 +662,20 @@ function Workspace({
 export default function Timeline({
   initialSport,
   group,
-  weeks,
-  change,
+  weeks: defaultWeeks,
+  change: changeDefault,
+  query,
   through: initialEnd,
   ...view
 }: Props) {
   const [end, setEnd] = useState(initialEnd);
+  const [override, setOverride] = useState(false);
+  const initial = override ? undefined : preset(query, initialEnd);
+  const weeks = initial?.weeks ?? defaultWeeks;
+  function change(w: string) {
+    setOverride(true);
+    changeDefault(w);
+  }
   const [chosen, choose] = useState<State>();
   const [revision, refresh] = useState(0);
   const through = end || today();
@@ -679,13 +714,21 @@ export default function Timeline({
               max={today()}
               value={through}
               onChange={(e) => {
-                if (e.target.value && e.target.validity.valid)
+                if (e.target.value && e.target.validity.valid) {
+                  setOverride(true);
                   setEnd(e.target.value);
+                }
               }}
             />
           </label>
           {end && (
-            <button className="link" onClick={() => setEnd("")}>
+            <button
+              className="link"
+              onClick={() => {
+                setOverride(true);
+                setEnd("");
+              }}
+            >
               Latest
             </button>
           )}
@@ -695,7 +738,9 @@ export default function Timeline({
         <p role="alert">{error || history.error}</p>
       ) : data && history.data && sport ? (
         <Workspace
-          key={start}
+          key={[start, !!initial].join("/")}
+          initial={initial}
+          weeks={weeks}
           sport={sport}
           group={chosen ? chosen.group : group}
           choose={choose}

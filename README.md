@@ -232,3 +232,9 @@ pnpm --dir web run build
 ```
 
 The frontend summary tests use Node 22.6 or newer. Backend tests use temporary databases, generated FIT bytes and mocked HTTP transports. They block live Garmin calls. The initial local validation included a real key exchange, historical activity and wellness backfill, rate-limit recovery, repeated sync, independent oldest-first pagination, database integrity, a clean installation and desktop/mobile browser checks. No personal measurements or identifiers are published here. Key expiry, forced authentication failures, corrupt updates and synthetic multisport boundaries were tested offline. Conditional feeds and all possible devices cannot be verified with one account. See [verification scope](docs/garmin.md#verification-scope).
+
+### Guided Timeline
+
+**What changed?** looks for a return after at least 14 monitored days without that sport, including up to a year of earlier history. Each return compares up to 21 completed days either side of the break. Other sports count as training throughout. The most recent eight returns are shown. Select **Explore comparison** to load both intervals, effort and relevant chart rows. Manual dates and metric controls remain available.
+
+Prompts use descriptive thresholds. Two successive 14-day periods flag changes in training time (25% and an hour), sport share (20 percentage points), zone 4–5 time (25% and 20 minutes, with at least 80% heart rate coverage per session), sleep (45 minutes), HRV (15% and 5 ms) or resting HR (5 bpm). Performance uses the latest two four-week periods and a 3% change on a benchmark chosen by matching coverage. These are navigation aids, with no inference about causes.

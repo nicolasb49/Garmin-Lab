@@ -529,3 +529,53 @@
     padding-right: 0;
   }
 }
+.moments.panel {
+  margin: 0;
+  min-width: 0;
+}
+.moments summary {
+  font-size: 17px;
+  font-weight: 650;
+}
+.moments summary span {
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 450;
+  margin-left: 10px;
+}
+.moment-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-block: 16px;
+}
+.moments .link {
+  white-space: normal;
+  text-align: left;
+}
+.moment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr));
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.moment-grid article {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 17px;
+  background: linear-gradient(145deg, #f3f8ff, white);
+}
+.moment-grid article:first-child {
+  background: linear-gradient(145deg, #eaf8f5, white);
+}
+.moment-grid article p {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.moments > small {
+  margin-top: 8px;
+}

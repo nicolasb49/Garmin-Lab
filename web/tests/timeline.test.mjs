@@ -110,3 +110,21 @@ test("links keep the exact matched effort including case and separators", () => 
   assert.equal(bestDay({ ...b, unit: "swim" }), undefined);
   assert.equal(bestDay({ ...b, metric: "endurance" }), undefined);
 });
+
+import { preset } from "../src/timelineData.ts";
+test("event links highlight separated periods and reject invalid dates", () => {
+  const query =
+    "from=2026-11-29&previous=2026-09-07&lanes=time,high&scope=sport";
+  const p = preset(query, "2026-12-19");
+  assert.equal(p.weeks, "26");
+  assert.deepEqual(p.lanes, ["time", "high"]);
+  assert.equal(p.all, false);
+  assert.equal(
+    preset(query.replace("09-07", "11-28"), "2026-12-19"),
+    undefined,
+  );
+  assert.equal(
+    preset(query.replace("09-07", "09-31"), "2026-12-19"),
+    undefined,
+  );
+});

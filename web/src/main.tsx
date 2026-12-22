@@ -82,7 +82,7 @@ function readRoute() {
     Number.isFinite(Date.parse(end))
       ? end
       : "";
-  return { page, tab, group: params.get("group"), through };
+  return { page, tab, query, group: params.get("group"), through };
 }
 function Navigation({ page, status }: { page: string; status?: Status }) {
   const current = ["review", "recovery"].includes(page) ? "overview" : page;
@@ -178,7 +178,7 @@ function Navigation({ page, status }: { page: string; status?: Status }) {
   );
 }
 function App() {
-  const [{ page, tab, group, through }, setPage] = useState(readRoute),
+  const [{ page, tab, group, through, query }, setPage] = useState(readRoute),
     [log, setLog] = useState<Log>(),
     [status, setStatus] = useState<Status>(),
     [err, setErr] = useState("");
@@ -299,7 +299,8 @@ function App() {
                 {page === "bricks" && <Bricks {...view} reload={reload} />}
                 {page === "timeline" && (
                   <Timeline
-                    key={[tab, group, through].join("/")}
+                    key={[tab, query].join("/")}
+                    query={query ?? ""}
                     {...view}
                     through={through}
                     initialSport={tab}

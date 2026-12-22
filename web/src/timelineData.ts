@@ -94,3 +94,33 @@ export function plot(lane: Lane) {
   });
   return { min, max, path: path.join(" "), dots: dots.join(" "), y };
 }
+
+export function preset(query: string, end: string) {
+  const params = new URLSearchParams(query),
+    from = params.get("from"),
+    previous = params.get("previous");
+  const valid = (d: string) =>
+    /^\d{4}-\d{2}-\d{2}$/.test(d) &&
+    d >= "1990-01-01" &&
+    Number.isFinite(Date.parse(d)) &&
+    offset(d, 0) === d;
+  if (
+    !from ||
+    !previous ||
+    !valid(from) ||
+    !valid(previous) ||
+    !valid(end) ||
+    from > end ||
+    countDays({ from, to: end }) > 728 ||
+    previous > offset(from, -countDays({ from, to: end }))
+  )
+    return;
+  const size = countDays({ from: previous, to: end });
+  const widths = [4, 12, 26, 52, 104];
+  return {
+    selection: { from, to: end, previous },
+    lanes: params.get("lanes")?.split(","),
+    all: params.get("scope") !== "sport",
+    weeks: String(widths.find((w) => w * 7 >= size) ?? 104),
+  };
+}

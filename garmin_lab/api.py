@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import bricks, db, local, priorities, recovery, strength
+from . import bricks, db, local, moments, priorities, recovery, strength
 from .activities import refresh_analysis
 from .comparison import compare, selected_sessions
 from .cycling import ftp_estimates
@@ -144,6 +144,20 @@ def training_progress(
 def benchmark_records(sport: Literal["running", "cycling", "swimming", "strength"]):
     with db.connect() as conn:
         return records_for_sport(conn, sport, date.today())
+
+
+@app.get("/api/timeline/events")
+def timeline_events(
+    weeks: Literal["4", "12", "26", "52", "104"] = "12", end: date | None = None
+):
+    last = end or date.today()
+    if last > date.today() or last.year < 1990:
+        raise HTTPException(422, "Choose a date through today")
+    start = last - timedelta(weeks=int(weeks)) + timedelta(days=1)
+    last = min(last, date.today() - timedelta(days=1))
+    with db.connect() as conn:
+        conn.execute("BEGIN")
+        return moments.discover(conn, days(conn), start, last)
 
 
 @app.get("/api/timeline")
