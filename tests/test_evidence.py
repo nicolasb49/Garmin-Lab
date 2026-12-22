@@ -1,0 +1,81 @@
+from datetime import date, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+
+from garmin_lab import db
+from garmin_lab.analyst.evidence import Focus, evidence
+from garmin_lab.api import app
+
+client = TestClient(app, base_url="http://127.0.0.1", headers={"X-Lab": "1"})
+
+
+@pytest.mark.parametrize(
+    "topic",
+    [
+        "performance",
+        "overview",
+        "bricks",
+        "symptoms",
+        "return",
+        "before",
+        "weekly",
+        "goals",
+        "sessions",
+        "training",
+        "insight",
+        "recovery",
+    ],
+)
+def test_empty_evidence_is_safe(topic):
+    r = client.post("/api/analyst/evidence", json={"topic": topic})
+    assert r.status_code == 200
+    assert r.json()["facts"][0]["id"] == "F1"
+
+
+def test_no_query_injection_or_made_up_dates():
+    for payload in [
+        {"sql": "delete from days"},
+        {"start": "2040-01-01"},
+        {"previous": str(date.today())},
+        {"topic": "insight", "query": {"x": "unknown", "y": "hrv"}},
+        {"facts": [{"title": "fake"}]},
+    ]:
+        assert client.post("/api/analyst/evidence", json=payload).status_code == 422
+
+
+def test_evidence_keeps_only_relevant_fields_and_ids():
+    with db.connect() as c:
+        for i in range(56):
+            d = str(date.today() - timedelta(days=i + 1))
+            c.execute(
+                "INSERT INTO days VALUES (?,?)",
+                (
+                    d,
+                    db.encode({"sleep": 25200 if i < 28 else 21600, "notes": "secret"}),
+                ),
+            )
+            if i >= 3:
+                continue
+            c.execute(
+                "INSERT INTO sources(id,summary,fit_status) VALUES(?,'{}','Imported')",
+                (i,),
+            )
+            c.execute(
+                "INSERT INTO sessions VALUES(?,?,?,?,?,3600,10000,'{}','{}',NULL,'[]')",
+                (str(i), i, d, "running", "secret name"),
+            )
+            c.execute(
+                "INSERT INTO journals VALUES (?,?)",
+                (str(i), db.encode({"notes": "secret"})),
+            )
+    result = evidence(Focus(topic="training", sport="running"))
+    assert "secret" not in db.encode(result)
+    assert "180 min" in result["facts"][0]["text"]
+    assert "420 min" in db.encode(result)
+    assert set(result["facts"][0]["ids"]) == {"0", "1", "2"}
+    assert "previous=" in result["facts"][0]["link"]
+    assert (
+        evidence(Focus(topic="sessions", sport="cycling"))["facts"][0]["level"]
+        == "insufficient"
+    )

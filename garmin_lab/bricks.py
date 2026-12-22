@@ -25,6 +25,7 @@ class Leg:
     start: datetime
     timer: float | None
     elapsed: float | None
+    distance: float | None = None
 
     @property
     def known_end(self):
@@ -39,7 +40,7 @@ class Leg:
 
 def legs(conn):
     records = conn.execute(
-        """SELECT a.id,s.source,a.sport,a.start,a.duration,
+        """SELECT a.id,s.source,a.sport,a.start,a.duration,a.distance,
                   json_extract(a.stats,'$.elapsedTime') AS elapsed
            FROM training_sessions a LEFT JOIN sessions s ON s.id=a.id
            WHERE a.start<? ORDER BY a.start,a.id""",
@@ -53,6 +54,7 @@ def legs(conn):
             datetime.fromisoformat(r["start"]),
             r["duration"],
             r["elapsed"],
+            r["distance"],
         )
         for r in records
     ]

@@ -1,0 +1,472 @@
+"""Recompute evidence from a consistent SQLite snapshot, never from browser-supplied values."""
+
+import json
+from collections import defaultdict
+from datetime import date
+from statistics import median
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException
+from pydantic import Field, model_validator
+
+from .. import bricks, db, priorities
+from ..brick_metrics import analyse
+from ..insights import engine
+from ..insights.catalog import Query, Settings, measures
+from ..insights.data import prepare
+from ..moments import (
+    DAY,
+    SPORTS,
+    discover,
+    key,
+    link,
+    performance,
+    representative,
+    rows_for,
+    value,
+)
+from ..planning import Input
+from ..progress import period_progress
+
+router = APIRouter(prefix="/api/analyst")
+Sport = Literal["", "running", "cycling", "strength", "swimming"]
+Topic = Literal[
+    "overview",
+    "performance",
+    "training",
+    "return",
+    "before",
+    "recovery",
+    "bricks",
+    "goals",
+    "symptoms",
+    "insight",
+    "weekly",
+    "sessions",
+]
+Range = tuple[float | None, float | None]
+
+
+class Filters(Input):
+    duration: Range = (None, None)
+    intensity: Range = (None, None)
+    transition: Range = (None, None)
+    distance: Range = (None, None)
+    temperature: bool = False
+    run: str = Field(default="", max_length=100)
+
+
+class Focus(Input):
+    topic: Topic = "overview"
+    sport: Sport = ""
+    end: date = Field(default_factory=lambda: date.today() - DAY)
+    start: date | None = None
+    previous: date | None = None
+    benchmark: tuple[str, str, str, str] | None = None
+    filters: Filters = Field(default_factory=Filters)
+    query: Query | None = None
+    automatic: bool = False
+    weekday: int | None = Field(default=None, ge=0, le=6)
+    metric: str = Field(default="", max_length=120)
+    all_sports: bool = False
+
+    @model_validator(mode="after")
+    def limits(self):
+        if self.end > date.today() or self.end.year < 1990:
+            raise ValueError("Choose a date through today.")
+        if self.start is None:
+            self.start = self.end - 27 * DAY
+        n = (self.end - self.start).days + 1
+        if n < 1 or n > 1820 or self.start.year < 1990:
+            raise ValueError("Choose between one day and five years.")
+        if self.previous is None:
+            self.previous = self.start - n * DAY
+        if self.previous.year < 1980 or self.previous + n * DAY > self.start:
+            raise ValueError("Use non-overlapping comparison periods.")
+        return self
+
+
+def fact(title, text, href, ids=(), level="observed"):
+    return {
+        "title": title,
+        "text": text,
+        "link": href,
+        "ids": list(dict.fromkeys(ids))[:40],
+        "level": level,
+    }
+
+
+def matches_filters(p, by_id, f):
+    def inside(pair, x):
+        lo, hi = pair
+        return (lo is None or x is not None and x >= lo) and (
+            hi is None or x is not None and x <= hi
+        )
+
+    r = by_id[p["ride"]]
+    return (
+        (not f.run or p["run"] == f.run)
+        and inside(f.duration, r.timer / 60 if r.timer else None)
+        and inside(f.intensity, p["intensity"])
+        and inside(
+            f.transition, p["transition"] / 60 if p["transition"] is not None else None
+        )
+        and inside(
+            f.distance,
+            by_id[p["run"]].distance / 1000 if by_id[p["run"]].distance else None,
+        )
+    )
+
+
+def brick_facts(conn, q):
+    legs, pairs, options, alone = bricks.pairings(conn)
+    by_id = {s.id: s for s in legs}
+    pairs = [p for p in pairs if q.start <= by_id[p["run"]].start.date() <= q.end]
+    result = analyse(conn, legs, pairs, options, alone, q.filters.temperature)
+    active = [
+        p
+        for p in result["pairs"]
+        if "splits" in p and matches_filters(p, by_id, q.filters)
+    ]
+    yield fact(
+        "Bike to run",
+        f"{len(active)} linked bricks match the selection. Only matched runs contribute pace differences.",
+        "#bricks",
+        [s for p in active for s in (p["ride"], p["run"])],
+    )
+    for name, pick, unit in (
+        ("Steady pace", lambda p: p["pace"], "s/km"),
+        ("Opening kilometre", lambda p: next(iter(p["splits"]), None), "s/km"),
+        ("HR at similar pace", lambda p: p["pulse"], "bpm"),
+    ):
+        daily = defaultdict(list)
+        ids = []
+        for p in active:
+            m = pick(p)
+            if not m or m["difference"] is None:
+                continue
+            daily[by_id[p["run"]].start.date()].append(m["difference"])
+            ids.extend([p["ride"], p["run"], *m["ids"]])
+        n = len(daily)
+        if n >= 3:
+            delta = median(median(v) for v in daily.values())
+            yield fact(
+                name,
+                f"Median difference after cycling vs standalone runs was {delta:+.1f} {unit} across {n} matched days.",
+                "#bricks",
+                ids,
+            )
+        elif active:
+            yield fact(
+                name,
+                f"{n} matching days. A typical difference requires three.",
+                "#bricks",
+                ids,
+                "insufficient",
+            )
+    if active:
+        p = active[0]
+        m = p["pace"]
+        intensity = (
+            f"{p['intensity']:.1f}% FTP"
+            if p["intensity"] is not None
+            else "Intensity unavailable"
+        )
+        delta = (
+            f"{m['difference']:+.1f} s/km vs {m['days']} standalone dates."
+            if m and m["difference"] is not None
+            else p["reason"]
+        )
+        yield fact(
+            "Latest selected brick",
+            f"{by_id[p['run']].start.date()} · {intensity}. {delta}",
+            "#bricks",
+            [p["ride"], p["run"]],
+        )
+
+
+def insight_facts(conn, q):
+    if q.end >= date.today():
+        raise ValueError("Insights require completed dates.")
+    data = prepare(conn, q.start, q.end)
+    settings = Settings.model_validate(db.get(conn, "insight_settings", {}))
+    if q.query:
+        x, y = measures(data)
+        if q.query.x not in x or q.query.y not in y:
+            raise ValueError("Unknown or unavailable measurements.")
+    if q.query and not q.automatic:
+        results = [engine.evaluate(data, q.query, settings)]
+    else:
+        results = engine.screen(data, settings)
+        if q.query:
+            results = [r for r in results if r["query"] == q.query.model_dump()]
+        elif q.topic == "symptoms":
+            results = [r for r in results if r["topic"] == "symptoms"]
+        results.sort(key=lambda r: (r["status"] == "insufficient", -r["n"]))
+    if not results:
+        yield fact(
+            "No paired observations",
+            "No matching question for these dates.",
+            "#insights",
+            level="insufficient",
+        )
+    for r in results[:3]:
+        text = f"{r['n']} paired dates · {r['timing']}. "
+        if r["status"] == "insufficient":
+            text += r["reason"]
+        else:
+            lo, hi = r["interval"]
+            text += f"Adjusted difference {r['effect']:+.2f} {r['yUnit']} (interval {lo:.2f} to {hi:.2f}). Association only."
+        yield fact(
+            r["title"],
+            text,
+            "#insights",
+            [i for row in r["rows"] for i in row["ids"]],
+            r["status"],
+        )
+
+
+def symptom_facts(conn, q):
+    rows = conn.execute(
+        """SELECT region,symptom,r.name AS area,s.name AS label,
+        COUNT(*) AS n,MAX(peak) AS peak,SUM(peak=0) AS zeros FROM
+        (SELECT region,symptom,day,MAX(level) AS peak FROM observations
+        WHERE day BETWEEN ? AND ? GROUP BY region,symptom,day) o
+        JOIN recovery_labels r ON r.id=region JOIN recovery_labels s ON s.id=symptom
+        GROUP BY region,symptom ORDER BY n DESC,region,symptom""",
+        (str(q.start), str(q.end)),
+    )
+    for r in rows:
+        k = f"symptom-{r['region']}-{r['symptom']}"
+        if q.metric.startswith("symptom-") and q.metric != k:
+            continue
+        yield fact(
+            r["area"] + " · " + r["label"],
+            f"{r['n']} rated days, {r['zeros']} with a daily peak of zero. Highest recorded rating {r['peak']}/10. Missing days are unknown.",
+            link("", q.previous, q.start, q.end, [k, "time", "sleep"]),
+        )
+
+
+def training_facts(conn, days, q):
+    a, b, c = q.previous, q.start, q.end
+    sport = q.sport
+    selected = (sport,) if sport else SPORTS
+    block = period_progress(conn, days, a, b, c, selected)
+    rows = list(rows_for(conn, a, c))
+    latest = [r for r in rows if str(b) <= r["start"][:10] <= str(c)]
+    href = link(
+        sport,
+        a,
+        b,
+        c,
+        ["time", "performance", "high", "sleep", "hrv"],
+        scope="sport" if sport and not q.all_sports else "all",
+    )
+    if q.topic in ("goals", "weekly", "overview"):
+        for goal in priorities.current(conn)[: 3 if q.topic == "goals" else 1]:
+            area = goal["area"]
+            relevant = priorities.COMBINED.get(area, (area,))
+            if area in ("health", "symptoms", "recovery"):
+                n = conn.execute(
+                    "SELECT COUNT(DISTINCT day) FROM observations WHERE day BETWEEN ? AND ?",
+                    (str(b), str(c)),
+                ).fetchone()[0]
+                body = f"{n} days with symptom ratings. Unrated days are unknown."
+            else:
+                count = sum(
+                    r["sport"] in relevant
+                    or area == "football"
+                    and r["sport"] == "soccer"
+                    for r in latest
+                )
+                body = (
+                    f"{count} recorded sessions in this area."
+                    if area != "general"
+                    else "No sport mapping for this goal."
+                )
+            yield fact("Priority · " + goal["goal"], body, "#settings")
+    if q.topic in ("performance", "overview", "before", "weekly"):
+        for s in selected:
+            groups = block["sports"][s]
+            g = (
+                next((x for x in groups if tuple(key(x)) == q.benchmark), None)
+                if q.benchmark
+                else representative(groups)
+                or next((x for x in groups if x["metric"] != "endurance"), None)
+            )
+            if not g:
+                if sport:
+                    yield fact(
+                        "No comparable efforts",
+                        "The selected conditions have no qualifying measurements.",
+                        href,
+                        level="insufficient",
+                    )
+                continue
+            dest = link(
+                s,
+                a,
+                b,
+                c,
+                ["performance", "time", "high", "sleep", "hrv"],
+                g,
+                "all" if q.all_sports else "sport",
+            )
+            if q.topic != "before":
+                enough = g["delta"] is not None
+                summary = (
+                    performance(g)
+                    if enough
+                    else f"{g['event']} · {g['condition']} · {g['before']} earlier and {g['after']} recent days. Need {g['window']} per period."
+                )
+                yield fact(
+                    s.title() + " · " + g["metric"],
+                    summary,
+                    dest,
+                    [i for p in g["series"] for i in p["ids"]],
+                    "observed" if enough else "insufficient",
+                )
+            if q.topic == "before":
+                valid = [
+                    p
+                    for p in g["series"]
+                    if p["day"] >= str(b)
+                    and (
+                        q.weekday is None
+                        or date.fromisoformat(p["day"]).weekday() == q.weekday
+                    )
+                ]
+                valid.sort(
+                    key=lambda p: p["value"], reverse=g["unit"] not in ("pace", "swim")
+                )
+                for p in valid[:5]:
+                    d = str(date.fromisoformat(p["day"]) - DAY)
+                    prior = [r for r in rows if r["start"][:10] == d]
+                    context = ", ".join(
+                        f"{r['sport']} {value(r['duration'], 'seconds')}" for r in prior
+                    ) or (
+                        "No recorded sessions"
+                        if any(r["day"] == d for r in days)
+                        else "Coverage unknown"
+                    )
+                    night = next((r for r in days if r["day"] == p["day"]), {})
+                    yield fact(
+                        f"{p['day']} · {g['event']}",
+                        f"{value(p['value'], g['unit'])} · {g['condition']}. Previous day · {context}. Sleep · {value(night.get('sleep'), 'seconds')}.",
+                        dest,
+                        [*p["ids"], *[r["id"] for r in prior]],
+                    )
+    if q.topic == "sessions":
+        for r in reversed(
+            [
+                r
+                for r in latest
+                if (not sport or r["sport"] == sport)
+                and (
+                    q.weekday is None
+                    or date.fromisoformat(r["start"][:10]).weekday() == q.weekday
+                )
+            ][-8:]
+        ):
+            yield fact(
+                r["sport"].title(),
+                r["start"][:10] + " · " + value(r["duration"], "seconds"),
+                href,
+                [r["id"]],
+            )
+        return
+    if q.topic not in ("recovery", "before"):
+        for k in (
+            ["time"]
+            if sport and q.all_sports
+            else [sport]
+            if sport
+            else ["time", *SPORTS]
+        ):
+            change = block["changes"][k]
+            subset = [r for r in latest if k == "time" or r["sport"] == k]
+            if k != "time" and not subset and not change["previous"] and not sport:
+                continue
+            if change["delta"] is not None:
+                text = f"{value(change['previous'], 'seconds')} → {value(change['current'], 'seconds')} · {len(subset)} recent sessions."
+            else:
+                text = f"{len(subset)} recent sessions. Time comparison unavailable due to incomplete coverage or duration."
+            yield fact(
+                "All training" if k == "time" else k.title() + " time",
+                text,
+                href,
+                [r["id"] for r in subset],
+            )
+    if q.topic in ("recovery", "weekly", "overview", "training", "performance"):
+        for k, label, unit in (
+            ("hrv", "Overnight HRV", "ms"),
+            ("sleep", "Sleep", "seconds"),
+            ("resting", "Resting HR", "bpm"),
+        ):
+            m = block["recovery"][k]
+            if m["delta"] is not None:
+                yield fact(
+                    label,
+                    f"{value(m['previous'], unit)} → {value(m['current'], unit)} · {m['pairs']} weekday pairs.",
+                    link(sport, a, b, c, [k, "time", "high"]),
+                )
+            elif q.topic == "recovery":
+                yield fact(
+                    label,
+                    f"Only {m['pairs']} weekday pairs. Requires 75% coverage.",
+                    href,
+                    level="insufficient",
+                )
+    if q.topic == "recovery":
+        yield from symptom_facts(conn, q)
+
+
+def collect(conn, q):
+    if q.topic == "bricks":
+        return brick_facts(conn, q)
+    if q.topic == "insight":
+        return insight_facts(conn, q)
+    if q.topic == "symptoms":
+        return [*symptom_facts(conn, q), *insight_facts(conn, q)]
+    days = [
+        {"day": r["day"], **json.loads(r["metrics"])}
+        for r in conn.execute("SELECT day,metrics FROM days")
+    ]
+    if q.topic == "return":
+        events = discover(conn, days, q.start, min(q.end, date.today() - DAY))
+        return [
+            fact(e["title"], e["text"], e["link"])
+            for e in events
+            if e["title"].startswith("Return")
+            and (not q.sport or e["sport"] == q.sport)
+        ]
+    return training_facts(conn, days, q)
+
+
+def report(conn, q):
+    facts = list(collect(conn, q))
+    if not facts:
+        facts = [
+            fact(
+                "No matching records",
+                "Try a longer period or different conditions.",
+                "#timeline",
+                level="insufficient",
+            )
+        ]
+    return {
+        "focus": q.model_dump(mode="json"),
+        "facts": [dict(f, id=f"F{i + 1}") for i, f in enumerate(facts)],
+    }
+
+
+@router.post("/evidence")
+def evidence(q: Focus):
+    with db.connect() as conn:
+        conn.execute("BEGIN")
+        try:
+            return report(conn, q)
+        except ValueError as exc:
+            raise HTTPException(
+                422, "Unsupported comparison for these dates or conditions."
+            ) from exc

@@ -283,3 +283,16 @@ def test_matching_counts_distinct_prior_days_and_honours_conditions():
     assert matched["pace"]["difference"] == 15
     assert matched["pulse"] is None
     assert matched["splits"][0]["difference"] == 0
+
+
+def test_analyst_recomputes_selected_bricks_and_keeps_unknown_intensity_out():
+    from garmin_lab.analyst.evidence import Focus, evidence
+
+    with db.connect() as conn:
+        add(conn, 1, "cycling", START)
+        add(conn, 2, "running", START + 25 * MINUTE)
+    focus = {"topic": "bricks", "end": START.date()}
+    assert evidence(Focus(**focus))["facts"][0]["ids"] == ["1", "2"]
+    for field in ("duration", "transition", "distance", "intensity"):
+        q = Focus(**focus, filters={field: [99, 100]})
+        assert not evidence(q)["facts"][0]["ids"]
