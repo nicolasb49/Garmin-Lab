@@ -1,0 +1,222 @@
+.weekly-summary {
+  container-type: inline-size;
+}
+.weekly-summary .section-title {
+  margin-bottom: 12px;
+  gap: 8px;
+}
+.weekly-summary select {
+  min-height: 34px;
+  padding: 6px 9px;
+  font-size: 13px;
+}
+.week-header > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.week-header .link {
+  font-weight: 500;
+}
+.week-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(340px, 1fr);
+  gap: var(--inset);
+  padding-block: 6px 14px;
+}
+.week-breakdown table {
+  margin-top: 16px;
+}
+.week-breakdown :is(th, td) {
+  padding-block: 7px;
+}
+.week-breakdown thead th {
+  padding-top: 0;
+}
+.week-breakdown tr:last-child th[scope="row"] {
+  border-bottom: 0;
+}
+.week-breakdown .sport-name {
+  font-size: 13px;
+  color: var(--bright);
+  gap: 10px;
+}
+.week-breakdown .sport-name small {
+  font-weight: 450;
+  font-size: 11px;
+}
+.week-breakdown .sport {
+  width: 32px;
+  height: 32px;
+}
+.week-breakdown td:nth-child(3) {
+  font-weight: 580;
+  color: var(--bright);
+}
+.week-zones {
+  padding-left: var(--inset);
+  border-left: 1px solid var(--line);
+}
+.week-zone-bar {
+  height: 15px;
+  border-radius: 5px;
+  overflow: hidden;
+  display: flex;
+  margin: 18px 0 12px;
+}
+.week-zone {
+  display: grid;
+  grid-template-columns: 1.15fr 1.4fr 1fr 0.9fr;
+  align-items: center;
+  gap: 4px;
+  color: var(--dim);
+  font-size: 12px;
+  min-height: 29px;
+  white-space: nowrap;
+}
+.week-zone > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 560;
+}
+.week-zone > :is(b, span:last-child) {
+  text-align: right;
+}
+.week-zones small {
+  margin-top: 9px;
+}
+.week-trends {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.week-charts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px var(--inset);
+}
+.week-chart > :where(div:first-child, small) {
+  display: flex;
+  justify-content: space-between;
+  gap: 2px 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--dim);
+  align-items: center;
+}
+.week-chart > small {
+  font-size: 11px;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.week-bars {
+  height: 52px;
+  margin-top: 6px;
+  display: flex;
+  border-bottom: 1px solid var(--line);
+}
+.week-bars button {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  opacity: 0.45;
+}
+.week-bars button:is(:hover, .highlight) {
+  color: inherit;
+  opacity: 1;
+  background: #f3f6fb;
+}
+.week-bars button:not(:has(span)) {
+  align-items: center;
+  color: var(--muted);
+}
+.week-bars button span {
+  width: 72%;
+  min-height: 2px;
+  border-radius: 3px 3px 0 0;
+  background: currentColor;
+}
+.week-bars button .partial {
+  background: repeating-linear-gradient(
+    -45deg,
+    currentColor 0 3px,
+    transparent 3px 5px
+  );
+}
+@container (min-width: 690px) and (max-width: 760px) {
+  .week-main {
+    grid-template-columns: minmax(0, 1fr) 310px;
+    gap: 14px;
+  }
+  .week-zones {
+    padding-left: 14px;
+  }
+  .week-breakdown :is(td, .sport-name) {
+    font-size: 12px;
+  }
+}
+@container (max-width: 689px) {
+  .week-main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .week-zones {
+    padding: 15px 0 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  .week-charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 480px) {
+  .week-header > div:first-child,
+  .week-header .pager {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .week-header select {
+    flex: 1;
+  }
+  .week-header .icon {
+    width: 36px;
+    height: 36px;
+  }
+  .week-breakdown .sport {
+    display: none;
+  }
+  .week-breakdown :is(td, .sport-name, th),
+  .week-chart > div:first-child,
+  .week-chart b {
+    font-size: 12px;
+  }
+  .week-breakdown :is(td, th):not(:last-child) {
+    padding-right: 5px;
+  }
+  .week-chart > div:first-child {
+    display: grid;
+  }
+}
+@container (max-width: 340px) {
+  .week-breakdown :is(td, th) {
+    white-space: normal;
+    font-size: 11px;
+  }
+  .week-zone {
+    grid-template-columns: auto 1fr 1fr 0.8fr;
+  }
+  .week-zone > span:first-child {
+    min-width: 65px;
+    gap: 4px;
+  }
+  .week-zone,
+  .week-zone b {
+    font-size: 11px;
+  }
+  .week-zones select {
+    padding-inline: 5px;
+  }
+}

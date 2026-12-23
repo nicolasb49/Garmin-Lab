@@ -22,7 +22,7 @@ You can plan, log strength and write journal entries without a key. To replace a
 
 | View | What you can do |
 | --- | --- |
-| Overview | Compare performance by sport, weekly volume, active days and recovery. Select a sport row for the matching efforts. Open **Training review** for a dated 28-day comparison, **Daily check-in** to log how you feel or **View trends** for recovery and rehab. |
+| Overview | Check weekly distances, training time and heart rate zones. Select a row in **Performance by sport** for the matching efforts. Open **Training review** for a dated 28-day comparison, **Daily check-in** to log how you feel or **View trends** for recovery and rehab. |
 | Timeline | Line up comparable efforts, training, recovery and symptoms by date. Tap a day to inspect it or drag across dates to compare periods. |
 | Ask | Ask about a comparison, a return from a break or what preceded your strongest efforts. Follow up using the same dates and sport. |
 | Brick analysis | Open from Cycling, Running or Timeline. Review bike-to-run links and compare your pace after a ride with your standalone runs. |
@@ -138,9 +138,17 @@ Open **Brick analysis** and choose **Around 90 min at 80% FTP** for rides lastin
 - **Ride intensity** uses time-weighted watts including zeros, with at least 90% timer coverage. FTP is 95% of the best continuous 20-minute power from earlier completed rides in the trailing 90-day window. This excludes the brick ride and the current manual override. Missing power or FTP leaves intensity blank. Those bricks remain available with the intensity filter cleared.
 - **Season changes** compare the median paired difference in each half of the selected period. Each date counts once. A typical result requires three matched brick days and a change requires three per half. Until then, individual results and available splits still appear. Differences can reflect route, conditions or workout intent.
 
+### Weekly summary
+
+**Overview → Weekly summary** starts on Monday and includes today’s sessions so far. Use the arrows or week menu to revisit an earlier week. Select the dates to open that week in Calendar. The summary updates with the activity log and is independent of the saved **Weekly review**.
+
+- **Training by sport** shows sessions, recorded time and kilometres. The change column compares distance for swimming, cycling and running, and time for strength and other sports. A week in progress uses the same weekdays of the previous week. Missing dates hide changes. Missing times or distances hide only the affected comparisons.
+- **Heart rate zones** initially cover swimming, cycling and running together. Filter by one of those sports or choose **All sports** to include strength and other activities. Shares use measured heart rate time, including time below Z1. The coverage line compares that time with the selected sessions’ duration.
+- **8-week trends** include a chart for total training time and three distance charts, each with its own scale. Hover or tap a bar to read all four values for that week. With a bar focused, use the left and right arrow keys. Stripes indicate a week in progress or incomplete records. A dash means no data. Earlier weeks show full Monday–Sunday totals.
+
 ### Performance comparisons
 
-**Overview** and the sport pages share the selected range. The default 12 weeks compares the latest six weeks with the preceding six. Other ranges cover 4, 26, 52 or 104 weeks. Each range ends today, including today’s records so far. The dashed line marks the boundary between the two equal halves. Weekly bars are consecutive seven-day blocks aligned with that boundary.
+The performance comparisons on **Overview** and the sport pages share the selected range. The default 12 weeks compares the latest six weeks with the preceding six. Other ranges cover 4, 26, 52 or 104 weeks. Each range ends today, including today’s records so far. The dashed line marks the boundary between the two equal halves. Weekly bars in **Training volume** are consecutive seven-day blocks aligned with that boundary.
 
 - **Performance by sport** shows one benchmark per discipline. Repeated efforts on the same date contribute one daily median. Latest shows the last matching day. Comparing the medians of both halves requires five distinct days per half for swim pace and three for other measures. The line in **Progress** takes the median of that many consecutive matching days. For running, cycling and strength, performance changes under 1% are labelled stable as a display convention.
 - **Swimming** defaults to pool pace for the same set distance, stroke, pool length and prior rest band. **Stroke count** optionally narrows the comparison. Similar stroke counts can occur with different equipment and effort. The headline describes recent pace, and the row shows both medians without a performance rating. The swim pace sparkline uses the same five-day median as the chart.

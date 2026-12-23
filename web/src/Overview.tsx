@@ -1,4 +1,5 @@
 import { Weekly } from "./Weekly";
+import { WeeklySummary } from "./WeeklySummary";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -380,6 +381,11 @@ export default function Overview({
           return (
             <>
               <FocusSummary data={data} activities={view.activities} />
+              <WeeklySummary
+                activities={view.activities}
+                days={view.days}
+                profile={view.profile}
+              />
               <Weekly />
               {!data.tracking && <BySport data={data} />}
               <div className="progress-grid overview-grid">
