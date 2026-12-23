@@ -22,7 +22,7 @@ You can plan, log strength and write journal entries without a key. To replace a
 
 | View | What you can do |
 | --- | --- |
-| Overview | Check weekly distances, training time and heart rate zones. Select a row in **Performance by sport** for the matching efforts. Open **Training review** for a dated 28-day comparison, **Daily check-in** to log how you feel or **View trends** for recovery and rehab. |
+| Overview | Choose a week to see distances, training time, heart rate zones and an optional interpretation. Open **28-day training review** for a longer comparison. Under **Training progress**, select a sport for matching efforts, **Daily check-in** to log how you feel or **View trends** for recovery and rehab. |
 | Timeline | Line up comparable efforts, training, recovery and symptoms by date. Tap a day to inspect it or drag across dates to compare periods. |
 | Ask | Ask about a comparison, a return from a break or what preceded your strongest efforts. Follow up using the same dates and sport. |
 | Brick analysis | Open from Cycling, Running or Timeline. Review bike-to-run links and compare your pace after a ride with your standalone runs. |
@@ -138,13 +138,15 @@ Open **Brick analysis** and choose **Around 90 min at 80% FTP** for rides lastin
 - **Ride intensity** uses time-weighted watts including zeros, with at least 90% timer coverage. FTP is 95% of the best continuous 20-minute power from earlier completed rides in the trailing 90-day window. This excludes the brick ride and the current manual override. Missing power or FTP leaves intensity blank. Those bricks remain available with the intensity filter cleared.
 - **Season changes** compare the median paired difference in each half of the selected period. Each date counts once. A typical result requires three matched brick days and a change requires three per half. Until then, individual results and available splits still appear. Differences can reflect route, conditions or workout intent.
 
-### Weekly summary
+### Weekly overview
 
-**Overview → Weekly summary** starts on Monday and includes today’s sessions so far. Use the arrows or week menu to revisit an earlier week. Select the dates to open that week in Calendar. The summary updates with the activity log and is independent of the saved **Weekly review**.
+**Overview → Weekly overview** starts on Monday and includes today’s sessions so far. The arrows and week menu change the numbers and interpretation together. Select the dates to open that week in Calendar. The separate period selector under **Training progress** controls the longer comparisons below.
 
 - **Training by sport** shows sessions, recorded time and kilometres. The change column compares distance for swimming, cycling and running, and time for strength and other sports. A week in progress uses the same weekdays of the previous week. Missing dates hide changes. Missing times or distances hide only the affected comparisons.
-- **Heart rate zones** initially cover swimming, cycling and running together. Filter by one of those sports or choose **All sports** to include strength and other activities. Shares use measured heart rate time, including time below Z1. The coverage line compares that time with the selected sessions’ duration.
-- **8-week trends** include a chart for total training time and three distance charts, each with its own scale. Hover or tap a bar to read all four values for that week. With a bar focused, use the left and right arrow keys. Stripes indicate a week in progress or incomplete records. A dash means no data. Earlier weeks show full Monday–Sunday totals.
+- **Heart rate zones** initially cover swimming, cycling and running together. Filter by one of those sports or choose **All sports** to include strength and other activities. On narrow screens, expand **Zone details** to see each zone. Shares use measured heart rate time, including time below Z1. The coverage line compares that time with the selected sessions’ duration.
+- **Weekly interpretation** compares this week so far with the same weekdays last week. It runs when you expand it and stays out of the archive, including on Sunday. Use **Update interpretation** after a sync. For completed weeks, **Saved** in the menu marks existing reviews. Open one to read it or choose **Prepare weekly review** for a week with records and no review. The numbers always reflect the current log. A saved interpretation reflects its timestamp until you refresh it.
+- Expand **8-week trends** for total training time and three distance charts, each with its own scale. Hover or tap a bar to read all four values for that week. With a bar focused, use the left and right arrow keys. Stripes indicate a week in progress or incomplete records. A dash means no data. Earlier weeks show full Monday–Sunday totals.
+- **28-day training review** opens a longer comparison ending on the selected Sunday. For the current week it ends yesterday, the last complete day.
 
 ### Performance comparisons
 
@@ -254,7 +256,7 @@ Install Ollama with `qwen3.5:9b` on this computer for local question classificat
 
 **Ask** recognises German and English questions. **Charts and weekly summaries** in Local analyst settings sets the default for explanations, weekly reviews and ambiguous questions. It starts in German. Change it to English at any time. Existing weekly snapshots keep their original content until you refresh them.
 
-**Overview → Weekly review** shows the last complete Monday–Sunday week. While Garmin Lab runs, it checks at startup after sync and roughly every 15 minutes for a missing review. At least one day or training session in that week is required for automatic preparation. Training and recovery use the preceding week. Matched performance compares the latest four weeks with the previous four. The next planned race within four weeks can appear. A missing model leaves the calculations available. Use **Refresh saved review** to replace that week's snapshot after a sync or when Qwen is available again.
+Choose **Last week** in **Weekly overview** to read the most recent complete Monday–Sunday review. While Garmin Lab runs, it checks at startup after sync and roughly every 15 minutes for a missing review. At least one day or training session in that week is required for automatic preparation. Training and recovery use the preceding week. Matched performance compares the latest four weeks with the previous four. The next planned race within four weeks can appear. A missing model leaves the calculations available. Use **Refresh saved review** to replace that week's snapshot after a sync or when Qwen is available again.
 
 The local `weekly_reviews` archive stores dates, measured summaries, sources, goals and selected plan details. Chart links reopen the current log. Historical measurements can differ after edits. Journal excerpts are off by default. Enabling them lets up to three short activity notes per request inform the selection of evidence. New reports store the resulting selection without note excerpts. Keep backups private. The model never receives GPS tracks, raw FIT files, tokens or check-in notes from the log.
 

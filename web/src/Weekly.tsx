@@ -1,117 +1,155 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, CalendarRange } from "lucide-react";
-import { api, dateText, today, stamp, plus } from "./model";
+import { BookOpen, ChevronDown, RefreshCw } from "lucide-react";
+import { api, plus, stamp } from "./model";
 import { useLocalData } from "./useRecovery";
 import { Answer, type Report } from "./Answer";
+import { type WeekSummary, weeklyRequest } from "./weekData";
 
+// The archive is indexed by completed Sundays. On the current week, only use
+// its date list so the latest saved report never appears beside live totals.
 type Archive = {
   latest: string;
   dates: string[];
   report: Report | null;
   busy: boolean;
 };
-export function Weekly() {
-  const [date, select] = useState(""),
-    [version, refresh] = useState(0),
-    [expanded, expand] = useState(false),
-    [busy, setBusy] = useState(false),
-    [failure, setFailure] = useState("");
+
+export function useWeeklyArchive(selected: string, today: string) {
+  const [version, setVersion] = useState(0);
+  const [dates, setDates] = useState<string[]>([]);
+  const end = selected && plus(selected, 6);
   const { data, error } = useLocalData<Archive>(
-    "analyst/weeks" + (date ? "?end=" + date : ""),
-    today() + "-" + version,
+    "analyst/weeks" + (end ? "?end=" + end : ""),
+    today + "-" + version,
   );
-  const end = date || data?.latest;
+  function reload() {
+    setVersion((n) => n + 1);
+  }
   useEffect(() => {
-    if (!data || date || data.report || (version > 12 && !data.busy)) return;
-    const t = setTimeout(() => refresh((n) => n + 1), data.busy ? 3000 : 6000);
+    if (!data) return;
+    // Keep archived weeks in the picker while loading another week.
+    setDates(data.dates);
+    const pending =
+      (!end || end === data.latest) && !data.report && version < 12;
+    if (!data.busy && !pending) return;
+    const t = setTimeout(reload, data.busy ? 3000 : 6000);
     return () => clearTimeout(t);
-  }, [data, date, version]);
+  }, [data, end, version]);
+  return { dates, data, error, reload };
+}
+
+export function WeeklyInterpretation({
+  summary,
+  logVersion,
+  archive,
+}: {
+  summary: WeekSummary;
+  logVersion: symbol;
+  archive: ReturnType<typeof useWeeklyArchive>;
+}) {
+  const [expanded, expand] = useState(false);
+  const [generated, setGenerated] = useState<{
+    report: Report;
+    logVersion: symbol;
+  }>();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState("");
+  const { data, error, reload } = archive;
+  const { current, isCurrent } = summary;
+  // Only saved reviews are snapshots. A sync may finish during a live request.
+  const stale = isCurrent && generated && generated.logVersion !== logVersion;
+  const report = generated?.report ?? (isCurrent ? undefined : data?.report);
+  const preparing = !isCurrent && data?.busy;
+
   async function generate() {
     setFailure("");
     setBusy(true);
+    const { path, body } = weeklyRequest(summary);
     try {
-      await api("analyst/weeks", "POST", { end });
-      refresh((v) => v + 1);
-      expand(true);
+      const report = await api<Report>(path, "POST", body);
+      setGenerated({ report, logVersion });
     } catch (e) {
       setFailure((e as Error).message);
     } finally {
       setBusy(false);
+      if (!isCurrent) reload();
     }
   }
-  if (error) return <p role="alert">{error}</p>;
-  if (!data || !end) return null;
-  const r = data.report;
-  const working = busy || data.busy;
-  const heading = plus(end, -6);
+
+  if (!isCurrent && error && !report)
+    return (
+      <p role="alert">
+        {error}{" "}
+        <button className="link" onClick={reload}>
+          Retry review
+        </button>
+      </p>
+    );
+  if (!isCurrent && !data && !report)
+    return <p role="status">Checking saved review…</p>;
+  if (!current.covered && (isCurrent || !report)) return null;
+  if (preparing && !report && !busy)
+    return (
+      <p role="status">
+        Checking for a saved review while the analyst is busy…
+      </p>
+    );
+
   return (
-    <section className="panel weekly-review">
-      <div className="section-title">
-        <h2>
-          <CalendarRange size={19} />
-          Weekly review
-        </h2>
-        <select
-          aria-label="Weekly archive"
-          value={date}
-          disabled={working}
-          onChange={(e) => {
-            select(e.target.value);
-            expand(true);
-            setFailure("");
-          }}
-        >
-          <option value="">Latest completed week</option>
-          {data.dates
-            .filter((d) => d !== data.latest)
-            .map((d) => (
-              <option key={d} value={d}>
-                Through {dateText(d, { dateStyle: "medium" })}
-              </option>
-            ))}
-        </select>
-      </div>
-      <small>
-        {dateText(heading)} – {dateText(end, { dateStyle: "medium" })}
-        {r?.created ? " · Saved " + stamp(r.created) : ""}
-      </small>
-      {!expanded && r && (
-        <p>
-          {r.answer ? (
-            r.answer.paragraphs[0].text
-          ) : r.comments[0] ? (
-            <>
-              <strong>AI interpretation · </strong>
-              {r.comments[0].interpretation}
-            </>
-          ) : (
-            r.facts.find((f) => f.title === "All training")?.text ||
-            r.facts[0]?.text
+    <div className="week-interpretation">
+      <button
+        className="week-toggle"
+        aria-expanded={expanded}
+        onClick={() => {
+          expand(!expanded);
+          if (!expanded && (!report || stale) && !busy) generate();
+        }}
+      >
+        <BookOpen size={17} />
+        {isCurrent || report
+          ? "Weekly interpretation"
+          : "Prepare weekly review"}
+        <span>
+          {isCurrent
+            ? "Week so far"
+            : report?.created && "Saved " + stamp(report.created)}
+        </span>
+        <ChevronDown size={17} />
+      </button>
+      {expanded && (
+        <div className="week-reading">
+          {busy && <p role="status">Preparing your interpretation…</p>}
+          {failure && (
+            <p role="alert">
+              {failure}{" "}
+              <button
+                className="link"
+                disabled={busy || preparing}
+                onClick={generate}
+              >
+                Retry
+              </button>
+            </p>
           )}
-        </p>
+          {stale && !busy && !failure && (
+            <p role="status">
+              The training log has been updated. Refresh the interpretation to
+              include the latest records.
+            </p>
+          )}
+          {report && !stale && <Answer report={report} />}
+          {report && !!current.covered && !failure && (
+            <button
+              className="link week-refresh"
+              disabled={busy || preparing}
+              onClick={generate}
+            >
+              <RefreshCw />
+              {isCurrent ? "Update interpretation" : "Refresh saved review"}
+            </button>
+          )}
+        </div>
       )}
-      {expanded && r && <Answer report={r} />}
-      {working && <p role="status">Preparing your review…</p>}
-      {failure && <p role="alert">{failure}</p>}
-      <div className="weekly-actions">
-        {r && (
-          <button
-            className="link"
-            aria-expanded={expanded}
-            onClick={() => expand(!expanded)}
-          >
-            {expanded ? "Collapse" : "Read weekly review"} <ArrowRight />
-          </button>
-        )}
-        {(!r || expanded) && (
-          <button disabled={working} className="secondary" onClick={generate}>
-            {r ? "Refresh saved review" : "Prepare review"}
-          </button>
-        )}
-        <a className="link" href="#review">
-          28-day review
-        </a>
-      </div>
-    </section>
+    </div>
   );
 }

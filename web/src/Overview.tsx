@@ -1,5 +1,4 @@
-import { Weekly } from "./Weekly";
-import { WeeklySummary } from "./WeeklySummary";
+import { WeeklyOverview } from "./WeeklySummary";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -250,9 +249,6 @@ function BySport({ data }: { data: Progress }) {
     <section className="panel sport-overview">
       <div className="section-title">
         <h2>Performance by sport</h2>
-        <a className="link" href="#review">
-          Training review <ArrowRight />
-        </a>
       </div>
       <div className="sport-line column-labels">
         <span>Sport</span>
@@ -347,12 +343,8 @@ export default function Overview({
   const [revision, refresh] = useState(0);
   return (
     <div className="progress-workspace">
-      <div className="pagehead progress-heading">
-        <div>
-          <h1>Overview</h1>
-          <p>{rangeLabel(weeks)}</p>
-        </div>
-        <ProgressRange weeks={weeks} change={change} />
+      <div className="pagehead">
+        <h1>Overview</h1>
         <button
           className="primary"
           onClick={() => view.edit(create("workout"))}
@@ -365,6 +357,18 @@ export default function Overview({
           Connect Garmin in Settings to start syncing <ArrowRight size={16} />
         </a>
       )}
+      <WeeklyOverview
+        activities={view.activities}
+        days={view.days}
+        profile={view.profile}
+      />
+      <div className="pagehead progress-heading">
+        <div>
+          <h2>Training progress</h2>
+          <p>{rangeLabel(weeks)}</p>
+        </div>
+        <ProgressRange weeks={weeks} change={change} />
+      </div>
       <ProgressData
         activities={view.activities}
         weeks={weeks}
@@ -381,12 +385,6 @@ export default function Overview({
           return (
             <>
               <FocusSummary data={data} activities={view.activities} />
-              <WeeklySummary
-                activities={view.activities}
-                days={view.days}
-                profile={view.profile}
-              />
-              <Weekly />
               {!data.tracking && <BySport data={data} />}
               <div className="progress-grid overview-grid">
                 {data.tracking && recovery}

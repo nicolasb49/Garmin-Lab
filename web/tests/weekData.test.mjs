@@ -1,10 +1,69 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { plus } from "../src/model.ts";
-import { change, weekSummary, weekZones } from "../src/weekData.ts";
+import {
+  change,
+  weeklyRequest,
+  weekSummary,
+  weekZones,
+} from "../src/weekData.ts";
 
 const days = (from, length) =>
   Array.from({ length }, (_, i) => ({ day: plus(from, i) }));
+
+test("archived Sundays extend the picker without adding observed days", () => {
+  const archive = ["2026-12-27", "2026-12-13", "2026-12-20"];
+  const summary = weekSummary([], [], "", "2027-01-05", archive);
+  assert.deepEqual(summary.choices, [
+    "2027-01-04",
+    "2026-12-28",
+    "2026-12-21",
+    "2026-12-14",
+    "2026-12-07",
+  ]);
+  const oldest = summary.choices.at(-1);
+  const saved = weekSummary([], [], oldest, "2027-01-05", archive);
+  assert.equal(saved.current.to, "2026-12-13");
+  assert.equal(saved.current.covered, 0);
+  assert.equal(saved.current.time.value, null);
+  assert.equal(saved.isCurrent, false);
+});
+
+test("Sunday is still current until Monday starts a new comparison", () => {
+  const observed = days("2026-12-21", 15);
+  const selected = "2026-12-28";
+  const sunday = weekSummary([], observed, selected, "2027-01-03");
+  assert.equal(sunday.isCurrent, true);
+  assert.equal(sunday.current.days, 7);
+  assert.equal(weeklyRequest(sunday).path, "analyst/explain");
+  const completed = weekSummary([], observed, selected, "2027-01-04");
+  assert.equal(completed.isCurrent, false);
+  assert.equal(completed.current.to, "2027-01-03");
+  assert.deepEqual(weeklyRequest(completed), {
+    path: "analyst/weeks",
+    body: { end: "2027-01-03" },
+  });
+  assert.equal(completed.previous.from, "2026-12-21");
+  assert.equal(completed.previous.to, "2026-12-27");
+  const latest = weekSummary([], observed, "", "2027-01-04");
+  assert.equal(latest.isCurrent, true);
+  assert.equal(latest.current.from, "2027-01-04");
+  assert.equal(latest.previous.from, selected);
+  assert.equal(latest.previous.to, selected);
+});
+
+test("live interpretations compare the same weekdays across the year boundary", () => {
+  const live = weekSummary([], [], "", "2027-01-06", ["2027-01-03"]);
+  assert.deepEqual(weeklyRequest(live), {
+    path: "analyst/explain",
+    body: {
+      topic: "weekly",
+      start: "2027-01-04",
+      end: "2027-01-06",
+      previous: "2026-12-28",
+    },
+  });
+});
 
 test("a Monday without activity distinguishes an observed rest day from a gap", () => {
   const monday = "2026-03-30";

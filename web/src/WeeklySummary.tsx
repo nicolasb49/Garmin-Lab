@@ -1,6 +1,13 @@
 import { useMemo, useState } from "react";
-import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  ArrowUpRight,
+  ChartColumn,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import { Sport } from "./components";
+import { useWeeklyArchive, WeeklyInterpretation } from "./Weekly";
 import {
   type Activity,
   type View,
@@ -9,6 +16,7 @@ import {
   duration,
   label,
   num,
+  plus,
   sports,
   today,
 } from "./model";
@@ -42,7 +50,6 @@ function delta(value: number | null, distance = false) {
 }
 
 function comparison(current: Week, previous: Week) {
-  if (!current.covered) return "No records for these dates.";
   if (current.covered < current.days)
     return (
       current.covered + " of " + current.days + " days covered · Changes hidden"
@@ -135,9 +142,10 @@ const zoneColors = [
 
 function Zones({ rows, floors }: { rows: Activity[]; floors: number[] }) {
   const [scope, setScope] = useState("endurance");
+  const [expanded, expand] = useState(false);
   const { zones, measured, time: total, sessions } = weekZones(rows, scope);
   return (
-    <div className="week-zones">
+    <div className="week-zones" data-expanded={expanded}>
       <div className="section-title">
         <h3>Heart rate zones</h3>
         <select
@@ -198,22 +206,31 @@ function Zones({ rows, floors }: { rows: Activity[]; floors: number[] }) {
               <span>{num((100 * value) / measured, "%", 1)}</span>
             </div>
           ))}
-          <small>
-            HR recorded for {time(measured)}
-            {total != null && measured <= total && (
-              <>
-                {" "}
-                of {time(total)} ({num((100 * measured) / total, "%", 1)})
-              </>
-            )}
-          </small>
+          <div className="week-coverage">
+            <small>
+              HR recorded for {time(measured)}
+              {total != null && measured <= total && (
+                <>
+                  {" "}
+                  of {time(total)} ({num((100 * measured) / total, "%", 1)})
+                </>
+              )}
+            </small>
+            <button
+              className="link"
+              aria-expanded={expanded}
+              onClick={() => expand(!expanded)}
+            >
+              Zone details <ChevronDown />
+            </button>
+          </div>
         </>
       )}
     </div>
   );
 }
 
-function Trends({ weeks }: { weeks: Week[] }) {
+function Trends({ weeks, isCurrent }: { weeks: Week[]; isCurrent: boolean }) {
   const [selected, select] = useState(7);
   const [hover, preview] = useState<number>();
   const active = hover ?? selected;
@@ -229,7 +246,7 @@ function Trends({ weeks }: { weeks: Week[] }) {
             ? " · No records"
             : !week.complete
               ? " · Incomplete data"
-              : week.days < 7 && " · Week so far"}
+              : isCurrent && active === 7 && " · Week so far"}
         </small>
       </div>
       <div className="week-charts">
@@ -286,7 +303,7 @@ function Trends({ weeks }: { weeks: Week[] }) {
                     ) : (
                       <span
                         className={
-                          !complete || weeks[i].days < 7 ? "partial" : ""
+                          !complete || (isCurrent && i === 7) ? "partial" : ""
                         }
                         style={{ height: (100 * value) / max + "%" }}
                       />
@@ -306,31 +323,40 @@ function Trends({ weeks }: { weeks: Week[] }) {
   );
 }
 
-export function WeeklySummary({
+export function WeeklyOverview({
   activities,
   days,
   profile,
 }: Pick<View, "activities" | "days" | "profile">) {
   const [selected, select] = useState("");
+  const [trends, showTrends] = useState(false);
   const now = today();
-  const { choices, current, previous, weeks } = useMemo(
-    () => weekSummary(activities, days, selected, now),
-    [activities, days, selected, now],
+  const archive = useWeeklyArchive(selected, now);
+  const logVersion = useMemo(() => Symbol(), [activities, days]);
+  const summary = useMemo(
+    () => weekSummary(activities, days, selected, now, archive.dates),
+    [activities, days, selected, now, archive.dates],
+  );
+  const { choices, current, previous, weeks, isCurrent } = summary;
+  const saved = useMemo(
+    () => new Set(archive.dates.map((day) => plus(day, -6))),
+    [archive.dates],
   );
   const index = choices.indexOf(current.from);
   const move = (i: number) => select(i === 0 ? "" : choices[i]);
+  const hasHistory = weeks.some((week) => week.covered);
   return (
-    <section className="panel weekly-summary" aria-label="Weekly summary">
+    <section className="panel weekly-summary" aria-label="Weekly overview">
       <div className="section-title week-header">
         <div>
-          <h2>Weekly summary</h2>
+          <h2>Weekly overview</h2>
           <a
             className="link"
             href={"#training/" + current.from}
             title="Open week in calendar"
           >
             {range(current, true)}
-            {current.days < 7 && " · Week so far"} <ArrowUpRight />
+            <ArrowUpRight />
           </a>
         </div>
         <div className="pager">
@@ -343,7 +369,7 @@ export function WeeklySummary({
             <ChevronLeft />
           </button>
           <select
-            aria-label="Summary week"
+            aria-label="Week"
             value={current.from}
             onChange={(e) => move(e.target.selectedIndex)}
           >
@@ -354,6 +380,7 @@ export function WeeklySummary({
                   : i === 1
                     ? "Last week"
                     : "Week of " + dateText(day, { dateStyle: "medium" })}
+                {saved.has(day) && " · Saved"}
               </option>
             ))}
           </select>
@@ -367,16 +394,41 @@ export function WeeklySummary({
           </button>
         </div>
       </div>
-      {weeks.some((week) => week.covered) ? (
-        <>
-          <div className="week-main">
-            <Breakdown current={current} previous={previous} />
-            <Zones rows={current.rows} floors={profile.zones} />
-          </div>
-          <Trends weeks={weeks} key={current.from} />
-        </>
+      {current.covered ? (
+        <div className="week-main">
+          <Breakdown current={current} previous={previous} />
+          <Zones rows={current.rows} floors={profile.zones} />
+        </div>
       ) : (
-        <p>No training or daily records in these eight weeks.</p>
+        <p className="week-empty">
+          No training or daily records for this week.
+        </p>
+      )}
+      <WeeklyInterpretation
+        key={isCurrent ? "live-" + current.to : current.to}
+        summary={summary}
+        logVersion={logVersion}
+        archive={archive}
+      />
+      <div className="week-more">
+        {hasHistory && (
+          <button
+            className="link"
+            aria-expanded={trends}
+            onClick={() => showTrends(!trends)}
+          >
+            <ChartColumn /> 8-week trends <ChevronDown />
+          </button>
+        )}
+        <a
+          className="link"
+          href={isCurrent ? "#review" : "#review?end=" + current.to}
+        >
+          28-day training review <ArrowUpRight />
+        </a>
+      </div>
+      {hasHistory && trends && (
+        <Trends weeks={weeks} isCurrent={isCurrent} key={current.from} />
       )}
     </section>
   );

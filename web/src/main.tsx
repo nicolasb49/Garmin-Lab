@@ -301,7 +301,9 @@ function App() {
                     <Activities key={tab} {...view} initialSport={tab} />
                   )}
                   {page === "symptoms" && <SymptomsPage />}
-                  {page === "review" && <Review {...view} />}
+                  {page === "review" && (
+                    <Review key={through} {...view} through={through} />
+                  )}
                   {page === "bricks" && <Bricks {...view} reload={reload} />}
                   {page === "ask" && <Ask />}
                   {page === "timeline" && (

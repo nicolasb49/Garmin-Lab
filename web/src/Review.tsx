@@ -75,9 +75,15 @@ const recovery = [
 ];
 const shortDay = (d: string) =>
   dateText(d, { weekday: "short", month: "short", day: "numeric" });
-export function Review({ activities, profile, open, go }: View) {
+export function Review({
+  activities,
+  profile,
+  open,
+  go,
+  through,
+}: View & { through: string }) {
   const yesterday = plus(today(), -1);
-  const [end, setEnd] = useState(""),
+  const [end, setEnd] = useState(through <= yesterday ? through : ""),
     [result, setResult] = useState<ReviewData>(),
     [error, setError] = useState(""),
     [selected, setSelected] = useState("");

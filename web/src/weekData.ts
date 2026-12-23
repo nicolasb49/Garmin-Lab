@@ -19,6 +19,7 @@ export function weekSummary(
   days: Day[],
   selected: string,
   today: string,
+  archivedSundays: readonly string[] = [],
 ) {
   const latest = monday(today);
   const start = selected && selected < latest ? monday(selected) : latest;
@@ -26,6 +27,8 @@ export function weekSummary(
   for (const a of activities) observed.add(a.start.slice(0, 10));
   let first = start === latest ? plus(latest, -7) : start;
   for (const day of observed) if (day < first) first = day;
+  // Saved reviews extend the picker without establishing daily coverage.
+  for (const day of archivedSundays) if (day < first) first = day;
   const choices: string[] = [];
   const earliest = monday(first);
   for (let day = latest; day >= earliest; day = plus(day, -7))
@@ -91,10 +94,27 @@ export function weekSummary(
   // The trend keeps full prior weeks. Only the comparison ends on the same weekday.
   const previous =
     current.days === 7 ? weeks[6] : period(weeks[6].from, plus(current.to, -7));
-  return { choices, current, previous, weeks };
+  return { choices, current, previous, weeks, isCurrent: start === latest };
 }
 
-export type Week = ReturnType<typeof weekSummary>["current"];
+export type WeekSummary = ReturnType<typeof weekSummary>;
+export type Week = WeekSummary["current"];
+
+// A live explanation must compare the same weekdays and never write an archive.
+export function weeklyRequest({ isCurrent, current, previous }: WeekSummary) {
+  const end = current.to;
+  return isCurrent
+    ? {
+        path: "analyst/explain",
+        body: {
+          topic: "weekly",
+          start: current.from,
+          end,
+          previous: previous.from,
+        },
+      }
+    : { path: "analyst/weeks", body: { end } };
+}
 
 export function weekZones(rows: Activity[], scope: string) {
   const selected = rows.filter(
