@@ -8,6 +8,7 @@ type Preferences = {
   journal: boolean;
   context: number;
   idle: number;
+  language: "de" | "en";
 };
 type Status = {
   state: string;
@@ -54,14 +55,10 @@ export function LocalAI() {
       const r = await api<{
         elapsed: number;
         notice: string;
-        comments: { interpretation: string }[];
+        example: string;
       }>("analyst/check", "POST");
       setNotice(
-        r.notice ||
-          "Example completed in " +
-            r.elapsed +
-            " s. " +
-            r.comments[0].interpretation,
+        r.notice || "Example completed in " + r.elapsed + " s. " + r.example,
       );
     } catch (e) {
       setNotice((e as Error).message);
@@ -110,6 +107,22 @@ export function LocalAI() {
             including archived reviews. Check-in notes and GPS tracks stay out.
           </small>
           <div className="formgrid">
+            <label>
+              Charts and weekly summaries
+              <select
+                value={p.language}
+                disabled={busy}
+                onChange={(e) =>
+                  void save({
+                    language: e.target.value as Preferences["language"],
+                  })
+                }
+              >
+                <option value="de">Deutsch</option>
+                <option value="en">English</option>
+              </select>
+              <small>Ask follows the language of your question.</small>
+            </label>
             <label>
               Context tokens
               <select

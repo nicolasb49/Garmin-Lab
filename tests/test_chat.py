@@ -129,7 +129,13 @@ def test_selected_efforts_count_preceding_days_once_and_do_not_infer_patterns(
     monkeypatch.setattr(
         runtime, "generate", lambda *a: pytest.fail("No inference from selected dates")
     )
-    result = runtime.interpret({"facts": facts, "focus": {"topic": "before"}})
+    result = runtime.interpret(
+        {
+            "facts": [dict(f, id=f"F{i + 1}") for i, f in enumerate(facts)],
+            "focus": {"topic": "before"},
+        },
+        lang="en",
+    )
     assert not result["comments"] and "cannot establish" in result["notice"]
 
 
@@ -140,7 +146,7 @@ def test_missing_sport_comparison_cannot_be_replaced_with_recovery(monkeypatch):
     monkeypatch.setattr(
         runtime, "generate", lambda *a: pytest.fail("Missing primary comparison")
     )
-    r = runtime.interpret(data)
+    r = runtime.interpret(data, lang="en")
     assert not r["comments"] and "not enough" in r["notice"]
 
 

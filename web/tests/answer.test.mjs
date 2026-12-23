@@ -24,3 +24,15 @@ test("unavailable and unrecognized model replies retain all measured sources", (
     assert.deepEqual([...top, ...all], facts);
   }
 });
+
+import { citedSources } from "../src/answerData.ts";
+test("references follow paragraph order and keep all underlying sources", () => {
+  const answer = { paragraphs: [{ source: "F3" }, { source: "F1" }] };
+  assert.deepEqual(citedSources({ facts, answer }), [
+    facts[2],
+    facts[0],
+    facts[1],
+    facts[3],
+  ]);
+  assert.deepEqual(citedSources({ facts }), facts);
+});

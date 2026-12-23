@@ -40,7 +40,11 @@ export function Explain({
       </button>
       {active && (
         <Modal close={() => show(false)}>
-          <h2>About this comparison</h2>
+          <h2>
+            {result?.answer?.language === "de"
+              ? "Dein Vergleich"
+              : "About this comparison"}
+          </h2>
           {error ? (
             <p role="alert">{error}</p>
           ) : result ? (

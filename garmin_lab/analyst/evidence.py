@@ -94,14 +94,38 @@ class Focus(Input):
         return self
 
 
-def fact(title, text, href, ids=(), level="observed"):
+def fact(title, text, href, ids=(), level="observed", *, kind="missing", **data):
     return {
         "title": title,
         "text": text,
         "link": href,
         "ids": list(dict.fromkeys(ids))[:40],
         "level": level,
+        "reading": {"kind": kind, **data},
     }
+
+
+def effort(g, sport, phase="comparison"):
+    """Keep the original numeric inputs separate from labels and formatted evidence."""
+    return dict(
+        kind="effort",
+        sport=sport,
+        phase=phase,
+        **{
+            k: g[k]
+            for k in (
+                "metric",
+                "event",
+                "condition",
+                "unit",
+                "before",
+                "after",
+                "window",
+                "previous",
+                "current",
+            )
+        },
+    )
 
 
 def matches_filters(p, by_id, f):
@@ -162,6 +186,9 @@ def brick_facts(conn, q):
         "#bricks",
         [s for p in active for s in (p["ride"], p["run"])],
         "observed" if active else "insufficient",
+        kind="bricks",
+        count=len(active),
+        filters=selection,
     )
     for name, pick, unit in (
         ("Steady pace", lambda p: p["pace"], "s/km"),
@@ -192,6 +219,11 @@ def brick_facts(conn, q):
                 f"After cycling vs standalone runs · {comparison} (median across {n} matched days).",
                 "#bricks",
                 ids,
+                kind="brick",
+                metric=name,
+                unit=unit,
+                count=n,
+                delta=delta,
             )
         elif active:
             yield fact(
@@ -200,6 +232,10 @@ def brick_facts(conn, q):
                 "#bricks",
                 ids,
                 "insufficient",
+                kind="brick",
+                metric=name,
+                unit=unit,
+                count=n,
             )
     if active:
         p = active[0]
@@ -219,6 +255,7 @@ def brick_facts(conn, q):
             f"{by_id[p['run']].start.date()} · {intensity}. {delta}",
             "#bricks",
             [p["ride"], p["run"]],
+            kind="detail",
         )
 
 
@@ -260,6 +297,12 @@ def insight_facts(conn, q):
             "#insights",
             [i for row in r["rows"] for i in row["ids"]],
             r["status"],
+            kind="insight",
+            minimum=settings.minimum,
+            **{
+                k: r.get(k)
+                for k in ("xName", "yName", "yUnit", "n", "interval", "effect", "query")
+            },
         )
 
 
@@ -281,6 +324,10 @@ def symptom_facts(conn, q):
             r["area"] + " · " + r["label"],
             f"{r['n']} rated days, {r['zeros']} with a daily peak of zero. Highest recorded rating {r['peak']}/10. Missing days are unknown.",
             link("", q.previous, q.start, q.end, [k, "time", "sleep"]),
+            kind="symptom",
+            count=r["n"],
+            zeros=r["zeros"],
+            peak=r["peak"],
         )
 
 
@@ -312,6 +359,7 @@ def previous_days(group, points, rows, days, sport, dest):
                 f"{value(p['value'], group['unit'])} · {group['condition']}. Previous day · {context}. Sleep · {value(night, 'seconds')}.",
                 dest,
                 [*p["ids"], *[r["id"] for r in prior]],
+                kind="detail",
             )
         )
     n = len(details)
@@ -339,6 +387,14 @@ def previous_days(group, points, rows, days, sport, dest):
         " ".join(summary),
         dest,
         [i for f in details for i in f["ids"]],
+        kind="before",
+        count=n,
+        total=len(points),
+        sport=sport,
+        training=dict(recorded),
+        empty=empty,
+        nights=len(sleep),
+        sleep=median(sleep) if sleep else None,
     )
     yield from details
 
@@ -387,7 +443,15 @@ def training_facts(conn, days, q):
                     if area != "general"
                     else "No sport mapping for this goal."
                 )
-            yield fact("Priority · " + goal["goal"], body, "#settings")
+            yield fact(
+                "Priority · " + goal["goal"],
+                body,
+                "#settings",
+                kind="priority",
+                area=area,
+                goal=goal["goal"],
+                count=n if area in ("health", "symptoms", "recovery") else count,
+            )
     if with_efforts:
         for s in selected:
             groups = block["sports"][s]
@@ -404,6 +468,8 @@ def training_facts(conn, days, q):
                         "The selected conditions have no qualifying measurements.",
                         href,
                         level="insufficient",
+                        kind="missing",
+                        sport=s,
                     )
                 continue
             dest = link(
@@ -428,6 +494,7 @@ def training_facts(conn, days, q):
                     dest,
                     [i for p in g["series"] for i in p["ids"]],
                     "observed" if enough else "insufficient",
+                    **effort(g, s),
                 )
             if q.topic == "before":
                 valid = [
@@ -460,6 +527,10 @@ def training_facts(conn, days, q):
                 r["start"][:10] + " · " + value(r["duration"], "seconds"),
                 href,
                 [r["id"]],
+                kind="session",
+                day=r["start"][:10],
+                duration=r["duration"],
+                sport=r["sport"],
             )
         return
     if q.topic not in ("recovery", "before") and (not q.lanes or "time" in q.lanes):
@@ -483,6 +554,12 @@ def training_facts(conn, days, q):
                 text,
                 href,
                 [r["id"] for r in subset],
+                "observed" if change["delta"] is not None else "insufficient",
+                kind="training",
+                sport=k,
+                previous=change["previous"],
+                current=change["current"],
+                count=len(subset),
             )
     if q.topic in ("recovery", "weekly", "overview", "training", "performance"):
         for k, label, unit in (
@@ -498,6 +575,12 @@ def training_facts(conn, days, q):
                     label,
                     f"{value(m['previous'], unit)} → {value(m['current'], unit)} · {m['pairs']} weekday pairs.",
                     link(sport, a, b, c, [k, "time", "high"]),
+                    kind="recovery",
+                    metric=k,
+                    previous=m["previous"],
+                    current=m["current"],
+                    pairs=m["pairs"],
+                    unit=unit,
                 )
             elif q.topic == "recovery" or q.lanes:
                 yield fact(
@@ -505,6 +588,10 @@ def training_facts(conn, days, q):
                     f"Only {m['pairs']} weekday pairs. Requires 75% coverage.",
                     href,
                     level="insufficient",
+                    kind="recovery",
+                    metric=k,
+                    pairs=m["pairs"],
+                    unit=unit,
                 )
     if q.topic == "recovery":
         yield from symptom_facts(conn, q)
@@ -527,14 +614,10 @@ def collect(conn, q):
         return ftp(conn, q)
     if q.topic in ("chart", "volume"):
         return chart(conn, days, q)
+    from .comeback import comeback
+
     if q.topic == "return":
-        events = discover(conn, days, q.start, min(q.end, date.today() - DAY))
-        return [
-            fact(e["title"], e["text"], e["link"])
-            for e in events
-            if e["title"].startswith("Return")
-            and (not q.sport or e["sport"] == q.sport)
-        ]
+        return comeback(conn, days, q)
     if q.lanes:
         primary = list(training_facts(conn, days, q))
         extra = list(
@@ -555,15 +638,46 @@ def collect(conn, q):
             )
         )
         highlighted = []
-        if q.event and q.end < date.today():
+        if q.event.startswith("Return to ") and q.end < date.today():
+            highlighted = list(comeback(conn, days, q))
+            if highlighted:
+                primary = [r for r in primary if r["reading"]["kind"] != "effort"]
+        elif q.event and q.end < date.today():
             for e in discover(conn, days, q.start, q.end):
                 if (
                     e["title"] == q.event
                     and e["day"] == str(q.start)
                     and e["end"] == str(q.end)
+                    and e["previous"] == str(q.previous)
                     and e["sport"] == q.sport
                 ):
-                    highlighted.append(fact(e["title"], e["text"], e["link"]))
+                    if "share" in e:
+                        highlighted.append(
+                            fact(
+                                e["title"],
+                                e["text"],
+                                e["link"],
+                                kind="share",
+                                sport=e["sport"],
+                                **e["share"],
+                            )
+                        )
+                    else:
+                        # Use the recomputed values for the highlighted Timeline row.
+                        metric = e["metric"]
+                        selected = {"time": "training", "performance": "effort"}.get(
+                            metric
+                        )
+                        rows = [*primary, *extra]
+                        rows.sort(
+                            key=lambda f: (
+                                not (
+                                    f["reading"]["kind"] == selected
+                                    or f["reading"].get("metric") == metric
+                                )
+                            )
+                        )
+                        return rows
                     break
         return [*highlighted, *primary, *extra]
     return training_facts(conn, days, q)
@@ -578,6 +692,8 @@ def report(conn, q):
                 "Try a longer period or different conditions.",
                 "#timeline",
                 level="insufficient",
+                kind="missing",
+                sport=q.sport,
             )
         ]
     return {

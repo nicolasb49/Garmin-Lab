@@ -242,3 +242,66 @@ button.link.explain:hover {
     font-size: 9px;
   }
 }
+.plain-answer {
+  max-width: 70ch;
+  margin-bottom: 14px;
+  color: var(--ink);
+  font-size: 15px;
+}
+.plain-answer p {
+  line-height: 1.65;
+  margin: 0 0 9px;
+}
+.plain-answer p:first-child {
+  font-size: 17px;
+  font-weight: 550;
+  color: #123457;
+}
+.plain-answer .source-ref {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: 2px;
+  background: #e2f5ef;
+  color: #096656;
+  border-radius: 6px;
+  border: 0;
+  min-width: 21px;
+  padding: 0 4px;
+  min-height: 21px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.plain-answer .source-ref:hover {
+  background: #caeee3;
+}
+.analyst-point:focus {
+  outline: 2px solid #148c7a;
+  outline-offset: 2px;
+}
+.analyst-answer details.answer-evidence {
+  margin: 12px 0;
+  border-block: 1px solid var(--line);
+  padding-block: 12px;
+}
+.answer-evidence > summary svg {
+  display: inline-block;
+  vertical-align: -3px;
+  margin-inline: 5px;
+}
+.answer-date {
+  white-space: nowrap;
+}
+.analyst-answer > .answer-next {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 550;
+  margin-block: 12px;
+}
+.answer-next svg {
+  flex: none;
+}
+.answer-notice {
+  display: block;
+  margin-top: 8px;
+}

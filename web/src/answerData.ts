@@ -21,6 +21,11 @@ export type Report = {
   comments: { source: string; interpretation: string; followup: string }[];
   model: string | null;
   created?: string;
+  answer?: {
+    language: "de" | "en";
+    paragraphs: { source: string; text: string }[];
+    followup: string;
+  };
 };
 
 /** Keep the original question's measurements visible even if Qwen discusses other evidence. */
@@ -34,4 +39,13 @@ export function groupSources({ focus, facts, comments }: Report) {
       ? [...lead, ...discussed]
       : facts.slice(0, 3);
   return { top, all: facts.filter((f) => !top.includes(f)) };
+}
+
+/** A new report has a paragraph per cited source. Old snapshots keep their original layout. */
+export function citedSources(r: Report) {
+  const cited = new Set(r.answer?.paragraphs.map((p) => p.source));
+  const ordered = [...cited].flatMap((id) =>
+    r.facts.filter((f) => f.id === id),
+  );
+  return [...ordered, ...r.facts.filter((f) => !cited.has(f.id))];
 }

@@ -58,6 +58,10 @@ def ftp(conn, q):
             f"{first} · {points[first]['ftpEstimate']:.1f} W → {last} · {points[last]['ftpEstimate']:.1f} W across {len(points)} eligible days. A peak can expire without a drop in measured power.",
             "#cycling",
             [r["ftpSourceId"] for r in points.values()],
+            kind="ftpHistory",
+            previous=points[first]["ftpEstimate"],
+            current=points[last]["ftpEstimate"],
+            count=len(points),
         )
     if current.get("ftpSourceId"):
         yield fact(
@@ -65,6 +69,8 @@ def ftp(conn, q):
             f"{current['ftpEstimate']:.1f} W at period end, using 95% of the best continuous 20-minute effort in the preceding 90 days including the end date.",
             "#cycling",
             [current["ftpSourceId"]],
+            kind="ftp",
+            current=current["ftpEstimate"],
         )
     else:
         yield fact(
@@ -72,6 +78,7 @@ def ftp(conn, q):
             "No eligible effort in the last 90 days.",
             "#cycling",
             level="insufficient",
+            kind="ftp",
         )
 
 
@@ -119,6 +126,9 @@ def chart(conn, days, q):
                 "Rehab",
                 f"{row[0]} logged sessions across {row[1]} dates. Unlogged days are unknown.",
                 link("", q.previous, q.start, q.end, ["rehab"]),
+                kind="rehab",
+                count=row[0],
+                days=row[1],
             )
             continue
         if k.startswith("symptom-"):
@@ -172,6 +182,8 @@ def chart(conn, days, q):
                     href,
                     ids,
                     "insufficient",
+                    kind="volume",
+                    metric=k,
                 )
             else:
                 yield fact(
@@ -179,6 +191,11 @@ def chart(conn, days, q):
                     f"{value(earlier, unit)} → {value(current, unit)} across the two periods.",
                     href,
                     ids,
+                    kind="volume",
+                    metric=k,
+                    previous=earlier,
+                    current=current,
+                    unit=unit,
                 )
             continue
         by_day = defaultdict(list)
@@ -199,6 +216,8 @@ def chart(conn, days, q):
                 "No recorded values for this period.",
                 "#recovery",
                 level="insufficient",
+                kind="chart",
+                metric=k,
             )
             continue
         last = points[-1][0]
@@ -227,4 +246,12 @@ def chart(conn, days, q):
             [r["id"] for r in rows if r["start"][:10] >= str(q.start)]
             if by_day
             else [],
+            kind="chart",
+            metric=k,
+            current=latest,
+            unit=unit,
+            weekly=q.weekly,
+            day=last,
+            count=len(points),
+            prior=mean(prior) if not by_day and len(prior) >= 7 else None,
         )

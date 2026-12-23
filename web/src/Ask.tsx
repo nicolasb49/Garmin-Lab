@@ -18,6 +18,27 @@ const headings: Record<string, string> = {
   weekly: "Weekly review",
   ftp: "Estimated FTP",
 };
+const german: Record<string, string> = {
+  running: "Laufen",
+  swimming: "Schwimmen",
+  strength: "Krafttraining",
+  cycling: "Radfahren",
+  before: "Vor deinen stärksten Einheiten",
+  sessions: "Passende Einheiten",
+  goals: "Trainingsziele",
+  return: "Wiedereinstieg",
+  insight: "Zusammenhänge",
+  bricks: "Koppeltraining",
+  weekly: "Wochenrückblick",
+  ftp: "Geschätzte FTP",
+  performance: "Leistung",
+  recovery: "Erholung",
+  training: "Training",
+  overview: "Überblick",
+  chart: "Verlauf",
+  volume: "Umfang",
+  symptoms: "Beschwerden",
+};
 const questions = [
   ["Performance", "How has my running changed since returning from a break?"],
   ["Training mix", "How does my training align with my priorities?"],
@@ -107,11 +128,22 @@ export default function Ask() {
             ) : t.answer ? (
               <>
                 <strong>
-                  {t.answer.focus.sport
-                    ? sportName(t.answer.focus.sport) + " · "
-                    : ""}
-                  {headings[t.answer.focus.topic] ??
-                    t.answer.focus.topic.replace(/^./, (x) => x.toUpperCase())}
+                  {t.answer.answer?.language === "de"
+                    ? [
+                        german[t.answer.focus.sport || ""],
+                        german[t.answer.focus.topic],
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
+                    : [
+                        t.answer.focus.sport && sportName(t.answer.focus.sport),
+                        headings[t.answer.focus.topic] ??
+                          t.answer.focus.topic.replace(/^./, (x) =>
+                            x.toUpperCase(),
+                          ),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                 </strong>
                 <Answer report={t.answer} ask={fill} />
               </>

@@ -13,6 +13,8 @@ from ..moments import DAY
 from ..planning import Input
 from . import runtime
 from .evidence import Focus, Sport, evidence
+from .language import EN_DAYS as DAYS
+from .language import cues, language
 from .weekly import completed
 
 router = APIRouter(prefix="/api/analyst")
@@ -90,11 +92,10 @@ RELATIONS = {
     "sleep_ride": Query(x="sleep", y="rideEff"),
     "sleep_swim": Query(x="sleep", y="swim"),
 }
-DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 
 
 def fallback(question, follow):
-    s = question.lower()
+    s = cues(question)
     sport = next(
         (
             k
@@ -112,7 +113,10 @@ def fallback(question, follow):
         (
             k
             for k, p in [
-                ("bricks", r"brick|off the bike|run.*after.*(?:cycl|ride|bik)"),
+                (
+                    "bricks",
+                    r"brick|off the bike|run.*after.*(?:cycl|ride|bik)|after.*cycl.*run",
+                ),
                 ("return", "return|break|resum"),
                 ("goals", r"priorit|\bgoals?\b"),
                 ("symptoms", "symptom|discomfort"),
@@ -190,9 +194,18 @@ def route(message, prefs):
                 runtime.generate(prefs, ROUTE, data, Plan.model_json_schema(), 180)
             )
             if plan.task == "overview" and re.search(
-                r"\b(?:sleep|hrv|resting heart rate)\b", message.question.lower()
+                r"\b(?:sleep|hrv|resting|recovery)\b", cues(message.question)
             ):
                 plan.task = "recovery"
+            known = fallback(message.question, last)
+            if known.task in ("return", "bricks") and plan.task != known.task:
+                plan.task = known.task
+                plan.sport = known.sport or plan.sport
+            elif plan.task == "unsupported" and known.task not in (
+                "unsupported",
+                "repeat",
+            ):
+                return known, True
             return plan, False
         except (runtime.Unavailable, ValidationError):
             pass
@@ -241,7 +254,7 @@ def calendar_range(text, today):
 
 
 def resolve(message, plan):
-    text = message.question.lower()
+    text = cues(message.question)
     prev = message.follow
     task = plan.task
     add_context = (
@@ -280,7 +293,10 @@ def resolve(message, plan):
     if requested:
         start, end = requested
         previous = None
-    elif plan.period == "custom":
+    elif plan.period == "custom" and (
+        re.search(r"\d|this year|this month|dieses jahr|diesen monat", text)
+        or any(m.lower() in text.split() for m in calendar.month_name[1:])
+    ):
         if plan.end:
             end = date.fromisoformat(plan.end)
         start = (
@@ -328,21 +344,32 @@ def resolve(message, plan):
 @router.post("/ask")
 def ask(message: Message):
     prefs = runtime.preferences()
+    lang = language(
+        message.question,
+        language(message.history[-1], prefs.language)
+        if message.history
+        else prefs.language,
+    )
     plan, offline = route(message, prefs)
     try:
         focus = resolve(message, plan)
     except (ValueError, OverflowError) as exc:
         raise HTTPException(
             422,
-            "I could not match the requested dates. Choose a valid range in the date filters.",
+            "Der Zeitraum ist ungültig. Bitte passe die Datumsfilter an."
+            if lang == "de"
+            else "I could not match the requested dates. Choose a valid range in the date filters.",
         ) from exc
     if not focus:
         return {
-            "clarify": "I can compare recorded training, recovery, symptoms and performance. Try asking about a sport, a return from a break or what preceded a session."
+            "clarify": "Ich kann Training, Erholung, Beschwerden und Leistung vergleichen. Welche Sportart oder welchen Zeitraum meinst du?"
+            if lang == "de"
+            else "I can compare recorded training, recovery, symptoms and performance. Try asking about a sport, a return from a break or what preceded a session."
         }
     report = evidence(focus)
     # A follow-up can add a second weekday while preserving the original comparison.
-    days = [i for i, d in enumerate(DAYS) if d in message.question.lower()]
+    text = cues(message.question)
+    days = [i for i, d in enumerate(DAYS) if d in text]
     if focus.topic in ("before", "sessions") and focus.weekday is not None:
         if (
             message.follow
@@ -360,12 +387,15 @@ def ask(message: Message):
         for day, group in zip(days or [focus.weekday], groups):
             for row in group:
                 row["title"] = DAYS[day].title() + " · " + row["title"]
+                row["reading"]["weekday"] = day
         report["facts"] = [g[0] for g in groups] + [r for g in groups for r in g[1:]]
         for i, row in enumerate(report["facts"]):
             row["id"] = f"F{i + 1}"
-    result = runtime.interpret(report, message.question, prefs)
+    result = runtime.interpret(report, message.question, prefs, lang=lang)
     if offline and prefs.enabled:
         result["notice"] = (
-            "Used keyword matching for this question. " + result["notice"]
-        )
+            "Frage anhand von Stichwörtern zugeordnet. "
+            if lang == "de"
+            else "Used keyword matching for this question. "
+        ) + result["notice"]
     return result

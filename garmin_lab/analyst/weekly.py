@@ -11,7 +11,7 @@ from .. import db
 from ..moments import DAY, SPORTS, link, performance, representative
 from ..planning import Input
 from ..progress import period_progress
-from .evidence import Focus, fact, report
+from .evidence import Focus, effort, fact, report
 from .runtime import interpret, preferences
 
 router = APIRouter(prefix="/api/analyst/weeks")
@@ -52,6 +52,7 @@ def weekly_data(conn, end):
                     "sport",
                 ),
                 [i for p in g["series"] for i in p["ids"]],
+                **effort(g, sport, "four_weeks"),
             )
         )
     races = conn.execute(
@@ -66,6 +67,8 @@ def weekly_data(conn, end):
                     "Upcoming race",
                     f"{row['day']} · {plan.get('sport', '')} · {plan['title']}",
                     "#training",
+                    kind="race",
+                    day=row["day"],
                 )
             )
             break
@@ -104,7 +107,7 @@ def build(end, *, automatic=False):
             data = weekly_data(conn, end)
         summary = interpret(
             data,
-            "Review the completed week against the preceding week. Lead with the season priority. Highlight a measured change, cross-sport context and what to monitor next. Respect the separate four-week comparisons.",
+            "Review the completed week against the preceding week. Include training time, the season priority and one relevant performance or recovery comparison. Respect the separate four-week comparisons.",
             prefs,
         )
         summary["created"] = db.now()

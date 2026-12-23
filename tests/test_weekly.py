@@ -40,7 +40,7 @@ def test_weekly_opt_out_and_fallback(monkeypatch):
     end = weekly.completed(date.today())
     with db.connect() as c:
         c.execute("INSERT INTO days VALUES (?,?)", (str(end), "{}"))
-    runtime.save(runtime.Preferences(weekly=False))
+    runtime.save(runtime.Preferences(weekly=False, language="en"))
     assert weekly.build(end, automatic=True) is None
 
     def offline(*args):

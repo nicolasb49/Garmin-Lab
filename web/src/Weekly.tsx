@@ -77,7 +77,9 @@ export function Weekly() {
       </small>
       {!expanded && r && (
         <p>
-          {r.comments[0] ? (
+          {r.answer ? (
+            r.answer.paragraphs[0].text
+          ) : r.comments[0] ? (
             <>
               <strong>AI interpretation · </strong>
               {r.comments[0].interpretation}

@@ -171,6 +171,8 @@ def discover(conn, days, start, end):
                 "day": str(first),
                 "end": str(last),
                 "sport": sport,
+                "metric": lanes[0],
+                "previous": str(old),
                 "link": link(sport, old, first, last, lanes, g, scope),
             }
         )
@@ -238,6 +240,11 @@ def discover(conn, days, start, end):
                 None,
                 "sport" if sport in SPORTS else "all",
             )
+            if title.endswith("share changed"):
+                events[-1]["share"] = {
+                    k: block[k]["sports"].get(sport, 0) / block[k]["time"]
+                    for k in ("previous", "current")
+                }
         last -= 14 * DAY
     first, old = end - 27 * DAY, end - 55 * DAY
     block = period_progress(conn, days, old, first, end, SPORTS)

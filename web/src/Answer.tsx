@@ -1,8 +1,13 @@
 import { useConversation } from "./Conversation";
-import { createContext, useContext } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { createContext, useContext, useRef } from "react";
+import { ArrowUpRight, ChartNoAxesCombined } from "lucide-react";
 import { type View, dateText } from "./model";
-import { groupSources, type Source, type Report } from "./answerData";
+import {
+  citedSources,
+  groupSources,
+  type Source,
+  type Report,
+} from "./answerData";
 export type { Report, Focus } from "./answerData";
 import "./analyst.css";
 
@@ -10,17 +15,19 @@ export const EvidenceContext = createContext<Pick<
   View,
   "activities" | "open"
 > | null>(null);
-function SourceDetail({ fact }: { fact: Source }) {
+function SourceDetail({ fact, de }: { fact: Source; de: boolean }) {
   const view = useContext(EvidenceContext);
   const rows = view?.activities.filter((a) => fact.ids.includes(a.id)) ?? [];
   return (
     <div className="source-detail">
       <a href={fact.link} className="link">
-        Explore data <ArrowUpRight />
+        {de ? "Daten ansehen" : "Explore data"} <ArrowUpRight />
       </a>
       {!!rows.length && (
         <details>
-          <summary>Sessions · {rows.length}</summary>
+          <summary>
+            {de ? "Einheiten" : "Sessions"} · {rows.length}
+          </summary>
           {rows.map((a) => (
             <button key={a.id} className="link" onClick={() => view?.open([a])}>
               {dateText(a.start, { dateStyle: "medium" })} · {a.name}
@@ -39,18 +46,46 @@ export function Answer({
   ask?: (question: string) => void;
 }) {
   const chat = useConversation();
+  const details = useRef<HTMLDetailsElement>(null);
+  const a = r.answer;
+  const de = a?.language === "de";
+  function showSource(source: string) {
+    if (!details.current) return;
+    details.current.open = true;
+    const point = Array.from(details.current.querySelectorAll("article")).find(
+      (el) => el.dataset.source === source,
+    );
+    point?.focus({ preventScroll: true });
+    point?.scrollIntoView({ block: "nearest" });
+  }
   const { top, all } = groupSources(r);
   function entry(f: Source) {
     const c = r.comments.find((c) => c.source === f.id);
     return (
-      <article className="analyst-point" key={f.id}>
+      <article
+        className="analyst-point"
+        key={f.id}
+        tabIndex={-1}
+        data-source={f.id}
+      >
         <small>
           {f.id} ·{" "}
-          {f.level === "insufficient" ? "Insufficient evidence" : f.level}
+          {de
+            ? (
+                {
+                  insufficient: "Zu wenig Daten",
+                  observed: "Beobachtung",
+                  consistent: "Übereinstimmend",
+                  exploratory: "Erster Hinweis",
+                } as Record<string, string>
+              )[f.level] || f.level
+            : f.level === "insufficient"
+              ? "Insufficient evidence"
+              : f.level}
         </small>
         <h3>{f.title}</h3>
         <p>{f.text}</p>
-        {c && (
+        {!a && c && (
           <div className="interpretation">
             <strong>AI interpretation</strong>
             <p>{c.interpretation}</p>
@@ -67,14 +102,35 @@ export function Answer({
             )}
           </div>
         )}
-        <SourceDetail fact={f} />
+        <SourceDetail fact={f} de={de} />
       </article>
     );
   }
   return (
-    <div className="analyst-answer">
+    <div className="analyst-answer" lang={a?.language}>
+      {a && (
+        <div className="plain-answer">
+          {a.paragraphs.map(({ text, source }) => (
+            <p key={source}>
+              {text}{" "}
+              <button
+                type="button"
+                className="source-ref"
+                onClick={() => showSource(source)}
+                aria-label={
+                  (de ? "Messwerte anzeigen · " : "Show measurements · ") +
+                  source
+                }
+              >
+                {source}
+              </button>
+            </p>
+          ))}
+        </div>
+      )}
       <small>
-        {r.focus.start} – {r.focus.end}
+        <span className="answer-date">{r.focus.start}</span> –{" "}
+        <span className="answer-date">{r.focus.end}</span>
         {r.focus.previous &&
         [
           "performance",
@@ -84,12 +140,43 @@ export function Answer({
           "recovery",
           "goals",
         ].includes(r.focus.topic)
-          ? " · Compared with the same length from " + r.focus.previous
+          ? (de
+              ? " · Vergleich ab "
+              : " · Compared with the same length from ") + r.focus.previous
           : ""}
       </small>
-      {r.notice && <p role="status">{r.notice}</p>}
-      {top.map(entry)}
-      {!!all.length && (
+      {r.notice && (
+        <small className="answer-notice" role="status">
+          {r.notice}
+        </small>
+      )}
+      {a ? (
+        <>
+          <details ref={details} className="answer-evidence">
+            <summary>
+              <ChartNoAxesCombined size={16} />{" "}
+              {de ? "Messwerte und Einheiten" : "Measurements and sessions"} ·{" "}
+              {r.facts.length}
+            </summary>
+            {citedSources(r).map(entry)}
+          </details>
+          {a.followup && (
+            <button
+              className="link answer-next"
+              disabled={chat.working}
+              onClick={() =>
+                ask ? ask(a.followup) : chat.continueFrom(r, a.followup)
+              }
+            >
+              <ArrowUpRight size={16} />
+              {a.followup}
+            </button>
+          )}
+        </>
+      ) : (
+        top.map(entry)
+      )}
+      {!a && !!all.length && (
         <details>
           <summary>More evidence · {all.length}</summary>
           {all.map(entry)}
@@ -101,14 +188,21 @@ export function Answer({
           disabled={chat.working}
           onClick={() => chat.continueFrom(r)}
         >
-          Ask about this <ArrowUpRight />
+          {de ? "Dazu eine Frage stellen" : "Ask about this"} <ArrowUpRight />
         </button>
       )}
-      {r.model && (
+      {a && r.model ? (
         <small>
-          Local {r.model} · Interpretations can be wrong. Check the linked
-          measurements. These comparisons cannot establish causes.
+          {de ? "Auswahl durch" : "Selected by"} {r.model} ·{" "}
+          {de ? "Werte lokal berechnet" : "Values calculated locally"}
         </small>
+      ) : (
+        r.model && (
+          <small>
+            Local {r.model} · Interpretations can be wrong. Check the linked
+            measurements. These comparisons cannot establish causes.
+          </small>
+        )
       )}
     </div>
   );
