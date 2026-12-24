@@ -1,0 +1,273 @@
+"""One local, note-free view of the selected calendar days for the screen and PDF."""
+
+from collections import Counter, defaultdict
+from datetime import date, timedelta
+from statistics import mean
+
+DAY = timedelta(days=1)
+BANDS = (
+    (0, 0, "#138678"),
+    (1, 3, "#5489d8"),
+    (4, 6, "#e29c31"),
+    (7, 10, "#c84f63"),
+)
+LABELS = {
+    "Lower back": "Unterer Rücken",
+    "Left calf": "Linke Wade",
+    "Right calf": "Rechte Wade",
+    "Pain": "Schmerz",
+    "Tightness": "Spannungsgefühl",
+    "Soreness": "Muskelkater",
+}
+SPORTS = {
+    "running": "Laufen",
+    "cycling": "Radfahren",
+    "swimming": "Schwimmen",
+    "strength": "Krafttraining",
+    "walking": "Gehen",
+    "hiking": "Wandern",
+    "football": "Fußball",
+    "soccer": "Fußball",
+    "soccer_football": "Fußball",
+    "transition": "Wechsel",
+    "fitness_equipment": "Gerätetraining",
+    "cardio_training": "Ausdauertraining",
+    "indoor_cardio": "Ausdauertraining (innen)",
+    "breathwork": "Atemübungen",
+    "flexibility": "Beweglichkeit",
+    "rock_climbing": "Klettern",
+    "bouldering": "Bouldern",
+    "skating": "Skaten",
+    "backcountry_skiing": "Skitour",
+    "rowing": "Rudern",
+    "indoor_rowing": "Ruderergometer",
+    "elliptical": "Crosstrainer",
+    "alpine_skiing": "Ski alpin",
+    "cross_country_skiing": "Langlauf",
+    "other": "Sonstiges",
+}
+
+
+def decimal(value):
+    return f"{value:.1f}".replace(".", ",")
+
+
+def duration(seconds):
+    if not seconds or seconds <= 0:
+        return "ohne Zeit"
+    if seconds < 60:
+        return "< 1 min"
+    hours, minutes = divmod(round(seconds / 60), 60)
+    if not hours:
+        return f"{minutes} min"
+    return f"{hours} h {minutes:02} min"
+
+
+def metric(label, samples, split, display):
+    def average(values):
+        return display(mean(values)) if values else None
+
+    return {
+        "label": label,
+        "count": len(samples),
+        "average": average(list(samples.values())),
+        "first": average([v for d, v in samples.items() if d < split]),
+        "second": average([v for d, v in samples.items() if d >= split]),
+    }
+
+
+def symptoms(conn, start, end):
+    # A repeated observation must not give either the date or the symptom extra weight.
+    rows = conn.execute(
+        """SELECT o.day, r.name AS region, s.name AS symptom, max(o.level) AS level
+           FROM observations o
+           JOIN recovery_labels r ON r.id=o.region
+           JOIN recovery_labels s ON s.id=o.symptom
+           WHERE o.day BETWEEN ? AND ?
+           GROUP BY o.day, o.region, o.symptom
+           ORDER BY o.day, level DESC, o.region, o.symptom""",
+        (str(start), str(end)),
+    )
+    peaks = {}
+    positive = defaultdict(set)
+    for row in rows:
+        day = date.fromisoformat(row["day"])
+        pair = " · ".join(LABELS.get(row[k], row[k]) for k in ("region", "symptom"))
+        if day not in peaks:
+            peaks[day] = {"level": row["level"], "label": pair}
+        elif peaks[day]["level"] == row["level"] and row["level"] > 0:
+            peaks[day]["label"] += " / " + pair
+        if row["level"] > 0:
+            positive[pair].add(day)
+    levels = [p["level"] for p in peaks.values()]
+    last = max(peaks, default=None)
+    return peaks, {
+        "rated": len(peaks),
+        "lastDay": last,
+        "lastLevel": peaks[last]["level"] if last else None,
+        "maximum": max(levels, default=None),
+        "average": decimal(mean(levels)) if levels else None,
+        "bands": [
+            {
+                "label": str(low) if low == high else f"{low}-{high}",
+                "color": color,
+                "count": sum(low <= value <= high for value in levels),
+            }
+            for low, high, color in BANDS
+        ],
+        "frequent": [
+            {"label": label, "days": len(positive[label])}
+            for label in sorted(
+                positive,
+                key=lambda k: (len(positive[k]), max(positive[k])),
+                reverse=True,
+            )[:2]
+        ],
+    }
+
+
+def training(conn, start, end):
+    # Keep two extra days for the first exposure window, outside the period totals.
+    since = start - 2 * DAY if start != date.min else start
+    rows = conn.execute(
+        """SELECT substr(start,1,10) AS day, sport, duration FROM training_sessions
+           WHERE start >= ? AND start < ? ORDER BY start, id""",
+        (str(since), str(end + DAY)),
+    )
+    by_day = defaultdict(list)
+    for row in rows:
+        key = row["sport"]
+        name = SPORTS.get(key, key.replace("_", " ").capitalize())
+        by_day[date.fromisoformat(row["day"])].append((name, row["duration"]))
+    return by_day
+
+
+def volume(sessions):
+    times = [s for _, s in sessions if s and s > 0]
+    seconds = sum(times)
+    time = duration(seconds)
+    if times and len(times) < len(sessions):
+        time = "≥ " + time if seconds >= 60 else "> 0 min"
+    return {
+        "sessions": len(sessions),
+        "seconds": seconds or None,
+        "time": time,
+    }
+
+
+def training_summary(by_day, start, rehab):
+    days = [rows for day, rows in by_day.items() if day >= start]
+    sessions = [s for rows in days for s in rows]
+    sports = defaultdict(list)
+    for session in sessions:
+        sports[session[0]].append(session)
+    totals = [{"name": name, **volume(rows)} for name, rows in sports.items()]
+    totals.sort(key=lambda t: (t["seconds"] or 0, t["sessions"]), reverse=True)
+    if len(totals) > 5:
+        rest = [s for t in totals[4:] for s in sports[t["name"]]]
+        totals[4:] = [{"name": "Weitere Sportarten", **volume(rest)}]
+    return {
+        **volume(sessions),
+        "activeDays": len(days),
+        "sports": totals,
+        "rehab": rehab,
+    }
+
+
+def prior_training(peaks, by_day, threshold):
+    stronger, other = Counter(), Counter()
+    events = []
+    for day, peak in peaks.items():
+        before = [by_day.get(day - n * DAY, []) for n in (1, 2)]
+        # Count each sport once per two-day window, even if it occurred on both days.
+        sports = sorted({name for rows in before for name, _ in rows})
+        if peak["level"] < threshold:
+            other.update(sports)
+            continue
+        stronger.update(sports)
+        events.append(
+            {
+                "day": day,
+                **peak,
+                "before": [
+                    [f"{name} {duration(seconds)}" for name, seconds in rows]
+                    for rows in before
+                ],
+            }
+        )
+    events.sort(key=lambda e: (e["level"], e["day"]), reverse=True)
+    count = len(events)
+    if not peaks:
+        insight = "Ohne bewertete Tage ist kein Vergleich möglich."
+    elif not events:
+        insight = f"Alle erfassten Tageswerte lagen unter {threshold}/10."
+    elif not stronger:
+        insight = "An den beiden Vortagen war jeweils kein Training eingetragen."
+    else:
+        sport, times = stronger.most_common(1)[0]
+        insight = f"{sport} an mindestens einem Vortag · ab {threshold}/10 bei {times} von {count}"
+        if count < len(peaks):
+            insight += (
+                f" · unter {threshold}/10 bei {other[sport]} von {len(peaks) - count}"
+            )
+    return {"threshold": threshold, "events": events, "insight": insight}
+
+
+def summary(conn, period, end, threshold):
+    start = end - (int(period) - 1) * DAY if period != "all" else date.min
+    bounds = (str(start), str(end))
+    peaks, ratings = symptoms(conn, start, end)
+    by_day = training(conn, start, end)
+    rehab = conn.execute(
+        "SELECT min(day), count(*) FROM rehab WHERE day BETWEEN ? AND ?", bounds
+    ).fetchone()
+    readings = defaultdict(dict)
+    for row in conn.execute(
+        """SELECT day, json_extract(metrics, '$.sleep') AS sleep,
+                  json_extract(metrics, '$.hrv') AS hrv
+           FROM days WHERE day BETWEEN ? AND ?""",
+        bounds,
+    ):
+        for key in ("sleep", "hrv"):
+            if row[key] and row[key] > 0:
+                readings[key][date.fromisoformat(row["day"])] = row[key]
+    for row in conn.execute(
+        "SELECT day, wellbeing, fatigue FROM check_ins WHERE day BETWEEN ? AND ?",
+        bounds,
+    ):
+        for key in ("wellbeing", "fatigue"):
+            if row[key] is not None:
+                readings[key][date.fromisoformat(row["day"])] = row[key]
+    if period == "all":
+        firsts = [end, *peaks, *by_day]
+        if rehab[0]:
+            firsts.append(date.fromisoformat(rehab[0]))
+        firsts.extend(min(samples) for samples in readings.values())
+        start = min(firsts)
+
+    days = (end - start).days + 1
+    split = start + (days // 2) * DAY
+    levels = {day: p["level"] for day, p in peaks.items()}
+    return {
+        "start": start,
+        "end": end,
+        "days": days,
+        "split": split,
+        "symptoms": ratings,
+        "training": training_summary(by_day, start, rehab[1]),
+        "prior": prior_training(peaks, by_day, threshold),
+        "metrics": [
+            metric("Symptome", levels, split, lambda v: decimal(v) + " / 10"),
+            metric("Schlafdauer", readings["sleep"], split, duration),
+            metric("HRV nachts", readings["hrv"], split, lambda v: f"{v:.0f} ms"),
+            metric(
+                "Wohlbefinden",
+                readings["wellbeing"],
+                split,
+                lambda v: decimal(v) + " / 5",
+            ),
+            metric(
+                "Müdigkeit", readings["fatigue"], split, lambda v: decimal(v) + " / 5"
+            ),
+        ],
+    }

@@ -52,6 +52,7 @@ const Ask = lazy(() => import("./Ask"));
 const Insights = lazy(() => import("./Insights"));
 const Timeline = lazy(() => import("./Timeline"));
 const Bricks = lazy(() => import("./Bricks"));
+const Physio = lazy(() => import("./Physio"));
 const navigation = [
   ["overview", "Overview", LayoutDashboard],
   ["timeline", "Timeline", ChartGantt],
@@ -74,6 +75,7 @@ function readRoute() {
             "review",
             "bricks",
             "recovery",
+            "physio",
             "settings",
           ].includes(name)
         ? name
@@ -90,7 +92,11 @@ function readRoute() {
   return { page, tab, query, group: params.get("group"), through };
 }
 function Navigation({ page, status }: { page: string; status?: Status }) {
-  const current = ["review", "recovery"].includes(page) ? "overview" : page;
+  const current = ["review", "recovery"].includes(page)
+    ? "overview"
+    : page === "physio"
+      ? "symptoms"
+      : page;
   const SyncIcon = status?.running
     ? RefreshCw
     : status?.issues.length
@@ -301,6 +307,13 @@ function App() {
                     <Activities key={tab} {...view} initialSport={tab} />
                   )}
                   {page === "symptoms" && <SymptomsPage />}
+                  {page === "physio" && (
+                    <Physio
+                      key={through}
+                      through={through}
+                      activities={view.activities}
+                    />
+                  )}
                   {page === "review" && (
                     <Review key={through} {...view} through={through} />
                   )}

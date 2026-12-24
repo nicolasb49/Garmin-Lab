@@ -28,7 +28,7 @@ You can plan, log strength and write journal entries without a key. To replace a
 | Brick analysis | Open from Cycling, Running or Timeline. Review bike-to-run links and compare your pace after a ride with your standalone runs. |
 | Activities | Filter by name, discipline or local date. Open a session for key measurements. Expand **More measurements** or **Recording and intervals** for samples, zoom, laps, lengths and sets. Select two sessions to compare. |
 | Calendar | Switch between month and week. Select a date to build a workout with ordered steps, minutes, repeats and targets. Edit or delete plans, set race priorities and schedule training blocks. Phones start in week view. |
-| Symptoms | Record symptoms by date, including on rest days. Choose an entry from the last 28 days to edit it or open **Recovery trends** for a longer view. |
+| Symptoms | Record symptoms by date, including on rest days. Choose an entry from the last 28 days to edit it, open **Recovery trends** for a longer view or download a German **Physio-Bericht**. |
 | Insights | Review up to three personal findings, inspect the dates behind them, or compare two measures under matching conditions. **Evidence & goals** sets minimum coverage and personal priorities. |
 | Swimming, Cycling, Running and Strength | Start with **Progress** for a trend and training volume. Select a point to find its session. **Compare efforts** shows the individual observations and matching rules. **Weekly stats** includes calendar-week averages, totals and heart rate zones. **All activities** opens the full log for that sport. |
 | Settings | Set the season focus by reordering training priorities. Edit analysis areas, body regions and symptom choices. Set an optional cycling FTP override and five HR zone floors. Follow automatic estimates to cycling or swimming progress. Run a sync or expand the coverage, gap and feed details. |
@@ -61,6 +61,16 @@ On upgrade, an existing season focus moves to the top once. If it already matche
 4. **Log rehab** from Recovery. Select physiotherapy, rehab exercises, mobility or another recovery intervention. Minutes and notes are optional. Open an entry in **Rehabilitation history** to read, edit or delete it. Rehab entries do not add training time or load.
 
 Open **Settings → Training priorities & tracking** or select the season focus below the Recovery heading. **Manage choices** also opens the controls for regions and symptoms. Renaming a label renames it throughout history. Deactivation hides it from new observations and keeps existing entries accessible. Create a new choice when its meaning changes.
+
+#### Physio-Bericht
+
+Open **Physio-Bericht** from Symptoms or Recovery. Choose **7 Tage**, **14 Tage** (default), **30 Tage** or **Gesamt** for all available history. **Bis einschließlich** sets the last local calendar date. **PDF herunterladen** downloads one landscape A5 page, half an A4 sheet. The report is generated locally. It includes region and symptom labels but leaves out notes, workout names and personal identifiers. Treat the downloaded file as private health data.
+
+- The ring groups the highest symptom rating per day. Only explicitly rated days count. The two most frequent complaints count distinct days with a positive rating for that region and symptom.
+- The report shows recorded training time by sport, including manual strength sessions. With more than five sports, the four with the most time are shown separately. A **≥** marks a subtotal with missing durations. Rehab entries are counted separately.
+- The table compares daily peaks, sleep, overnight HRV, wellbeing and fatigue across the two calendar halves. An extra day belongs to the second half. Each average uses the available readings for that measure.
+- **Stärkere Beschwerden ab** sets a personal cutoff, initially 4/10. Each qualifying date shows training from the two previous calendar days, even across the start boundary. Those earlier sessions stay outside the training totals. The comparison counts how often the most common preceding sport was logged before days at or above the cutoff and before other rated days. Each sport counts at most once per two-day window. Timing alone cannot establish cause.
+- The PDF lists up to three qualifying dates, highest rating first and most recent first for ties. Use **Weitere Tage anzeigen** in the app to see the rest.
 
 #### Reading the charts
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarCheck, Plus, SlidersHorizontal } from "lucide-react";
+import { CalendarCheck, FileText, Plus, SlidersHorizontal } from "lucide-react";
 import {
   type View,
   dateText,
@@ -61,6 +61,12 @@ export function RecoveryHistory({
         <div className="actions">
           <a className="link" href={"#timeline?end=" + end}>
             Open timeline
+          </a>
+          <a
+            className="secondary"
+            href={through ? "#physio?end=" + end : "#physio"}
+          >
+            <FileText /> Physio-Bericht
           </a>
           <button
             className="secondary"

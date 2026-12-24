@@ -3,10 +3,11 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import Field, StrictBool
 
-from . import db, priorities
+from . import db, physio, priorities
+from .physio_pdf import render_pdf
 from .planning import Input
 
 router = APIRouter(prefix="/api/recovery")
@@ -248,6 +249,28 @@ def history(start: date, end: date):
                 "SELECT id,day,kind,minutes FROM rehab WHERE day BETWEEN ? AND ? ORDER BY day DESC,id DESC"
             ),
         }
+
+
+@router.get("/physio")
+def physio_report(
+    period: Literal["7", "14", "30", "all"] = "14",
+    end: date | None = None,
+    threshold: int = Query(default=4, ge=1, le=10),
+    pdf: bool = False,
+):
+    end = end or date.today()
+    check_date(end)
+    with db.connect() as conn:
+        conn.execute("BEGIN")
+        report = physio.summary(conn, period, end, threshold)
+    if not pdf:
+        return report
+    name = f"Physio-Bericht_{report['start']}_{end}.pdf"
+    return Response(
+        render_pdf(report),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
 
 
 @router.get("/rehab/{entry_id}")

@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { ArrowRight, Check, Pencil } from "lucide-react";
+import { ArrowRight, Check, FileText, Pencil } from "lucide-react";
 import { api, dateText, plus, today } from "./model";
 import {
   type History,
@@ -58,9 +58,21 @@ export function SymptomsPage() {
     <>
       <div className="pagehead">
         <h1>Symptoms</h1>
-        <a className="link" href="#recovery">
-          Recovery trends <ArrowRight />
-        </a>
+        <div className="actions flex-wrap">
+          <a className="link" href="#recovery">
+            Recovery trends <ArrowRight />
+          </a>
+          <a
+            className="secondary"
+            href={day === now ? "#physio" : "#physio?end=" + day}
+            onClick={(event) => {
+              if (busy || (draft && !confirm("Discard unsaved changes?")))
+                event.preventDefault();
+            }}
+          >
+            <FileText /> Physio-Bericht
+          </a>
+        </div>
       </div>
       <div className="dashboard items-start">
         <section className="panel" ref={editor}>
