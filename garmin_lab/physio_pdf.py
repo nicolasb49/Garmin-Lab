@@ -9,7 +9,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
 WIDTH, HEIGHT = landscape(A5)
-LEFT, RIGHT = 22, WIDTH - 22
+LEFT, RIGHT = 24, WIDTH - 24
 INK, MUTED, BLUE = "#172c45", "#495e74", "#215cb9"
 LINE, PALE = "#dbe4ed", "#f0f5fa"
 # ReportLab ships these fonts on all platforms, including offline installations.
@@ -54,147 +54,135 @@ def render_pdf(report):
     start, end = report["start"], report["end"]
     days = report["days"]
     period = f"{start:%d.%m.%Y} bis {end:%d.%m.%Y}" if days > 1 else f"{end:%d.%m.%Y}"
-    bar(LEFT, 16, 3, 18, BLUE)
-    text(LEFT + 10, 31, "Physio-Bericht", 17, bold=True)
-    text(RIGHT, 29, period, 10.5, BLUE, True, "right")
-    rule(44)
+    text(LEFT, 34, "Physio-Bericht", 17, bold=True)
+    text(RIGHT, 33, period, 10, MUTED, align="right")
+    rule(48)
 
-    # Daily maxima and the two most frequent non-zero region/symptom pairs.
+    # Keep the latest rating and the period volume as the two focal points.
     s = report["symptoms"]
-    text(LEFT, 62, "Symptomatik", 11.5, bold=True)
-    text(
-        284, 62, f"Bewertete Tage · {s['rated']} von {days}", 8.5, MUTED, align="right"
-    )
+    text(LEFT, 69, "Beschwerden", 11.5, bold=True)
     if s["rated"]:
-        cx, cy = 54, HEIGHT - 99
-        angle = 90
-        pdf.setLineWidth(8)
-        for i, band in enumerate(s["bands"]):
-            sweep = 360 * band["count"] / s["rated"]
-            y = 81 + i * 13
-            pdf.setStrokeColor(HexColor(band["color"]))
-            if sweep:
-                pdf.arc(cx - 24, cy - 24, cx + 24, cy + 24, angle, -sweep)
-                angle -= sweep
-            pdf.setFillColor(HexColor(band["color"]))
-            pdf.circle(103, HEIGHT - y + 3, 3.2, fill=1, stroke=0)
-            text(112, y, band["label"], 8.5, MUTED)
-            text(163, y, band["count"], 8.5, bold=True, align="right")
-        text(
-            cx,
-            99,
-            s["average"],
-            12,
-            bold=True,
-            align="center",
+        coverage = (
+            "1 Tag erfasst" if days == 1 else f"{s['rated']} von {days} Tagen erfasst"
         )
-        text(cx, 111, "Ø / 10", 8, MUTED, align="center")
-        text(183, 81, f"Zuletzt am {s['lastDay']:%d.%m.%y}", 8, MUTED)
-        text(183, 95, f"{s['lastLevel']} / 10", 12, BLUE, True)
-        text(183, 109, "Höchstwert", 8, MUTED)
-        text(183, 122, f"{s['maximum']} / 10", 10, bold=True)
+        text(281, 69, coverage, 8.5, MUTED, align="right")
+        text(LEFT, 97, f"{s['lastLevel']}/10", 19, BLUE, True)
+        text(281, 95, f"Zuletzt am {s['lastDay']:%d.%m.%Y}", 9, MUTED, align="right")
+        text(LEFT, 118, f"Ø {s['average']}   ·   Max. {s['maximum']}", 9, MUTED)
+        if len(s["recent"]) > 1:
+            course = "  ›  ".join(str(v) for v in s["recent"])
+            text(281, 118, "Verlauf   " + course, 9, MUTED, align="right")
         if s["frequent"]:
-            text(LEFT, 137, "Häufigste Beschwerden · Tage mit Werten über 0", 8, MUTED)
+            text(LEFT, 139, "Häufigste Beschwerden", 8.5, MUTED)
         for i, item in enumerate(s["frequent"]):
-            y = 150 + i * 12
-            text(LEFT, y, item["label"], 8.5, width=192)
+            y = 156 + i * 16
+            text(LEFT, y, item["label"], 9, width=207)
             n = item["days"]
-            text(
-                284, y, f"{n} Tag" if n == 1 else f"{n} Tage", 8.5, MUTED, align="right"
-            )
+            text(281, y, "1 Tag" if n == 1 else f"{n} Tage", 9, align="right")
         if not s["frequent"]:
-            text(LEFT, 150, "Alle erfassten Werte lagen bei 0/10.", 9, MUTED)
+            text(LEFT, 151, "Alle erfassten Werte lagen bei 0/10.", 9, MUTED)
     else:
-        text(LEFT, 106, "Keine Symptomwerte im Zeitraum.", 9, MUTED)
+        text(LEFT, 99, "Keine Symptomwerte im Zeitraum.", 9, MUTED)
 
-    bar(298, 54, 0.7, 109, LINE)
+    bar(298, 60, 0.7, 118, LINE)
     t = report["training"]
-    text(313, 62, "Training", 11.5, bold=True)
-    if t["sessions"]:
-        text(RIGHT, 62, t["time"], 11, BLUE, True, "right")
-        n, d = t["sessions"], t["activeDays"]
-        sessions = "1 Einheit" if n == 1 else f"{n} Einheiten"
-        active = "1 Tag" if d == 1 else f"{d} Tagen"
-        text(313, 79, f"{sessions} an {active}", 8.5, MUTED)
-        step = min(19, 76 / len(t["sports"]))
-        for i, sport in enumerate(t["sports"]):
-            y = 98 + i * step
-            text(313, y, f"{sport['sessions']}× {sport['name']}", 8.5, width=114)
-            if sport["seconds"]:
-                bar(432, y - 6, 70, 5, LINE)
-                bar(432, y - 6, 70 * sport["seconds"] / t["seconds"], 5, BLUE)
-            text(RIGHT, y, sport["time"], 8.5, align="right")
-    else:
-        text(313, 106, "Kein Training eingetragen.", 9, MUTED)
-    text(RIGHT, 79, f"Reha separat · {t['rehab']}×", 8.5, MUTED, align="right")
-    rule(173)
-
-    text(LEFT, 191, "Verlauf und Erholung", 11.5, bold=True)
-    if days > 1:
+    text(315, 69, "Training", 11.5, bold=True)
+    n, d = t["sessions"], t["activeDays"]
+    sessions = "1 Einheit" if n == 1 else f"{n} Einheiten"
+    if t["rehab"]:
+        sessions += f" · {t['rehab']}× Reha separat"
+    text(RIGHT, 69, sessions, 8.5, MUTED, align="right")
+    if n:
+        text(315, 97, t["time"], 17, BLUE, True)
         text(
             RIGHT,
-            191,
-            f"Mittelwerte · 2. Hälfte ab {report['split']:%d.%m.%Y}",
-            8.5,
+            95,
+            "an 1 Tag" if d == 1 else f"an {d} Tagen",
+            9,
             MUTED,
             align="right",
         )
-    bar(LEFT, 212, RIGHT - LEFT, 16, PALE)
-    labels = ["Erfasste Tage", "Gesamt", "1. Hälfte", "2. Hälfte"]
-    for i, label in enumerate(labels if days > 1 else labels[:2]):
-        text(28, 207 + i * 17, label, 8, MUTED, i == 1)
-    for i, item in enumerate(report["metrics"]):
-        x = 151 + i * 93
-        text(x, 207, f"{item['label']} ({item['count']})", 8, MUTED, align="center")
-        text(x, 224, item["average"] or "—", 9, INK, True, "center")
-        for j, key in enumerate(("first", "second") if days > 1 else ()):
-            text(x, 241 + j * 17, item[key] or "—", 8.5, MUTED, align="center")
-    rule(267)
+        y = 116
+        rows = len(t["sports"]) + bool(t["strengthLog"])
+        step = min(17, 61 / max(1, rows - 1))
+        for sport in t["sports"]:
+            text(315, y, sport["name"], 9, width=130)
+            text(475, y, f"{sport['sessions']}×", 9, MUTED, align="right")
+            text(RIGHT, y, sport["time"], 9, bold=True, align="right")
+            y += step
+            if sport.get("breakdown"):
+                focus = " · ".join(sport["breakdown"])
+                text(315, y, focus, 8, BLUE, width=RIGHT - 315)
+                y += step
+    else:
+        text(315, 99, "Kein Training eingetragen.", 9, MUTED)
+    rule(192)
 
     prior = report["prior"]
     count = len(prior["events"])
-    text(LEFT, 285, "Training an den beiden Vortagen", 11.5, bold=True)
+    text(LEFT, 214, "Training vor stärkeren Beschwerden", 11.5, bold=True)
     section = "1 Tag" if count == 1 else f"{count} Tage"
     section += f" ab {prior['threshold']}/10"
     if count > 3:
-        section += " · 3 höchste Tageswerte"
-    text(RIGHT, 285, section, 8.5, BLUE, True, "right")
-    text(LEFT, 300, prior["insight"], 9, MUTED, width=RIGHT - LEFT)
+        section += " · 3 höchste Werte"
+    text(RIGHT, 214, section, 8.5, MUTED, align="right")
     if count:
-        bar(LEFT, 308, RIGHT - LEFT, 17, PALE)
+        bar(LEFT, 225, RIGHT - LEFT, 19, PALE)
         for x, label in [
-            (28, "Datum"),
-            (89, "Wert"),
-            (130, "Region · Symptom"),
-            (307, "Vortag"),
-            (445, "Zwei Tage vorher"),
+            (30, "Datum"),
+            (89, "Beschwerden"),
+            (282, "Vortag"),
+            (428, "Zwei Tage vorher"),
         ]:
-            text(x, 320, label, 8, MUTED, True)
+            text(x, 238, label, 8.5, MUTED, True)
         for i, event in enumerate(prior["events"][:3]):
-            y = 339 + i * 22
+            y = 260 + i * 23
             if i:
                 rule(y - 14)
-            text(28, y, f"{event['day']:%d.%m.%Y}", 8.5)
+            text(30, y, f"{event['day']:%d.%m.%Y}", 8.5)
             text(89, y, f"{event['level']}/10", 8.5, bold=True)
-            text(130, y, event["label"], 8.5, width=169)
-            for x, entries in zip((307, 445), event["before"]):
+            text(122, y, event["label"], 8.5, width=153)
+            for x, entries in zip((282, 428), event["before"]):
                 if not entries:
                     text(x, y, "Kein Eintrag", 8.5, MUTED)
                 elif len(entries) == 1:
-                    text(x, y, entries[0], 8.5, width=125)
+                    text(x, y, entries[0], 8.5, width=139)
                 else:
-                    text(x, y - 5, entries[0], 8, width=125)
-                    rest = (
-                        entries[1]
-                        if len(entries) == 2
-                        else f"+ {len(entries) - 1} weitere Einheiten"
-                    )
-                    text(x, y + 4, rest, 8, width=125)
-    rule(395)
+                    # Keep an identified strength workout visible on busy days.
+                    if len(entries) > 2:
+                        first = next(
+                            (e for e in entries if e.startswith("Kraft · ")), entries[0]
+                        )
+                        second = f"+ {len(entries) - 1} weitere Einheiten"
+                    else:
+                        first, second = entries
+                    text(x, y - 5, first, 8, width=139)
+                    text(x, y + 5, second, 8, width=139)
+    else:
+        text(LEFT, 238, prior["insight"], 9, MUTED)
+
+    # Omit empty columns and comparisons that lack readings in either half.
+    readings = [m for m in report["metrics"][1:] if m["count"]]
+    if readings:
+        top = min(322, 267 + min(count, 3) * 19)
+        rule(top)
+        text(LEFT, top + 20, "Erholung", 11.5, bold=True)
+        caption = "Mittelwerte"
+        if any(m["delta"] for m in readings):
+            caption += " · Änderung von der 1. zur 2. Hälfte"
+        text(RIGHT, top + 20, caption, 8.5, MUTED, align="right")
+        for i, m in enumerate(readings):
+            x = LEFT + i * (RIGHT - LEFT) / len(readings)
+            text(x, top + 37, m["label"], 8.5, MUTED)
+            text(x, top + 54, m["average"], 11, bold=True)
+            if m["delta"]:
+                width = pdf.stringWidth(m["average"], "VeraBold", 11)
+                text(x + width + 7, top + 54, m["delta"], 8.5, MUTED)
+    rule(388)
     text(
         LEFT,
-        408,
-        "Pro Tag zählt der höchste Symptomwert. Fehlende Angaben bleiben offen. Die zeitliche Abfolge belegt keine Ursache.",
+        403,
+        "Pro Tag zählt der höchste erfasste Symptomwert. Die zeitliche Abfolge belegt keine Ursache.",
         8,
         MUTED,
     )

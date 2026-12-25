@@ -3,6 +3,9 @@
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 from statistics import mean
+from typing import NamedTuple
+
+from .strength_focus import strength_focus
 
 DAY = timedelta(days=1)
 BANDS = (
@@ -46,6 +49,29 @@ SPORTS = {
     "cross_country_skiing": "Langlauf",
     "other": "Sonstiges",
 }
+FOCUS = {
+    "upper": "Oberkörper",
+    "lower": "Unterkörper",
+    "mixed": "Gemischt",
+    "unknown": "Unklar",
+}
+
+
+class Session(NamedTuple):
+    sport: str
+    seconds: float | None
+    focus: str | None
+
+    @property
+    def activity(self):
+        if self.focus in (None, "unknown"):
+            return self.sport
+        return "Kraft · " + FOCUS[self.focus]
+
+    def short_description(self):
+        if self.seconds and self.seconds >= 60:
+            return f"{self.activity} {round(self.seconds / 60)} min"
+        return f"{self.activity} {duration(self.seconds)}"
 
 
 def decimal(value):
@@ -63,16 +89,29 @@ def duration(seconds):
     return f"{hours} h {minutes:02} min"
 
 
-def metric(label, samples, split, display):
+def metric(label, samples, split, display, unit=""):
     def average(values):
         return display(mean(values)) if values else None
 
+    first = [v for d, v in samples.items() if d < split]
+    second = [v for d, v in samples.items() if d >= split]
+    delta = None
+    if len(first) >= 2 and len(second) >= 2:
+        # Compare the same rounded values as the detailed view.
+        if unit:
+            divisor = 60 if unit == "min" else 1
+            diff = round(mean(second) / divisor) - round(mean(first) / divisor)
+            delta = f"{diff:+d} {unit}" if diff else None
+        else:
+            diff = round(mean(second), 1) - round(mean(first), 1)
+            delta = f"{diff:+.1f}".replace(".", ",") if diff else None
     return {
         "label": label,
         "count": len(samples),
         "average": average(list(samples.values())),
-        "first": average([v for d, v in samples.items() if d < split]),
-        "second": average([v for d, v in samples.items() if d >= split]),
+        "first": average(first),
+        "second": average(second),
+        "delta": delta,
     }
 
 
@@ -106,6 +145,7 @@ def symptoms(conn, start, end):
         "lastDay": last,
         "lastLevel": peaks[last]["level"] if last else None,
         "maximum": max(levels, default=None),
+        "recent": levels[-5:],
         "average": decimal(mean(levels)) if levels else None,
         "bands": [
             {
@@ -130,7 +170,7 @@ def training(conn, start, end):
     # Keep two extra days for the first exposure window, outside the period totals.
     since = start - 2 * DAY if start != date.min else start
     rows = conn.execute(
-        """SELECT substr(start,1,10) AS day, sport, duration FROM training_sessions
+        """SELECT substr(start,1,10) AS day, sport, duration, exercises FROM training_sessions
            WHERE start >= ? AND start < ? ORDER BY start, id""",
         (str(since), str(end + DAY)),
     )
@@ -138,12 +178,15 @@ def training(conn, start, end):
     for row in rows:
         key = row["sport"]
         name = SPORTS.get(key, key.replace("_", " ").capitalize())
-        by_day[date.fromisoformat(row["day"])].append((name, row["duration"]))
+        focus = strength_focus(row["exercises"]) if key == "strength" else None
+        by_day[date.fromisoformat(row["day"])].append(
+            Session(name, row["duration"], focus)
+        )
     return by_day
 
 
 def volume(sessions):
-    times = [s for _, s in sessions if s and s > 0]
+    times = [s.seconds for s in sessions if s.seconds and s.seconds > 0]
     seconds = sum(times)
     time = duration(seconds)
     if times and len(times) < len(sessions):
@@ -156,20 +199,39 @@ def volume(sessions):
 
 
 def training_summary(by_day, start, rehab):
-    days = [rows for day, rows in by_day.items() if day >= start]
-    sessions = [s for rows in days for s in rows]
+    days = {day: rows for day, rows in by_day.items() if day >= start}
+    sessions = [s for rows in days.values() for s in rows]
     sports = defaultdict(list)
     for session in sessions:
-        sports[session[0]].append(session)
-    totals = [{"name": name, **volume(rows)} for name, rows in sports.items()]
+        sports[session.sport].append(session)
+    totals = []
+    for name, rows in sports.items():
+        item = {"name": name, **volume(rows)}
+        if name == SPORTS["strength"]:
+            focuses = Counter(s.focus for s in rows)
+            item["breakdown"] = [
+                f"{focuses[k]}× {label}" for k, label in FOCUS.items() if focuses[k]
+            ]
+        totals.append(item)
     totals.sort(key=lambda t: (t["seconds"] or 0, t["sessions"]), reverse=True)
+    # Keep the strength breakdown visible even when we group minor sports.
     if len(totals) > 5:
+        for i, t in enumerate(totals[4:], 4):
+            if t.get("breakdown"):
+                totals.insert(3, totals.pop(i))
+                break
         rest = [s for t in totals[4:] for s in sports[t["name"]]]
         totals[4:] = [{"name": "Weitere Sportarten", **volume(rest)}]
     return {
         **volume(sessions),
         "activeDays": len(days),
         "sports": totals,
+        "strengthLog": [
+            {"day": day, "focus": FOCUS[s.focus], "time": duration(s.seconds)}
+            for day, rows in reversed(days.items())
+            for s in reversed(rows)
+            if s.focus
+        ],
         "rehab": rehab,
     }
 
@@ -180,7 +242,7 @@ def prior_training(peaks, by_day, threshold):
     for day, peak in peaks.items():
         before = [by_day.get(day - n * DAY, []) for n in (1, 2)]
         # Count each sport once per two-day window, even if it occurred on both days.
-        sports = sorted({name for rows in before for name, _ in rows})
+        sports = sorted({s.activity for rows in before for s in rows})
         if peak["level"] < threshold:
             other.update(sports)
             continue
@@ -189,10 +251,7 @@ def prior_training(peaks, by_day, threshold):
             {
                 "day": day,
                 **peak,
-                "before": [
-                    [f"{name} {duration(seconds)}" for name, seconds in rows]
-                    for rows in before
-                ],
+                "before": [[s.short_description() for s in rows] for rows in before],
             }
         )
     events.sort(key=lambda e: (e["level"], e["day"]), reverse=True)
@@ -258,8 +317,8 @@ def summary(conn, period, end, threshold):
         "prior": prior_training(peaks, by_day, threshold),
         "metrics": [
             metric("Symptome", levels, split, lambda v: decimal(v) + " / 10"),
-            metric("Schlafdauer", readings["sleep"], split, duration),
-            metric("HRV nachts", readings["hrv"], split, lambda v: f"{v:.0f} ms"),
+            metric("Schlafdauer", readings["sleep"], split, duration, "min"),
+            metric("HRV nachts", readings["hrv"], split, lambda v: f"{v:.0f} ms", "ms"),
             metric(
                 "Wohlbefinden",
                 readings["wellbeing"],

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, ChevronDown, Download } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronDown, Download } from "lucide-react";
 import { today, type View } from "./model";
 import { useLocalData } from "./useRecovery";
 import "./physio.css";
@@ -15,6 +15,7 @@ type Report = {
     lastDay: string | null;
     lastLevel: number | null;
     maximum: number | null;
+    recent: number[];
     average: string | null;
     bands: { color: string; label: string; count: number }[];
     frequent: { label: string; days: number }[];
@@ -22,7 +23,8 @@ type Report = {
   training: Volume & {
     activeDays: number;
     rehab: number;
-    sports: (Volume & { name: string })[];
+    strengthLog: { day: string; focus: string; time: string }[];
+    sports: (Volume & { name: string; breakdown?: string[] })[];
   };
   prior: {
     threshold: number;
@@ -40,72 +42,50 @@ type Report = {
     average: string | null;
     first: string | null;
     second: string | null;
+    delta: string | null;
   }[];
 };
 
 const date = (day: string) => day.split("-").reverse().join(".");
 const days = (n: number) => (n === 1 ? "1 Tag" : n + " Tage");
 
+const shortDate = (day: string) => date(day).slice(0, 6);
+
 function Symptoms({ report }: { report: Report }) {
   const { symptoms: s } = report;
-  let offset = 0;
-  const segments = s.bands.map(({ color, count }) => {
-    const start = offset;
-    offset += s.rated ? (count * 100) / s.rated : 0;
-    return color + " " + start + "% " + offset + "%";
-  });
   return (
     <section>
       <div className="section-title">
-        <h2>Symptomatik</h2>
+        <h2>Beschwerden</h2>
         <span>
-          Bewertete Tage · {s.rated} von {report.days}
+          {s.rated} von {report.days} {report.days === 1 ? "Tag" : "Tagen"}{" "}
+          erfasst
         </span>
       </div>
       {s.lastDay ? (
         <>
-          <div className="physio-ratings">
-            <div
-              className="physio-ring"
-              style={{
-                background: "conic-gradient(" + segments.join(",") + ")",
-              }}
-            >
-              <span>
-                <small>Mittelwert</small>
-                <strong>{s.average} / 10</strong>
-              </span>
-            </div>
-            <dl aria-label="Tage nach höchstem Symptomwert">
-              {s.bands.map(({ color, label, count }) => (
-                <div key={label}>
-                  <dt>
-                    <i style={{ background: color }} />
-                    {label}
-                  </dt>
-                  <dd>{days(count)}</dd>
+          <div className="physio-highlight">
+            <strong>
+              {s.lastLevel}
+              <span> / 10</span>
+            </strong>
+            <span>am {date(s.lastDay)}</span>
+          </div>
+          <div className="physio-course">
+            <span>
+              Ø {s.average} · Max. {s.maximum}
+            </span>
+            {s.recent.length > 1 && <span>Zuletzt {s.recent.join(" → ")}</span>}
+          </div>
+          {s.frequent.length ? (
+            <dl>
+              {s.frequent.map((item) => (
+                <div key={item.label}>
+                  <dt>{item.label}</dt>
+                  <dd>{days(item.days)}</dd>
                 </div>
               ))}
             </dl>
-            <div className="physio-last">
-              <small>Zuletzt am {date(s.lastDay)}</small>
-              <strong>{s.lastLevel} / 10</strong>
-              <small>Höchstwert</small>
-              <b>{s.maximum} / 10</b>
-            </div>
-          </div>
-          {s.frequent.length ? (
-            <>
-              <small>Häufigste Beschwerden · Tage mit Werten über 0</small>
-              <dl className="physio-frequent">
-                {s.frequent.map((item) => (
-                  <div key={item.label}>
-                    <dt>{item.label}</dt>
-                    <dd>{days(item.days)}</dd>
-                  </div>
-                ))}
-              </dl>
-            </>
           ) : (
             <p>Alle erfassten Werte lagen bei 0/10.</p>
           )}
@@ -117,59 +97,113 @@ function Symptoms({ report }: { report: Report }) {
   );
 }
 
+function StrengthLog({
+  breakdown,
+  log,
+}: {
+  breakdown: string[];
+  log: Report["training"]["strengthLog"];
+}) {
+  return (
+    <details className="physio-strength">
+      <summary>
+        <span>
+          {breakdown.map((item) => (
+            <span key={item}>{item}</span>
+          ))}
+        </span>
+        <ChevronDown size={14} aria-hidden="true" />
+      </summary>
+      <p>
+        Grundlage sind die nachgetragenen Arbeitssätze. „Unklar“ bedeutet, dass
+        Übungen fehlen oder sich nicht zuordnen lassen.
+      </p>
+      <ul>
+        {log.map(({ day, focus, time }, index) => (
+          <li key={index}>
+            <time dateTime={day}>{date(day)}</time>
+            <span>{focus}</span>
+            <span>{time}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function Training({ training: t }: Pick<Report, "training">) {
   return (
     <section>
       <div className="section-title">
         <h2>Training</h2>
-        {!!t.sessions && <strong>{t.time}</strong>}
+        <span>
+          {t.sessions === 1 ? "1 Einheit" : t.sessions + " Einheiten"}
+          {t.rehab > 0 && " · " + t.rehab + "× Reha separat"}
+        </span>
       </div>
-      <div className="physio-volume">
-        <p>
-          {t.sessions
-            ? (t.sessions === 1 ? "1 Einheit" : t.sessions + " Einheiten") +
-              " an " +
-              (t.activeDays === 1 ? "1 Tag" : t.activeDays + " Tagen")
-            : "Kein Training eingetragen."}
-        </p>
-        <p>Reha separat · {t.rehab}×</p>
-      </div>
-      {t.sports.map((sport) => (
-        <div className="physio-sport" key={sport.name}>
-          <span>
-            {sport.sessions}× {sport.name}
-          </span>
-          <div aria-hidden="true">
-            {sport.seconds && t.seconds && (
-              <div style={{ width: (100 * sport.seconds) / t.seconds + "%" }} />
-            )}
+      {t.sessions ? (
+        <>
+          <div className="physio-highlight">
+            <strong>{t.time}</strong>
+            <span>
+              an {t.activeDays === 1 ? "1 Tag" : t.activeDays + " Tagen"}
+            </span>
           </div>
-          <b>{sport.time}</b>
-        </div>
-      ))}
+          {t.sports.map((sport) => (
+            <div key={sport.name}>
+              <div className="physio-sport">
+                <span>{sport.name}</span>
+                <span>{sport.sessions}×</span>
+                <b>{sport.time}</b>
+              </div>
+              {sport.breakdown && (
+                <StrengthLog breakdown={sport.breakdown} log={t.strengthLog} />
+              )}
+            </div>
+          ))}
+        </>
+      ) : (
+        <p>Kein Training eingetragen.</p>
+      )}
     </section>
   );
 }
 
-function PreviousDays({ prior }: Pick<Report, "prior">) {
+function PreviousDays({
+  prior,
+  setThreshold,
+  long,
+}: Pick<Report, "prior"> & {
+  setThreshold: (value: string) => void;
+  long: boolean;
+}) {
   const [visible, show] = useState(3);
   const { events, threshold, insight } = prior;
   return (
     <section className="physio-prior">
       <div className="section-title">
-        <h2>Training an den beiden Vortagen</h2>
-        <span>
-          {days(events.length)} ab {threshold}/10
-        </span>
+        <h2>Training vor stärkeren Beschwerden</h2>
+        <label>
+          {days(events.length)} ab
+          <select
+            aria-label="Stärkere Beschwerden ab"
+            value={threshold}
+            onChange={(e) => setThreshold(e.target.value)}
+          >
+            {Array.from({ length: 10 }, (_, i) => (
+              <option key={i} value={i + 1}>
+                {i + 1}/10
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
-      <p>{insight}</p>
-      {!!events.length && (
-        <table aria-label="Tage mit stärkeren Beschwerden, höchste Werte zuerst">
+      {events.length ? (
+        <table aria-label="Höchste Symptomwerte und vorheriges Training">
           <thead>
             <tr>
               <th>Datum</th>
-              <th>Wert</th>
-              <th>Region · Symptom</th>
+              <th>Beschwerden</th>
               <th>Vortag</th>
               <th>Zwei Tage vorher</th>
             </tr>
@@ -177,11 +211,10 @@ function PreviousDays({ prior }: Pick<Report, "prior">) {
           <tbody>
             {events.slice(0, visible).map((event) => (
               <tr key={event.day}>
-                <td>{date(event.day)}</td>
+                <td>{long ? date(event.day) : shortDate(event.day)}</td>
                 <td>
-                  <b>{event.level}/10</b>
+                  <b>{event.level}/10</b> {event.label}
                 </td>
-                <td>{event.label}</td>
                 {event.before.map((entries, i) => (
                   <td key={i}>
                     <small>{i === 0 ? "Vortag" : "Zwei Tage vorher"}</small>
@@ -196,57 +229,119 @@ function PreviousDays({ prior }: Pick<Report, "prior">) {
             ))}
           </tbody>
         </table>
+      ) : (
+        <p>{insight}</p>
       )}
       {events.length > 3 && (
-        <div className="physio-volume">
-          <small>Im PDF stehen die drei höchsten Tageswerte.</small>
-          <button
-            className="link"
-            onClick={() => show(visible < events.length ? visible + 30 : 3)}
-          >
-            {visible < events.length
-              ? "Weitere Tage anzeigen"
-              : "Weniger anzeigen"}
-            <ChevronDown
-              className={visible >= events.length ? "rotate-180" : ""}
-            />
-          </button>
-        </div>
+        <button
+          className="link"
+          onClick={() => show(visible < events.length ? visible + 30 : 3)}
+        >
+          {visible < events.length
+            ? "Weitere Tage anzeigen"
+            : "Weniger anzeigen"}
+          <ChevronDown
+            className={visible >= events.length ? "rotate-180" : ""}
+          />
+        </button>
       )}
     </section>
   );
 }
 
-function Trends({ report }: { report: Report }) {
+function Recovery({ metrics }: Pick<Report, "metrics">) {
+  const readings = metrics.slice(1).filter((m) => m.count);
+  if (!readings.length) return null;
   return (
-    <section className="physio-trends">
+    <section className="physio-recovery">
       <div className="section-title">
-        <h2>Verlauf und Erholung</h2>
-        {report.days > 1 && (
-          <span>
-            Mittelwerte · 1. und 2. Hälfte im Vergleich · 2. Hälfte ab{" "}
-            {date(report.split)}
-          </span>
-        )}
+        <h2>Erholung</h2>
+        <span>
+          Mittelwerte
+          {readings.some((m) => m.delta) &&
+            " · Änderung von der 1. zur 2. Hälfte"}
+        </span>
       </div>
       <div className="physio-values">
-        {report.metrics.map((m) => (
+        {readings.map((m) => (
           <div key={m.label}>
-            <small>
-              {m.label} · {days(m.count)}
-            </small>
-            <strong>{m.average ?? "—"}</strong>
-            {report.days > 1 && (
-              <span>
-                {m.first ?? "—"}{" "}
-                <ArrowRight size={13} aria-label="zur zweiten Hälfte" />{" "}
-                {m.second ?? "—"}
-              </span>
-            )}
+            <small>{m.label}</small>
+            <b>{m.average}</b>
+            {m.delta && <span>{m.delta}</span>}
           </div>
         ))}
       </div>
     </section>
+  );
+}
+
+function Details({ report }: { report: Report }) {
+  const { symptoms: s, prior, metrics } = report;
+  let offset = 0;
+  const segments = s.bands.map(({ color, count }) => {
+    const start = offset;
+    offset += s.rated ? (count * 100) / s.rated : 0;
+    return color + " " + start + "% " + offset + "%";
+  });
+  return (
+    <details className="physio-details">
+      <summary>Verlauf und Details</summary>
+      {s.rated > 0 && (
+        <div className="physio-distribution">
+          <div
+            aria-hidden="true"
+            className="physio-ring"
+            style={{ background: "conic-gradient(" + segments.join(",") + ")" }}
+          />
+          <div>
+            <b>Höchster Symptomwert pro Tag</b>
+            <div className="legend">
+              {s.bands.map(({ color, label, count }) => (
+                <span key={label}>
+                  <i style={{ background: color }} />
+                  {label} · {days(count)}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      <div className="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Mittelwerte</th>
+              <th>Tage</th>
+              <th>Gesamt</th>
+              <th>1. Hälfte</th>
+              <th>2. Hälfte</th>
+            </tr>
+          </thead>
+          <tbody>
+            {metrics.map((m) => (
+              <tr key={m.label}>
+                <td>{m.label}</td>
+                <td>{m.count}</td>
+                <td>{m.average ?? "—"}</td>
+                <td>{m.first ?? "—"}</td>
+                <td>{m.second ?? "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {report.days > 1 && (
+        <p>
+          Die zweite Hälfte beginnt am {date(report.split)}. Änderungen
+          erscheinen ab zwei Messwerten je Hälfte. Fehlende Werte bleiben offen.
+        </p>
+      )}
+      {prior.events.length > 0 && <p>{prior.insight}</p>}
+      <p>
+        Das PDF zeigt die drei höchsten Tageswerte ab der gewählten Schwelle und
+        enthält keine Notizen. Die zeitliche Abfolge belegt keine Ursache.
+      </p>
+    </details>
   );
 }
 
@@ -267,22 +362,14 @@ export default function Physio({
         <ArrowLeft /> Symptome
       </a>
       <div className="pagehead">
-        <div>
-          <h1>Physio-Bericht</h1>
-          {data && (
-            <p>
-              {data.days > 1 && date(data.start) + " bis "}
-              {date(data.end)}
-            </p>
-          )}
-        </div>
+        <h1>Physio-Bericht</h1>
         {data && (
           <a className="primary" href={"/api/" + path + "&pdf=true"} download>
             <Download /> PDF herunterladen
           </a>
         )}
       </div>
-      <div className="review-range physio-controls">
+      <div className="physio-controls">
         <div className="switch" role="group" aria-label="Zeitraum">
           {["7", "14", "30", "all"].map((key) => (
             <button
@@ -294,31 +381,26 @@ export default function Physio({
             </button>
           ))}
         </div>
-        <label>
-          Bis einschließlich
-          <input
-            type="date"
-            min="1990-01-01"
-            max={today()}
-            value={end}
-            onChange={(e) => {
-              if (e.target.value && e.target.validity.valid)
-                setUntil(e.target.value);
-            }}
-          />
-        </label>
-        <label>
-          Stärkere Beschwerden ab
-          <select
-            value={threshold}
-            onChange={(e) => setThreshold(e.target.value)}
-          >
-            {Array.from({ length: 10 }, (_, i) => (
-              <option key={i} value={i + 1}>
-                {i + 1}/10
-              </option>
-            ))}
-          </select>
+        <label className="physio-range">
+          {data && data.days > 1
+            ? date(data.start) + " bis"
+            : "Bis einschließlich"}
+          <span>
+            <span aria-hidden="true">
+              {date(end)} <CalendarDays size={15} />
+            </span>
+            <input
+              type="date"
+              aria-label="Bis einschließlich"
+              min="1990-01-01"
+              max={today()}
+              value={end}
+              onChange={(e) => {
+                if (e.target.value && e.target.validity.valid)
+                  setUntil(e.target.value);
+              }}
+            />
+          </span>
         </label>
       </div>
       {error ? (
@@ -334,14 +416,16 @@ export default function Physio({
               <Symptoms report={data} />
               <Training training={data.training} />
             </div>
-            <Trends report={data} />
-            <PreviousDays prior={data.prior} />
+            {data.symptoms.rated > 0 && (
+              <PreviousDays
+                prior={data.prior}
+                long={data.days > 30}
+                setThreshold={setThreshold}
+              />
+            )}
+            <Recovery metrics={data.metrics} />
           </article>
-          <small className="physio-note">
-            Pro Tag zählt der höchste Symptomwert. Fehlende Angaben bleiben
-            offen. Die zeitliche Abfolge belegt keine Ursache. Der PDF-Export
-            enthält keine Notizen.
-          </small>
+          <Details report={data} />
         </>
       )}
     </div>

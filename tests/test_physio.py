@@ -205,6 +205,102 @@ def test_many_sports_keep_totals_and_full_prior_sessions(client):
     assert len(result["prior"]["events"][0]["before"][0]) == 6
 
 
+def test_strength_breakdown_uses_corrected_sets_once_in_report_and_pdf(client):
+    def exercises(*names):
+        return db.encode(
+            [
+                {"name": name, "notes": "private", "sets": [{"reps": 5}]}
+                for name in names
+            ]
+        )
+
+    with db.connect() as conn:
+        # A session before the start is relevant only to the two-day lookback.
+        for day, lift in [
+            ("2023-12-31", "Beinpresse"),
+            ("2024-01-03", "Bankdrücken"),
+            ("2024-01-04", None),
+            ("2024-01-05", "Kniebeuge"),
+        ]:
+            start = day + "T12:00"
+            session(conn, start, "strength", 4500)
+            if lift:
+                conn.execute(
+                    "INSERT INTO strength_entries VALUES(?,?)", (start, exercises(lift))
+                )
+        conn.execute(
+            "INSERT INTO manual_strength VALUES('s','2024-01-06T14:00','private',1200)"
+        )
+        conn.execute(
+            "INSERT INTO strength_entries VALUES('s',?)",
+            (exercises("Pull-up", "Leg press"),),
+        )
+        observe(conn, "2024-01-01", 5)
+        observe(conn, "2024-01-04", 6)
+        observe(conn, END, 7)
+    result = report(client)
+    t = result["training"]
+    assert t["sessions"] == 4 and t["seconds"] == 14700
+    assert t["sports"][0]["breakdown"] == [
+        "1× Oberkörper",
+        "1× Unterkörper",
+        "1× Gemischt",
+        "1× Unklar",
+    ]
+    assert [s["focus"] for s in t["strengthLog"]] == [
+        "Gemischt",
+        "Unterkörper",
+        "Unklar",
+        "Oberkörper",
+    ]
+    last, middle, first = result["prior"]["events"]
+    assert last["before"] == [
+        ["Kraft · Gemischt 20 min"],
+        ["Kraft · Unterkörper 75 min"],
+    ]
+    assert middle["before"][0] == ["Kraft · Oberkörper 75 min"]
+    assert first["before"][0] == ["Kraft · Unterkörper 75 min"]
+    assert result["symptoms"]["recent"] == [5, 6, 7]
+    pdf = client.get(URL, params={"pdf": True, "period": "7", "end": END})
+    (page,) = PdfReader(BytesIO(pdf.content)).pages
+    text = page.extract_text()
+    for label in t["sports"][0]["breakdown"]:
+        assert label in text
+    assert "Kraft · Unterkörper 75 min" in text
+    assert "Kraft · Oberkörper 75 min" in text
+    assert "Bankdrücken" not in text and "private" not in text
+
+
+def test_hoisted_strength_and_recovery_changes(client):
+    with db.connect() as conn:
+        for i, sport in enumerate(
+            ["strength", "hiking", "walking", "running", "swimming", "cycling"], 1
+        ):
+            session(conn, f"2024-01-0{i}T08:00", sport, i * 600)
+        conn.executemany(
+            "INSERT INTO days VALUES (?,?)",
+            [
+                ("2024-01-01", '{"sleep":27000,"hrv":60}'),
+                ("2024-01-02", '{"sleep":27000,"hrv":58}'),
+                ("2024-01-05", '{"sleep":28800,"hrv":55}'),
+                ("2024-01-06", '{"sleep":28800,"hrv":57}'),
+            ],
+        )
+        for day, level in (("2024-01-02", 1), ("2024-01-04", 3), ("2024-01-06", 5)):
+            observe(conn, day, level)
+    result = report(client)
+    sports = result["training"]["sports"]
+    assert len(sports) == 5 and sports[3]["breakdown"] == ["1× Unklar"]
+    assert sum(s["seconds"] for s in sports) == 21 * 600
+    assert [m["delta"] for m in result["metrics"]] == [
+        None,
+        "+30 min",
+        "-3 ms",
+        None,
+        None,
+    ]
+
+
 @pytest.mark.parametrize(
     "query",
     ["period=8", "threshold=0", "threshold=11", "end=1989-12-31", "end=2099-01-01"],
