@@ -8,6 +8,7 @@ import {
   Settings as Cog,
   LayoutDashboard,
   CalendarDays,
+  FileText,
   HeartPulse,
   ChartNoAxesCombined,
   ChartGantt,
@@ -36,7 +37,7 @@ import { Activities, Details } from "./Activities";
 import { SportIcon } from "./components";
 import { Review } from "./Review";
 import { RecoveryHistory } from "./Recovery";
-import { SymptomsPage } from "./SymptomsPage";
+import { CheckInPage } from "./CheckInPage";
 import "./analysis.css";
 import { Settings } from "./Settings";
 
@@ -60,26 +61,29 @@ const navigation = [
   ["ask", "Ask", MessageCircle],
   ["activities", "Activities", Pulse],
   ["training", "Calendar", CalendarDays],
-  ["symptoms", "Symptoms", HeartPulse],
+  ["check-in", "Daily check-in", HeartPulse],
+  ["physio", "Physio-Bericht", FileText],
 ] as const;
 function readRoute() {
   const [path, query] = location.hash.slice(1).split("?");
-  const [name, tab] = path.toLowerCase().split("/");
-  // Keep old Performance bookmarks pointing to the cross-sport review.
-  const page =
-    name === "performance"
+  const [route, tab] = path.toLowerCase().split("/");
+  // Keep old Performance and Symptoms bookmarks working.
+  const name =
+    route === "performance"
       ? "review"
-      : [
-            ...navigation.map(([id]) => id),
-            ...sports,
-            "review",
-            "bricks",
-            "recovery",
-            "physio",
-            "settings",
-          ].includes(name)
-        ? name
-        : "overview";
+      : route === "symptoms"
+        ? "check-in"
+        : route;
+  const page = [
+    ...navigation.map(([id]) => id),
+    ...sports,
+    "review",
+    "bricks",
+    "recovery",
+    "settings",
+  ].includes(name)
+    ? name
+    : "overview";
   const params = new URLSearchParams(query);
   const end = params.get("end") ?? "";
   const through =
@@ -92,11 +96,7 @@ function readRoute() {
   return { page, tab, query, group: params.get("group"), through };
 }
 function Navigation({ page, status }: { page: string; status?: Status }) {
-  const current = ["review", "recovery"].includes(page)
-    ? "overview"
-    : page === "physio"
-      ? "symptoms"
-      : page;
+  const current = ["review", "recovery"].includes(page) ? "overview" : page;
   const SyncIcon = status?.running
     ? RefreshCw
     : status?.issues.length
@@ -306,7 +306,12 @@ function App() {
                   {page === "activities" && (
                     <Activities key={tab} {...view} initialSport={tab} />
                   )}
-                  {page === "symptoms" && <SymptomsPage />}
+                  {page === "check-in" && (
+                    <CheckInPage
+                      key={through}
+                      initialDay={through || today()}
+                    />
+                  )}
                   {page === "physio" && (
                     <Physio
                       key={through}

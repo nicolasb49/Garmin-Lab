@@ -142,7 +142,7 @@ function RecoveryFocus({ data }: { data: Progress }) {
         : `${checkIns} daily check-in${checkIns === 1 ? "" : "s"} · Too few paired readings for a recovery comparison`,
     );
   return (
-    <a href={area === "symptoms" ? "#symptoms" : "#recovery"}>
+    <a href={area === "symptoms" ? "#check-in" : "#recovery"}>
       <strong>
         {area === "symptoms" ? "Symptoms" : "Recovery"} · Last{" "}
         {data.weeks.length / 2} weeks

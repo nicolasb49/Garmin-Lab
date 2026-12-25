@@ -28,7 +28,8 @@ You can plan, log strength and write journal entries without a key. To replace a
 | Brick analysis | Open from Cycling, Running or Timeline. Review bike-to-run links and compare your pace after a ride with your standalone runs. |
 | Activities | Filter by name, discipline or local date. Open a session for key measurements. Expand **More measurements** or **Recording and intervals** for samples, zoom, laps, lengths and sets. Select two sessions to compare. |
 | Calendar | Switch between month and week. Select a date to build a workout with ordered steps, minutes, repeats and targets. Edit or delete plans, set race priorities and schedule training blocks. Phones start in week view. |
-| Symptoms | Record symptoms by date, including on rest days. Choose an entry from the last 28 days to edit it, open **Recovery trends** for a longer view or download a German **Physio-Bericht**. |
+| Daily check-in | Log wellbeing, fatigue, symptoms and notes together. Reopen recent entries from the last 28 days. |
+| Physio-Bericht | Review symptoms and training in German or download a one-page PDF. |
 | Insights | Review up to three personal findings, inspect the dates behind them, or compare two measures under matching conditions. **Evidence & goals** sets minimum coverage and personal priorities. |
 | Swimming, Cycling, Running and Strength | Start with **Progress** for a trend and training volume. Select a point to find its session. **Compare efforts** shows the individual observations and matching rules. **Weekly stats** includes calendar-week averages, totals and heart rate zones. **All activities** opens the full log for that sport. |
 | Settings | Set the season focus by reordering training priorities. Edit analysis areas, body regions and symptom choices. Set an optional cycling FTP override and five HR zone floors. Follow automatic estimates to cycling or swimming progress. Run a sync or expand the coverage, gap and feed details. |
@@ -55,16 +56,15 @@ On upgrade, an existing season focus moves to the top once. If it already matche
 
 ### Injury monitoring and recovery
 
-1. **Check in** from Overview or Recovery. Tap a wellbeing or fatigue label, add any symptoms and save. Tap a selected rating again to clear it. Every section is optional. Choose another date to backfill a day. Open **Daily check-ins** in Recovery to edit an entry. Clearing all fields and saving removes it.
-2. **Track symptoms** by region and symptom type. Add multiple observations as needed, including repeated observations of the same symptom. Choose **0 · None** only for an explicitly symptom-free observation. Skipped regions, blank check-ins and missing Garmin readings remain unknown. Each number has a descriptive label. Use the labels as personal anchors, without interpreting them as clinical thresholds.
-3. **Symptoms → Daily update** lets you add or edit just the symptoms for the chosen day. Select **Add symptom**, choose a region, type and intensity, add an optional note and select **Save symptoms**. These entries also appear in the daily check-in. Editing them here leaves wellbeing, fatigue and check-in notes unchanged. You can record symptoms without logging any training.
-4. **Log rehab** from Recovery. Select physiotherapy, rehab exercises, mobility or another recovery intervention. Minutes and notes are optional. Open an entry in **Rehabilitation history** to read, edit or delete it. Rehab entries do not add training time or load.
+1. Open **Daily check-in** from the sidebar, Overview, Timeline or Recovery. Choose a date, fill in any fields and select **Save check-in**. Tap a rating again to clear it. Clearing all fields and saving removes the entry.
+2. Use **Add symptom** as often as needed, including on rest days. Choose **0 · None** only when you felt no symptoms. Leave unassessed areas blank.
+3. Use **Log rehab** in Recovery and edit entries in **Rehabilitation history**. Rehab adds no training time or load.
 
 Open **Settings → Training priorities & tracking** or select the season focus below the Recovery heading. **Manage choices** also opens the controls for regions and symptoms. Renaming a label renames it throughout history. Deactivation hides it from new observations and keeps existing entries accessible. Create a new choice when its meaning changes.
 
 #### Physio-Bericht
 
-Open **Physio-Bericht** from Symptoms or Recovery. Choose **7 Tage**, **14 Tage** (default), **30 Tage** or **Gesamt** for all available history. **Bis einschließlich** sets the last local calendar date. **PDF herunterladen** downloads one landscape A5 page, half an A4 sheet. The report is generated locally. It includes region and symptom labels but leaves out notes, workout names and personal identifiers. Treat the downloaded file as private health data.
+Open **Physio-Bericht** from the sidebar, Daily check-in or Recovery. Choose **7 Tage**, **14 Tage** (default), **30 Tage** or **Gesamt** for all available history. **Bis einschließlich** sets the last local calendar date. **PDF herunterladen** downloads one landscape A5 page, half an A4 sheet. The report is generated locally. It includes region and symptom labels but leaves out notes, workout names and personal identifiers. Treat the downloaded file as private health data.
 
 - **Beschwerden** pairs the highest score on the most recently rated day with the date, body region and symptom. If more than two complaints share that score, expand the list on screen. The PDF gives the number of additional complaints.
 - **Tageshöchstwerte** appears once you’ve rated at least two days. Each bar shows the highest rating for that calendar day. A dash marks a missing entry and a zero means you explicitly recorded zero. For periods longer than 30 days, the chart shows up to 30 days ending on the last rated day. The average and maximum still cover the full selection.

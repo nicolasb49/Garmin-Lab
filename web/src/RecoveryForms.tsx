@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { CalendarCheck, Check } from "lucide-react";
 import { Modal } from "./components";
 import { api, today } from "./model";
@@ -15,83 +15,181 @@ import { Symptoms } from "./Symptoms";
 type Editor = { close: () => void; saved: () => void };
 const discard = () => confirm("Discard unsaved changes?");
 const dateLimits = { min: "1990-01-01" };
-function CheckInForm({
-  initial,
-  day,
-  update,
-  close,
-  saved,
-}: Editor & {
-  initial: CheckIn;
-  day: string;
-  update: (data: CheckIn) => void;
-}) {
-  const [form, setForm] = useState(initial);
-  const [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  function change(patch: Partial<CheckIn>) {
-    const next = { ...form, ...patch };
-    setForm(next);
-    update(next);
+
+export function useCheckIn(initialDay: string, onSaved: () => void) {
+  const [day, setDay] = useState(initialDay);
+  const path = "check-ins/" + day;
+  const { data, error } = useRecovery<CheckIn>(path);
+  const [saved, setSaved] = useState<CheckIn>();
+  const [draft, setDraft] = useState<CheckIn>();
+  const [failure, setFailure] = useState("");
+  const [busy, setBusy] = useState(false);
+  const original = saved ?? data;
+  const form = draft ?? original;
+  const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(original);
+
+  function reset() {
+    setDraft(undefined);
+    setFailure("");
+  }
+  const canLeave = useCallback(
+    () => !busy && (!dirty || discard()),
+    [busy, dirty],
+  );
+  function select(next: string) {
+    if (day === next) return true;
+    if (!canLeave()) return false;
+    reset();
+    setSaved(undefined);
+    setDay(next);
+    return true;
   }
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (!draft || !dirty || busy) return;
     setBusy(true);
+    setFailure("");
     try {
-      await api("recovery/check-ins/" + day, "PUT", form);
-      saved();
+      // The response includes permanent IDs for observations added in this save.
+      setSaved(await api<CheckIn>("recovery/" + path, "PUT", draft));
+      reset();
+      onSaved();
     } catch (e) {
-      setError((e as Error).message);
+      setFailure((e as Error).message);
+    } finally {
       setBusy(false);
     }
   }
+  return {
+    day,
+    select,
+    form,
+    setDraft,
+    saved,
+    dirty,
+    busy,
+    error,
+    failure,
+    submit,
+    reset,
+    canLeave,
+  };
+}
+
+export function CheckInForm({
+  editor,
+  close,
+  onOptionsSaved,
+}: {
+  editor: ReturnType<typeof useCheckIn>;
+  close?: () => void;
+  onOptionsSaved?: () => void;
+}) {
+  const { day, select, form, dirty, busy, error, failure } = editor;
+  const now = today();
+  function change(patch: Partial<CheckIn>) {
+    if (form) editor.setDraft({ ...form, ...patch });
+  }
   return (
-    <form className="form check-in" onSubmit={submit}>
-      {(["wellbeing", "fatigue"] as const).map((key) => (
-        <fieldset key={key}>
-          <legend>
-            {key === "wellbeing" ? "Physical wellbeing" : "Fatigue"}
-          </legend>
-          <div className="rating-options">
-            {(key === "wellbeing" ? wellbeing : fatigue).map((text, i) => (
-              <button
-                key={text}
-                type="button"
-                aria-pressed={form[key] === i + 1}
-                onClick={() =>
-                  change({ [key]: form[key] === i + 1 ? null : i + 1 })
-                }
-              >
-                {text}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-      ))}
-      <Symptoms
-        items={form.observations}
-        update={(observations) => change({ observations })}
-      />
-      <label>
-        Notes
-        <textarea
-          maxLength={3000}
-          placeholder="Anything else you noticed?"
-          rows={2}
-          value={form.notes}
-          onChange={(e) => change({ notes: e.target.value })}
-        />
-      </label>
-      {error && <p role="alert">{error}</p>}
-      <div className="flex items-center justify-end gap-3 flex-wrap">
-        <button type="button" onClick={close} className="secondary">
-          Cancel
-        </button>
-        <button disabled={busy} className="primary">
-          Save check-in
-        </button>
+    <>
+      <div className="check-in-heading">
+        <h2>
+          {close ? "Daily check-in" : day === now ? "Today" : "Edit check-in"}
+        </h2>
+        <div className="review-range">
+          {day !== now && (
+            <button
+              type="button"
+              className="link"
+              disabled={busy}
+              onClick={() => select(now)}
+            >
+              Today
+            </button>
+          )}
+          <input
+            type="date"
+            aria-label="Check-in date"
+            {...dateLimits}
+            max={now}
+            value={day}
+            disabled={busy}
+            onChange={(e) => {
+              if (e.target.value && e.target.validity.valid)
+                select(e.target.value);
+            }}
+          />
+        </div>
       </div>
-    </form>
+      <small>Everything is optional. Tap a rating again to clear it.</small>
+      {form ? (
+        <form onSubmit={editor.submit}>
+          <fieldset className="form check-in" disabled={busy}>
+            {(["wellbeing", "fatigue"] as const).map((key) => (
+              <fieldset key={key}>
+                <legend>
+                  {key === "wellbeing" ? "Physical wellbeing" : "Fatigue"}
+                </legend>
+                <div className="rating-options">
+                  {(key === "wellbeing" ? wellbeing : fatigue).map(
+                    (text, i) => (
+                      <button
+                        key={text}
+                        type="button"
+                        aria-pressed={form[key] === i + 1}
+                        onClick={() =>
+                          change({ [key]: form[key] === i + 1 ? null : i + 1 })
+                        }
+                      >
+                        {text}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </fieldset>
+            ))}
+            <Symptoms
+              items={form.observations}
+              onOptionsSaved={onOptionsSaved}
+              update={(observations) => change({ observations })}
+            />
+            <label>
+              Notes
+              <textarea
+                maxLength={3000}
+                placeholder="Anything else you noticed?"
+                rows={2}
+                value={form.notes}
+                onChange={(e) => change({ notes: e.target.value })}
+              />
+            </label>
+
+            {failure && <p role="alert">{failure}</p>}
+            <div className="check-in-actions flex items-center justify-end gap-3 flex-wrap">
+              {editor.saved && !dirty && (
+                <span className="flex items-center gap-1" role="status">
+                  <Check size={14} /> <small>Saved locally</small>
+                </span>
+              )}
+              {(close || dirty) && (
+                <button
+                  type="button"
+                  onClick={close ?? editor.reset}
+                  className="secondary"
+                >
+                  Cancel
+                </button>
+              )}
+              <button disabled={!dirty || busy} className="primary">
+                Save check-in
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      ) : (
+        <p role={error ? "alert" : undefined}>{error || "Loading check-in…"}</p>
+      )}
+    </>
   );
 }
 
@@ -100,49 +198,13 @@ export function DailyEditor({
   close,
   saved,
 }: Editor & { initialDay: string }) {
-  const [day, setDay] = useState(initialDay);
-  const { data, error } = useRecovery<CheckIn>("check-ins/" + day);
-  const [dirty, setDirty] = useState(false);
-  const dismiss = () => {
-    if (!dirty || discard()) close();
-  };
+  const editor = useCheckIn(initialDay, saved);
+  function dismiss() {
+    if (editor.canLeave()) close();
+  }
   return (
     <Modal close={dismiss}>
-      <div className="check-in-heading">
-        <h2>Daily check-in</h2>
-        <input
-          type="date"
-          aria-label="Check-in date"
-          {...dateLimits}
-          max={today()}
-          value={day}
-          onChange={(e) => {
-            if (
-              e.target.value &&
-              e.target.validity.valid &&
-              (!dirty || discard())
-            ) {
-              setDay(e.target.value);
-              setDirty(false);
-            }
-          }}
-        />
-      </div>
-      <small>Everything is optional. Tap a rating again to clear it.</small>
-      {data ? (
-        <CheckInForm
-          key={day}
-          initial={data}
-          day={day}
-          close={dismiss}
-          update={(next) =>
-            setDirty(JSON.stringify(next) !== JSON.stringify(data))
-          }
-          saved={saved}
-        />
-      ) : (
-        <p role={error ? "alert" : undefined}>{error || "Loading check-in…"}</p>
-      )}
+      <CheckInForm editor={editor} close={dismiss} />
     </Modal>
   );
 }

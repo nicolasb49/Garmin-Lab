@@ -418,19 +418,7 @@
 .time-comparison .reading > strong {
   font-size: 16px;
 }
-@media (min-width: 761px) and (max-width: 960px) {
-  .sidebar .primary-nav a svg {
-    display: none;
-  }
-  .sidebar .primary-nav a {
-    font-size: 12px;
-  }
-}
 @media (max-width: 760px) {
-  .sidebar .primary-nav a {
-    flex-direction: column;
-    font-size: 11px;
-  }
   .time-board {
     --rail: 126px;
   }
@@ -481,10 +469,6 @@
   }
 }
 @media (max-width: 480px) {
-  .sidebar .primary-nav a {
-    font-size: 10px;
-    padding-inline: 1px;
-  }
   .time-board {
     --rail: 110px;
   }
@@ -513,9 +497,6 @@
   }
 }
 @media (max-width: 360px) {
-  .sidebar .primary-nav a {
-    font-size: 9px;
-  }
   .time-board {
     --rail: 95px;
   }
