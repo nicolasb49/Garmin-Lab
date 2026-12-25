@@ -14,11 +14,12 @@ type Report = {
     rated: number;
     lastDay: string | null;
     lastLevel: number | null;
+    lastLabels?: string[];
     maximum: number | null;
-    recent: number[];
+    course?: { day: string; level: number | null; labels: string[] }[];
     average: string | null;
     bands: { color: string; label: string; count: number }[];
-    frequent: { label: string; days: number }[];
+    frequent: { label: string; days: number; maximum?: number }[];
   };
   training: Volume & {
     activeDays: number;
@@ -51,43 +52,130 @@ const days = (n: number) => (n === 1 ? "1 Tag" : n + " Tage");
 
 const shortDate = (day: string) => date(day).slice(0, 6);
 
+function SymptomCourse({ report }: { report: Report }) {
+  const { symptoms: s } = report;
+  const { course } = s;
+  // The static build can update while an earlier Python server is still running.
+  if (!course)
+    return (
+      <p>
+        Ø {s.average} · Max. {s.maximum}
+      </p>
+    );
+  const abbreviated = course.length < report.days;
+  const stamp = abbreviated ? date : shortDate;
+  return (
+    <figure className="physio-course">
+      <figcaption>
+        <span>Tageshöchstwerte</span>
+        <span>
+          {abbreviated && "Gesamt · "}Ø {s.average} · Max. {s.maximum}
+        </span>
+      </figcaption>
+      <ol className={course.length > 14 ? "dense" : undefined}>
+        {course.map(({ day, level, labels }) => {
+          const description = [
+            date(day),
+            level === null ? "Kein Eintrag" : level + "/10",
+            ...labels,
+          ].join(" · ");
+          return (
+            <li
+              key={day}
+              title={description}
+              aria-label={description}
+              className={day === s.lastDay ? "latest" : undefined}
+            >
+              <span aria-hidden="true">{level ?? "–"}</span>
+              {level !== null && level > 0 && (
+                <div style={{ height: level * 3.6 }} />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <div className="physio-axis">
+        <span>{stamp(course[0].day)}</span>
+        {course.some((d) => d.level === null) && <span>– kein Eintrag</span>}
+        <span>{stamp(course[course.length - 1].day)}</span>
+      </div>
+    </figure>
+  );
+}
+
 function Symptoms({ report }: { report: Report }) {
   const { symptoms: s } = report;
+  const labels =
+    s.lastLevel === 0
+      ? ["Keine Beschwerden angegeben"]
+      : (s.lastLabels ?? ["Tageshöchstwert"]);
   return (
     <section>
       <div className="section-title">
         <h2>Beschwerden</h2>
-        <span>
-          {s.rated} von {report.days} {report.days === 1 ? "Tag" : "Tagen"}{" "}
-          erfasst
-        </span>
+        {s.rated > 0 && (
+          <span>
+            {report.days === 1
+              ? "1 Tag"
+              : s.rated + " von " + report.days + " Tagen"}{" "}
+            erfasst
+          </span>
+        )}
       </div>
       {s.lastDay ? (
         <>
-          <div className="physio-highlight">
+          <div className="physio-highlight physio-latest">
             <strong>
               {s.lastLevel}
               <span> / 10</span>
             </strong>
-            <span>am {date(s.lastDay)}</span>
-          </div>
-          <div className="physio-course">
-            <span>
-              Ø {s.average} · Max. {s.maximum}
-            </span>
-            {s.recent.length > 1 && <span>Zuletzt {s.recent.join(" → ")}</span>}
-          </div>
-          {s.frequent.length ? (
-            <dl>
-              {s.frequent.map((item) => (
-                <div key={item.label}>
-                  <dt>{item.label}</dt>
-                  <dd>{days(item.days)}</dd>
-                </div>
+            <div>
+              {labels.slice(0, 2).map((label, i) => (
+                <b key={i}>{label}</b>
               ))}
-            </dl>
-          ) : (
-            <p>Alle erfassten Werte lagen bei 0/10.</p>
+              {labels.length > 2 && (
+                <details>
+                  <summary>+ {labels.length - 2} weitere</summary>
+                  {labels.slice(2).map((label, i) => (
+                    <b key={i}>{label}</b>
+                  ))}
+                </details>
+              )}
+              <time dateTime={s.lastDay}>Zuletzt am {date(s.lastDay)}</time>
+            </div>
+          </div>
+          {s.rated > 1 && <SymptomCourse report={report} />}
+          {s.frequent.length > 0 && (s.rated > 1 || s.frequent.length > 1) && (
+            <table className="physio-complaints">
+              <thead>
+                <tr>
+                  <th>
+                    {s.rated > 1 ? "Häufigste Beschwerden" : "Beschwerden"}
+                  </th>
+                  <th>Tage</th>
+                  {s.course && <th>Max.</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {s.frequent.map((item) => (
+                  <tr key={item.label}>
+                    <td>{item.label}</td>
+                    <td>{item.days}</td>
+                    {s.course && (
+                      <td>
+                        <b>{item.maximum}/10</b>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {!s.course && (
+            <p className="mt-3">
+              Für den neuen Verlauf und das aktualisierte PDF bitte Garmin Lab
+              neu starten.
+            </p>
           )}
         </>
       ) : (

@@ -128,22 +128,25 @@ def symptoms(conn, start, end):
         (str(start), str(end)),
     )
     peaks = {}
-    positive = defaultdict(set)
+    positive = defaultdict(dict)
     for row in rows:
         day = date.fromisoformat(row["day"])
         pair = " · ".join(LABELS.get(row[k], row[k]) for k in ("region", "symptom"))
+        # Rows are ordered highest first. Keep tied complaints separate so each
+        # region stays with its symptom when the report wraps onto a new line.
         if day not in peaks:
-            peaks[day] = {"level": row["level"], "label": pair}
-        elif peaks[day]["level"] == row["level"] and row["level"] > 0:
-            peaks[day]["label"] += " / " + pair
+            peaks[day] = {"level": row["level"], "labels": []}
         if row["level"] > 0:
-            positive[pair].add(day)
+            if peaks[day]["level"] == row["level"]:
+                peaks[day]["labels"].append(pair)
+            positive[pair].setdefault(day, row["level"])
     levels = [p["level"] for p in peaks.values()]
     last = max(peaks, default=None)
     return peaks, {
         "rated": len(peaks),
         "lastDay": last,
         "lastLevel": peaks[last]["level"] if last else None,
+        "lastLabels": peaks[last]["labels"] if last else [],
         "maximum": max(levels, default=None),
         "recent": levels[-5:],
         "average": decimal(mean(levels)) if levels else None,
@@ -156,7 +159,11 @@ def symptoms(conn, start, end):
             for low, high, color in BANDS
         ],
         "frequent": [
-            {"label": label, "days": len(positive[label])}
+            {
+                "label": label,
+                "days": len(positive[label]),
+                "maximum": max(positive[label].values()),
+            }
             for label in sorted(
                 positive,
                 key=lambda k: (len(positive[k]), max(positive[k])),
@@ -164,6 +171,20 @@ def symptoms(conn, start, end):
             )[:2]
         ],
     }
+
+
+def symptom_course(peaks, start, end):
+    if not peaks:
+        return []
+    # Keep every calendar slot, including gaps. For long histories zoom in on
+    # the last 30 days up to the latest observation, even if logging has stopped.
+    if (end - start).days >= 30:
+        end = max(peaks)
+        start = max(start, end - 29 * DAY)
+    return [
+        {"day": day, **peaks.get(day, {"level": None, "labels": []})}
+        for day in (start + i * DAY for i in range((end - start).days + 1))
+    ]
 
 
 def training(conn, start, end):
@@ -250,7 +271,8 @@ def prior_training(peaks, by_day, threshold):
         events.append(
             {
                 "day": day,
-                **peak,
+                "level": peak["level"],
+                "label": " / ".join(peak["labels"]),
                 "before": [[s.short_description() for s in rows] for rows in before],
             }
         )
@@ -312,7 +334,7 @@ def summary(conn, period, end, threshold):
         "end": end,
         "days": days,
         "split": split,
-        "symptoms": ratings,
+        "symptoms": {**ratings, "course": symptom_course(peaks, start, end)},
         "training": training_summary(by_day, start, rehab[1]),
         "prior": prior_training(peaks, by_day, threshold),
         "metrics": [

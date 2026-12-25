@@ -10,7 +10,6 @@
 .physio-controls,
 .physio label,
 .physio-highlight,
-.physio-course,
 .physio-strength summary,
 .physio-distribution {
   display: flex;
@@ -103,23 +102,95 @@
 .physio-highlight strong span {
   font-size: 18px;
 }
-.physio-course {
-  flex-wrap: wrap;
-  justify-content: space-between;
+.physio-latest {
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 14px;
 }
-.physio-summary dl {
-  margin: 14px 0 0;
-}
-.physio-summary dl > div {
-  padding: 4px 0;
-  border: none;
-}
-.physio-summary dd {
+.physio-latest strong {
   white-space: nowrap;
 }
-.physio-summary dt {
-  color: var(--bright);
+.physio-latest b {
+  display: block;
+  font-size: 14px;
+  line-height: 1.4;
   overflow-wrap: anywhere;
+}
+.physio-latest details summary {
+  color: var(--accent);
+  margin-bottom: 0;
+  font-size: 12px;
+}
+.physio-latest time {
+  display: block;
+  font-size: 12px;
+}
+.physio-course {
+  container-type: inline-size;
+  color: var(--dim);
+  font-size: 12px;
+}
+.physio-course figcaption,
+.physio-axis {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+.physio-course ol {
+  display: flex;
+  margin: 3px 0;
+  border-bottom: 1px solid var(--line);
+}
+.physio-course li {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 52px;
+  font-size: 11px;
+  line-height: 16px;
+}
+.physio-course li div {
+  width: min(72%, 26px);
+  border-radius: 3px 3px 0 0;
+  background: #6894d4;
+}
+.physio-course .latest {
+  color: var(--accent);
+  font-weight: 700;
+}
+.physio-course .latest div {
+  background: var(--accent);
+}
+.physio-axis {
+  font-size: 11px;
+  color: var(--muted);
+}
+@container (max-width: 439px) {
+  .physio-course .dense li:has(div) span {
+    display: none;
+  }
+}
+.physio-complaints {
+  margin-top: 12px;
+  white-space: normal;
+}
+.physio-complaints :is(th, td) {
+  padding-block: 4px;
+  border: none;
+}
+.physio-complaints td {
+  color: var(--bright);
+}
+.physio-complaints :is(th, td):first-child {
+  overflow-wrap: anywhere;
+}
+.physio-complaints :is(th, td):nth-child(2) {
+  color: var(--dim);
+  padding-right: 22px;
 }
 .physio-sport,
 .physio-strength li {
@@ -138,6 +209,7 @@
 .physio-strength li :last-child {
   text-align: right;
 }
+.physio-latest details,
 .physio-strength,
 .physio-details {
   border: 0;

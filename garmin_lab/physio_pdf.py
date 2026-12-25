@@ -4,12 +4,14 @@ from io import BytesIO
 
 from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import A5, landscape
+from reportlab.lib.utils import simpleSplit
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
 WIDTH, HEIGHT = landscape(A5)
 LEFT, RIGHT = 24, WIDTH - 24
+SYMPTOM_RIGHT = 281
 INK, MUTED, BLUE = "#172c45", "#495e74", "#215cb9"
 LINE, PALE = "#dbe4ed", "#f0f5fa"
 # ReportLab ships these fonts on all platforms, including offline installations.
@@ -51,6 +53,58 @@ def render_pdf(report):
     def rule(y):
         bar(LEFT, y, RIGHT - LEFT, 0.7, LINE)
 
+    def daily_peaks(symptoms, days):
+        course = symptoms["course"]
+        abbreviated = len(course) < days
+        stats = f"Ø {symptoms['average']} · Max. {symptoms['maximum']}"
+        if abbreviated:
+            stats = "Gesamt · " + stats
+        text(LEFT, 113, "Tageshöchstwerte", 8, MUTED)
+        text(SYMPTOM_RIGHT, 113, stats, 8, MUTED, align="right")
+        step = (SYMPTOM_RIGHT - LEFT) / len(course)
+        width = min(step * 0.72, 15)
+        bar(LEFT, 137, SYMPTOM_RIGHT - LEFT, 0.5, LINE)
+        for i, point in enumerate(course):
+            x = LEFT + step * (i + 0.5)
+            level = point["level"]
+            if level is None:
+                text(x, 135, "-", 8, MUTED, align="center")
+                continue
+            latest = point["day"] == symptoms["lastDay"]
+            height = level * 1.45
+            if level:
+                color = BLUE if latest else "#6894d4"
+                bar(x - width / 2, 137 - height, width, height, color)
+            size = 6 if len(course) > 24 and level == 10 else 7
+            text(
+                x,
+                135 - height,
+                level,
+                size,
+                BLUE if latest else MUTED,
+                latest,
+                "center",
+            )
+        fmt = "%d.%m.%Y" if abbreviated else "%d.%m."
+        text(LEFT, 146, course[0]["day"].strftime(fmt), 7.5, MUTED)
+        text(
+            SYMPTOM_RIGHT,
+            146,
+            course[-1]["day"].strftime(fmt),
+            7.5,
+            MUTED,
+            align="right",
+        )
+        if any(p["level"] is None for p in course):
+            text(
+                (LEFT + SYMPTOM_RIGHT) / 2,
+                146,
+                "- kein Eintrag",
+                7.5,
+                MUTED,
+                align="center",
+            )
+
     start, end = report["start"], report["end"]
     days = report["days"]
     period = f"{start:%d.%m.%Y} bis {end:%d.%m.%Y}" if days > 1 else f"{end:%d.%m.%Y}"
@@ -65,22 +119,46 @@ def render_pdf(report):
         coverage = (
             "1 Tag erfasst" if days == 1 else f"{s['rated']} von {days} Tagen erfasst"
         )
-        text(281, 69, coverage, 8.5, MUTED, align="right")
-        text(LEFT, 97, f"{s['lastLevel']}/10", 19, BLUE, True)
-        text(281, 95, f"Zuletzt am {s['lastDay']:%d.%m.%Y}", 9, MUTED, align="right")
-        text(LEFT, 118, f"Ø {s['average']}   ·   Max. {s['maximum']}", 9, MUTED)
-        if len(s["recent"]) > 1:
-            course = "  ›  ".join(str(v) for v in s["recent"])
-            text(281, 118, "Verlauf   " + course, 9, MUTED, align="right")
-        if s["frequent"]:
-            text(LEFT, 139, "Häufigste Beschwerden", 8.5, MUTED)
-        for i, item in enumerate(s["frequent"]):
-            y = 156 + i * 16
-            text(LEFT, y, item["label"], 9, width=207)
-            n = item["days"]
-            text(281, y, "1 Tag" if n == 1 else f"{n} Tage", 9, align="right")
-        if not s["frequent"]:
-            text(LEFT, 151, "Alle erfassten Werte lagen bei 0/10.", 9, MUTED)
+        text(SYMPTOM_RIGHT, 69, coverage, 8.5, MUTED, align="right")
+        score = f"{s['lastLevel']}/10"
+        text(LEFT, 95, score, 19, BLUE, True)
+        x = LEFT + pdf.stringWidth(score, "VeraBold", 19) + 10
+        labels = s["lastLabels"] or ["Keine Beschwerden angegeben"]
+        lines = labels[:2]
+        stamp = f"Zuletzt am {s['lastDay']:%d.%m.%Y}"
+        if len(labels) == 1:
+            wrapped = simpleSplit(labels[0], "VeraBold", 9, SYMPTOM_RIGHT - x)
+            if len(wrapped) > 1:
+                lines = [wrapped[0], " ".join(wrapped[1:])]
+        elif len(labels) > 2:
+            stamp += f" · + {len(labels) - 2} weitere"
+        y = 81 if len(lines) > 1 else 86
+        for line in lines:
+            text(x, y, line, 9, bold=True, width=SYMPTOM_RIGHT - x)
+            y += 10
+        text(x, y + 1, stamp, 8.5, MUTED)
+
+        if s["rated"] > 1:
+            daily_peaks(s, days)
+
+        if s["frequent"] and (s["rated"] > 1 or len(s["frequent"]) > 1):
+            y = 159 if s["rated"] > 1 else 122
+            title = "Häufigste Beschwerden" if s["rated"] > 1 else "Beschwerden"
+            text(LEFT, y, title, 8, MUTED)
+            text(236, y, "Tage", 8, MUTED, align="right")
+            text(SYMPTOM_RIGHT, y, "Max.", 8, MUTED, align="right")
+            for item in s["frequent"]:
+                y += 12
+                text(LEFT, y, item["label"], 8.5, width=180)
+                text(236, y, item["days"], 8.5, align="right")
+                text(
+                    SYMPTOM_RIGHT,
+                    y,
+                    f"{item['maximum']}/10",
+                    8.5,
+                    bold=True,
+                    align="right",
+                )
     else:
         text(LEFT, 99, "Keine Symptomwerte im Zeitraum.", 9, MUTED)
 

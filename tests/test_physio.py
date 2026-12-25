@@ -52,6 +52,7 @@ def test_inclusive_dates_and_unrated_days(client, period):
     assert result["end"] == END and result["days"] == period
     assert result["symptoms"]["rated"] == 0
     assert result["symptoms"]["lastLevel"] is None
+    assert result["symptoms"]["lastLabels"] == result["symptoms"]["course"] == []
     assert all(not m["count"] and m["average"] is None for m in result["metrics"])
     assert result["training"]["seconds"] is None
     assert not result["prior"]["events"]
@@ -86,10 +87,14 @@ def test_daily_peaks_explicit_zero_and_independent_means(client):
     s = result["symptoms"]
     assert s["rated"] == 4 and s["maximum"] == 8
     assert s["lastDay"] == "2024-01-05" and s["lastLevel"] == 0
+    assert not s["lastLabels"]
+    assert [p["level"] for p in s["course"]] == [8, None, 2, 4, 0, None, None]
+    assert s["course"][0]["labels"] == ["Wade links · Spannungsgefühl"]
+    assert s["course"][4] == {"day": "2024-01-05", "level": 0, "labels": []}
     assert [b["count"] for b in s["bands"]] == [1, 1, 1, 1]
     assert s["frequent"] == [
-        {"label": "Wade links · Spannungsgefühl", "days": 2},
-        {"label": "Unterer Rücken · Schmerz", "days": 2},
+        {"label": "Wade links · Spannungsgefühl", "days": 2, "maximum": 8},
+        {"label": "Unterer Rücken · Schmerz", "days": 2, "maximum": 5},
     ]
     assert result["split"] == "2024-01-04"
     levels, sleep, hrv, wellbeing, fatigue = result["metrics"]
@@ -102,6 +107,35 @@ def test_daily_peaks_explicit_zero_and_independent_means(client):
     assert result["prior"]["events"][0]["label"] == "Wade links · Spannungsgefühl"
     assert len(result["prior"]["events"]) == 2
     assert len(report(client, threshold=5)["prior"]["events"]) == 1
+
+
+def test_latest_peak_is_independent_of_frequency_and_training_cutoff(client):
+    with db.connect() as conn:
+        for day in ("2024-01-01", "2024-01-03"):
+            observe(conn, day, 7)
+            observe(conn, day, 3, 2, 5)
+        observe(conn, "2024-01-06", 1, 1, 4)
+        observe(conn, "2024-01-06", 2, 3, 6)
+        observe(conn, "2024-01-06", 2, 3, 6)
+    result = report(client, threshold=10)
+    assert not result["prior"]["events"]
+    s = result["symptoms"]
+    assert s["lastDay"] == "2024-01-06" and s["lastLevel"] == 2
+    assert s["lastLabels"] == ["Rechte Wade · Muskelkater"]
+    assert [item["maximum"] for item in s["frequent"]] == [7, 3]
+    assert s == report(client, threshold=1)["symptoms"]
+
+    pdf = client.get(
+        URL, params={"pdf": True, "period": 7, "end": END, "threshold": 10}
+    )
+    (page,) = PdfReader(BytesIO(pdf.content)).pages
+    summary = page.extract_text().split("Training")[0]
+    latest, frequent = summary.split("Häufigste Beschwerden")
+    assert "Rechte Wade · Muskelkater" in latest and "Zuletzt am 06.01.2024" in latest
+    assert "Tageshöchstwerte" in latest and "kein Eintrag" in latest
+    assert "Unterer Rücken · Schmerz" in frequent and "7/10" in frequent
+    assert "Linke Wade · Spannungsgefühl" in frequent and "3/10" in frequent
+    assert "private" not in summary
 
 
 def test_previous_two_calendar_days_and_separate_training_totals(client):
@@ -150,6 +184,11 @@ def test_all_time_unbounded_and_private_pdf(client):
     result = report(client, period="all")
     assert result["start"] == "2019-03-26" and result["days"] > 760
     assert result["symptoms"]["rated"] == 6 and len(result["prior"]["events"]) == 5
+    course = result["symptoms"]["course"]
+    assert len(course) == 30
+    assert course[0]["day"] == "2023-12-07" and course[-1]["day"] == "2024-01-05"
+    assert result["symptoms"]["frequent"][0]["days"] == 6
+    assert result["symptoms"]["average"] == "5,3"
     response = client.get(
         URL, params={"pdf": True, "period": "all", "end": END, "threshold": 5}
     )
@@ -182,7 +221,12 @@ def test_single_rated_day_and_no_exposure_is_not_a_rest_day_claim(client):
     with db.connect() as conn:
         observe(conn, END, 4)
         observe(conn, END, 4, 2, 5)
-    prior = report(client, period="all")["prior"]
+    result = report(client, period="all")
+    assert result["symptoms"]["lastLabels"] == [
+        "Unterer Rücken · Schmerz",
+        "Linke Wade · Spannungsgefühl",
+    ]
+    prior = result["prior"]
     assert len(prior["events"]) == 1
     assert prior["events"][0]["before"] == [[], []]
     assert "Linke Wade" in prior["events"][0]["label"]
