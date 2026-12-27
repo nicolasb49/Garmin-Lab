@@ -24,6 +24,7 @@ from .metrics import calculate, rows_for, weekly
 from .planning import Plan, Profile, analysis_profile
 from .progress import period_progress, progress, records_for_sport
 from .review import periods, review
+from .swim_progress import swimming_progress
 from .sync import Sync
 
 sync = Sync()
@@ -159,6 +160,13 @@ def training_progress(
     with db.connect() as conn:
         conn.execute("BEGIN")
         return progress(conn, days(conn), end or date.today(), int(weeks))
+
+
+@app.get("/api/progress/swimming")
+def swimming_development(weeks: Literal["4", "12", "26", "52", "104"] = "12"):
+    with db.connect() as conn:
+        conn.execute("BEGIN")
+        return swimming_progress(conn, days(conn), date.today(), int(weeks))
 
 
 @app.get("/api/progress/records")

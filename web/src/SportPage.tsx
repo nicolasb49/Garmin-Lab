@@ -15,7 +15,7 @@ import {
   sportName,
 } from "./model";
 import { Metric, Sport, Blank } from "./components";
-import { SwimThreshold } from "./SwimThreshold";
+
 import { WeeklyTrends } from "./Trends";
 
 import { type RangeProps } from "./progress";
@@ -27,6 +27,7 @@ import {
 } from "./ProgressUI";
 import { SportProgress, type Selection } from "./SportProgress";
 
+const SwimmingProgress = lazy(() => import("./SwimmingProgress"));
 const Comparison = lazy(() => import("./Comparison"));
 
 function Summary({ sport, rows }: { sport: string; rows: Activity[] }) {
@@ -191,6 +192,13 @@ export default function SportPage({
             open={view.open}
           />
         </section>
+      ) : sport === "swimming" ? (
+        <SwimmingProgress
+          weeks={weeks}
+          view={view}
+          reload={reload}
+          compare={(detail) => setSelection({ detail })}
+        />
       ) : (
         <ProgressData weeks={weeks} activities={view.activities}>
           {(data) => (
@@ -202,9 +210,6 @@ export default function SportPage({
                 selection={selection}
                 update={setSelection}
               />
-              {sport === "swimming" && (
-                <SwimThreshold profile={view.profile} reload={reload} />
-              )}
               <ComparisonNote data={data} />
             </>
           )}

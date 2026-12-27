@@ -16,7 +16,7 @@ from .strength import (
     missing_set_log,
     working_sets,
 )
-from .swimming import continuous_sets
+from .swimming import continuous_blocks, pace_fade
 from .trends import daily_trend
 
 
@@ -145,24 +145,39 @@ def endurance_bests(s, fragments):
             )
 
 
-def swim_efforts(s, efficiency=False):
+def stroke_band(strokes):
+    low = 2 * int(strokes // 2)
+    return f"{low}–<{low + 2} strokes/length"
+
+
+def swim_efforts(s, efficiency=False, *, details=False):
     """Use uninterrupted swim sets, grouped by the recovery BEFORE them."""
-    if s.get("swimSource") != "lengths" or not s.get("poolLength"):
+    if (
+        s.get("swimSource") != "lengths"
+        or (s.get("poolLength") or 0) <= 0
+        or s.get("lengthMismatch")
+    ):
         return
     skipped = s.get("skipSwimPace", ())
-    for i, lap, previous in continuous_sets(s["laps"]):
+    for i, lap, previous, lengths in continuous_blocks(s["laps"]):
         stroke = lap.get("stroke")
         if (
             lap["t"] in skipped
             or stroke not in ("freestyle", "breaststroke", "backstroke", "butterfly")
-            or not lap.get("pace")
-            or not lap.get("distance")
+            or (lap.get("pace") or 0) <= 0
+            or (lap.get("duration") or 0) <= 0
+            or lap.get("distance") != len(lengths) * s["poolLength"]
+            or any(
+                row.get("stroke", stroke) != stroke
+                or row.get("distance", s["poolLength"]) != s["poolLength"]
+                for row in lengths
+            )
         ):
             continue
         rest = previous.get("followingRest") if previous else None
         if not i:
             pause = "Opening set"
-        elif not rest or rest > 120:
+        elif not rest or not 0 < rest <= 120:
             continue
         else:
             if abs(lap["t"] - previous["t"] - previous["duration"] - rest) > 2:
@@ -182,16 +197,29 @@ def swim_efforts(s, efficiency=False):
             )
         conditions = f"{s['poolLength']:g} m pool · {pause}"
         point = {"value": lap["pace"], "offset": lap["t"], "rest": rest, "set": i + 1}
-        if lap.get("strokes") and lap.get("lengths"):
+        if details:
+            point.update(
+                distance=lap["distance"],
+                stroke=stroke,
+                duration=lap["duration"],
+                fade=pace_fade(lengths),
+            )
+        if (lap.get("strokes") or 0) > 0 and all(
+            ("strokes" not in row or (row["strokes"] or 0) > 0) for row in lengths
+        ):
             strokes = lap["strokes"] / lap["lengths"]
             point.update(
                 strokes=strokes, swolf=strokes + lap["duration"] / lap["lengths"]
             )
+            if details:
+                point.update(
+                    distancePerStroke=lap["distance"] / lap["strokes"],
+                    strokeRate=60 * lap["strokes"] / lap["duration"],
+                )
         if efficiency:
             if "strokes" not in point:
                 continue
-            low = 2 * int(strokes // 2)
-            conditions += f" · {low}–<{low + 2} strokes/length"
+            conditions += " · " + stroke_band(strokes)
             point["effort"] = strokes
         yield (f"{lap['distance']:g} m · {title(stroke)}", conditions, "swim", point)
 

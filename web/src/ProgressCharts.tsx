@@ -31,6 +31,7 @@ import {
   timelineLink,
   type Progress,
   type VolumeKey,
+  type VolumeData,
   orderedSports,
   paceUnit,
   volumeSeries,
@@ -126,7 +127,7 @@ export function TrainingVolume({
   sport,
   rows,
 }: {
-  data: Progress;
+  data: VolumeData & Partial<Pick<Progress, "priorities">>;
   sport?: string;
   rows?: Activity[];
 }) {
@@ -147,7 +148,7 @@ export function TrainingVolume({
   const result = volumeSeries(data, chosen, rows);
   const stacked = !sport && chosen === "time";
   const series = stacked
-    ? [...orderedSports(sports, data.priorities), "other"].filter((k) =>
+    ? [...orderedSports(sports, data.priorities ?? []), "other"].filter((k) =>
         data.weeks.some((w) => w.sports[k] != null),
       )
     : ["value"];

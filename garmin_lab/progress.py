@@ -8,8 +8,8 @@ from . import comparison as match
 from . import priorities, strength
 from .metrics import rows_for
 from .review import SPORTS, compare_periods, periods
-from .swimming import continuous_sets
-from .trends import daily_trend, representative
+from .swimming import freestyle_sets
+from .trends import coverage, daily_trend, representative
 
 
 def measurements(s, *, records_only=False):
@@ -21,23 +21,15 @@ def measurements(s, *, records_only=False):
                 return
             for event, condition, unit, point in match.swim_efforts(s, efficient):
                 yield mode, event, condition, unit, point["value"]
-        if s.get("swimSource") == "lengths" and s.get("poolLength"):
-            longest = max(
-                (
-                    lap.get("distance") or 0
-                    for _, lap, _ in continuous_sets(s["laps"])
-                    if lap.get("stroke") == "freestyle"
-                ),
-                default=0,
+        longest = max((lap["distance"] for _, lap in freestyle_sets(s)), default=0)
+        if longest:
+            yield (
+                "endurance",
+                "Longest freestyle set",
+                f"{s['poolLength']:g} m pool",
+                "distance",
+                longest,
             )
-            if longest:
-                yield (
-                    "endurance",
-                    "Longest freestyle set",
-                    f"{s['poolLength']:g} m pool",
-                    "distance",
-                    longest,
-                )
     elif sport == "strength":
         for event, condition, unit, p in match.strength_efforts(s, True):
             yield "load", event, condition, unit, p["value"]
@@ -124,18 +116,7 @@ def trends(sessions, split, *, separated=False):
         }
         for (mode, event, condition, unit), rows in groups.items()
     ]
-    # Rank by evidence and recency only, never by the direction or size of a change.
-    result.sort(
-        key=lambda g: (
-            g["delta"] is not None,
-            bool(g["after"]),
-            min(g["before"], g["after"]),
-            len(g["series"]),
-            g["series"][-1]["day"],
-        ),
-        reverse=True,
-    )
-    return result
+    return sorted(result, key=coverage, reverse=True)
 
 
 def period_progress(conn, days, previous, start, end, sports):

@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react";
 import { api, clock, label, type Profile, type SwimChoice } from "./model";
-import { Metric } from "./components";
 import { useLocalData } from "./useRecovery";
 
 type Choices = {
@@ -84,7 +83,8 @@ function Controls({
     <fieldset disabled={busy} className="grid gap-4 min-w-0">
       <small>
         Manual CSS takes priority, followed by a selected test, then an
-        estimate. Changes apply from today.
+        estimate. Changes apply from today. Test and estimate pace in seconds
+        per 100 m is half the difference between the 400 m and 200 m times.
       </small>
       <form className="form" onSubmit={submit}>
         <input type="hidden" name="action" value="manual" />
@@ -240,49 +240,16 @@ function Controls({
 export function SwimThreshold({ profile, reload }: Props) {
   const [opened, setOpened] = useState(false);
   const { data, error } = useLocalData<Choices>(opened ? "css" : null, profile);
-  const ref = profile.cssReference;
   return (
-    <section className="panel swim-threshold">
-      <div className="section-title">
-        <h2>Critical Swim Speed</h2>
-        <span>
-          Freestyle ·{" "}
-          {ref.pace == null ? "Insufficient data" : label(ref.source)}
-        </span>
-      </div>
-      <div className="metrics">
-        <Metric name="CSS pace" value={clock(ref.pace)} hint="min / 100 m" />
-        {ref.pace != null && (
-          <Metric name="Calculated" value={ref.day} hint={ref.quality} />
-        )}
-        {ref.efforts.length > 0 && (
-          <Metric
-            name="Source"
-            value={ref.efforts.length + " sets"}
-            hint={
-              ref.efforts[0].pool +
-              " m pool · latest " +
-              ref.efforts
-                .map((p) => p.day)
-                .sort()
-                .at(-1)
-            }
-          />
-        )}
-      </div>
-      <small>
-        {ref.source === "manual"
-          ? "Clear the override to use a selected test or eligible estimate."
-          : ref.source === "insufficient"
-            ? "Select a maximal test, mark recent hard sets or enter a manual pace."
-            : "CSS uses (400 m seconds − 200 m seconds) ÷ 2."}
-        {ref.source === "estimated" &&
-          " Each time is the median of daily medians. The earliest set leaves the window on " +
-            ref.expires +
-            "."}
-      </small>
+    <div className="swim-threshold">
       <details onToggle={(e) => setOpened(e.currentTarget.open)}>
         <summary>Manage CSS and eligibility</summary>
+        {profile.cssReference.expires && (
+          <small>
+            Estimate uses daily median times. The next effort leaves the window
+            on {profile.cssReference.expires}.
+          </small>
+        )}
         {error ? (
           <p role="alert">{error}</p>
         ) : data ? (
@@ -294,6 +261,11 @@ export function SwimThreshold({ profile, reload }: Props) {
       {!!profile.cssHistory.length && (
         <details>
           <summary>CSS history and evidence</summary>
+          <p>
+            Each dot shows the last update on that date. Changes compare
+            consecutive updates from the same source and pool length. The median
+            uses three updates and resets when eligibility lapses.
+          </p>
           {[...profile.cssHistory].reverse().map((entry, i) => (
             <div key={i} className="py-2">
               <b>
@@ -313,6 +285,6 @@ export function SwimThreshold({ profile, reload }: Props) {
           ))}
         </details>
       )}
-    </section>
+    </div>
   );
 }

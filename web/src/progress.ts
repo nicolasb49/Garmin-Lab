@@ -232,8 +232,13 @@ export const volumeName: Record<VolumeKey, string> = {
   activeTime: "Active swim",
 };
 
+export type VolumeData = Pick<
+  Progress,
+  "previous" | "current" | "weeks" | "changes"
+>;
+
 export function volumeSeries(
-  data: Progress,
+  data: VolumeData,
   key: VolumeKey,
   rows?: Activity[],
 ) {

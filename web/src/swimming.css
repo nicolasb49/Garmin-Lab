@@ -1,0 +1,243 @@
+.swim-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(var(--gap) * 0.7);
+}
+.swim-summary .section-title {
+  margin-bottom: 14px;
+}
+.swim-card.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: clamp(14px, 1.4vw, 22px);
+  text-align: left;
+}
+.swim-card:hover {
+  border-color: var(--accent);
+}
+.swim-card > div:last-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 6px;
+  min-height: 32px;
+}
+.swim-card .progress-spark {
+  min-width: 0;
+  flex: 1;
+}
+.swim-card small {
+  line-height: 1.4;
+}
+#swim-development,
+#swim-volume {
+  scroll-margin-top: 16px;
+}
+#swim-development .measure-switch {
+  padding: 0;
+}
+#swim-development select {
+  max-width: 100%;
+}
+.swim-development.performance-chart {
+  height: clamp(270px, 32vw, 350px);
+}
+#swim-development .chart-key b {
+  color: var(--accent);
+}
+.swim-distances td:has(button) {
+  min-width: 0;
+}
+.swim-distances td:nth-child(2) {
+  text-align: right;
+}
+.swim-distances td small {
+  display: inline;
+  margin-left: 10px;
+  color: var(--accent);
+}
+.swim-distances .swim-target td {
+  color: var(--bright);
+  font-weight: 600;
+}
+.swim-detail.two {
+  align-items: stretch;
+}
+.swim-efficiency .metric strong {
+  font-size: clamp(17px, 1.4vw, 23px);
+}
+.swim-efficiency .metric + .metric {
+  padding-left: 12px;
+}
+.swim-dates {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.swim-dates i {
+  width: 52px;
+  height: 7px;
+  border-radius: 4px;
+  background: linear-gradient(to right, hsl(215 78% 78%), hsl(215 78% 36%));
+}
+.swim-endurance progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 7px;
+  margin: 12px 0 6px;
+  accent-color: var(--accent);
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.swim-endurance progress::-webkit-progress-bar {
+  background: var(--bg);
+}
+.swim-endurance progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.swim-endurance progress::-moz-progress-bar {
+  background: var(--accent);
+}
+.swim-readings {
+  margin-top: 20px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.swim-readings > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) repeat(3, minmax(0, 1fr));
+  align-items: center;
+  text-align: right;
+  gap: 8px;
+  padding: 10px 0;
+}
+.swim-readings > div + div {
+  border-top: 1px solid var(--line);
+}
+.swim-readings > div > :first-child {
+  text-align: left;
+}
+.swim-readings .progress-spark {
+  display: block;
+  margin-left: auto;
+}
+.swim-readings span small {
+  font-size: 11px;
+}
+@media (max-width: 1150px) {
+  .swim-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .two.swim-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 680px) {
+  .swim-cards {
+    gap: 10px;
+  }
+  .swim-card.panel {
+    gap: 6px;
+    padding: 12px;
+  }
+  .swim-card .metric {
+    font-size: 12px;
+  }
+  .swim-card .metric strong {
+    font-size: clamp(16px, 4.7vw, 21px);
+  }
+  .swim-card small {
+    font-size: 11px;
+  }
+  #swim-development .measure-switch {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  #swim-development .measure-switch button {
+    flex: auto;
+    padding-inline: 5px;
+  }
+  .swim-distances table {
+    white-space: normal;
+  }
+  .swim-distances thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .swim-distances tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 10px 0;
+    gap: 8px;
+  }
+  .swim-distances tr + tr {
+    border-top: 1px solid var(--line);
+  }
+  .swim-distances td {
+    border: 0;
+    padding: 0;
+  }
+  .swim-distances td:first-child {
+    grid-column: span 2;
+    font-weight: 600;
+  }
+  .swim-distances td:nth-child(even) {
+    text-align: left;
+  }
+  .swim-distances td[data-field]::before {
+    content: attr(data-field);
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .swim-readings {
+    font-size: 12px;
+  }
+  .swim-readings > div {
+    gap: 4px;
+    grid-template-columns:
+      minmax(0, 1.55fr) repeat(2, minmax(58px, 1fr))
+      minmax(0, 0.88fr);
+  }
+  .swim-readings small {
+    font-size: 11px;
+  }
+  .swim-efficiency .metrics .metric {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .swim-efficiency .metrics .metric strong {
+    font-size: 16px;
+  }
+  #swim-development
+    .benchmark-controls
+    select:is([aria-label="Stroke"], [aria-label="Interval distance"]) {
+    width: calc(50% - 4px);
+    flex: auto;
+    min-width: 0;
+  }
+}
+@media (max-width: 420px) {
+  .swim-card .metric > div {
+    min-height: 2.8em;
+    text-wrap: balance;
+  }
+  .swim-card > div:last-child {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .swim-card .progress-spark {
+    flex: none;
+    height: 26px;
+  }
+}

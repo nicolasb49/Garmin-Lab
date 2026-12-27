@@ -75,7 +75,7 @@ def swim_sets(lengths):
     return sets
 
 
-def continuous_sets(laps, *, freestyle_pool=None):
+def continuous_blocks(laps, *, freestyle_pool=None):
     """Match each recorded swim set to its lengths and reject gaps inside the set."""
     sets = [lap for lap in laps if lap["kind"] == "swim"]
     lengths = (lap for lap in laps if lap["kind"] == "length")
@@ -114,7 +114,37 @@ def continuous_sets(laps, *, freestyle_pool=None):
             continue
         if any(abs(b["t"] - a["t"] - a["duration"]) > 2 for a, b in pairwise(active)):
             continue
-        yield i, lap, sets[i - 1] if i else None
+        yield i, lap, sets[i - 1] if i else None, active
+
+
+def continuous_sets(laps, *, freestyle_pool=None):
+    for i, lap, previous, _ in continuous_blocks(laps, freestyle_pool=freestyle_pool):
+        yield i, lap, previous
+
+
+def freestyle_sets(session):
+    """Endurance is recorded work, independent of filters for pace and rest."""
+    pool = session.get("poolLength")
+    if (
+        session.get("swimSource") != "lengths"
+        or not pool
+        or pool <= 0
+        or session.get("lengthMismatch")
+    ):
+        return
+    for i, lap, _ in continuous_sets(session["laps"], freestyle_pool=pool):
+        if lap.get("stroke") == "freestyle":
+            yield i, lap
+
+
+def pace_fade(lengths):
+    """Percent change in time for equal-distance early and late portions."""
+    n = len(lengths) // 2
+    if n < 2:
+        return None
+    first = sum(row["duration"] for row in lengths[:n])
+    last = sum(row["duration"] for row in lengths[-n:])
+    return 100 * (last - first) / first
 
 
 def swim_metrics(data, distance, css):

@@ -1,0 +1,189 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  cssSeries,
+  intervalSelection,
+  distanceRows,
+  goal,
+  paceChange,
+  swimPace,
+  typical,
+  weeklyDistance,
+} from "../src/swimData.ts";
+
+const day = (n) => "2026-03-" + String(n).padStart(2, "0");
+const period = {
+  previous: { from: day(1) },
+  current: { to: day(28) },
+  weeks: [1, 8, 15, 22].map((d) => ({
+    from: day(d),
+    to: day(d + 6),
+    observed: 7,
+    sports: {},
+  })),
+};
+test("weekly average includes observed rest and compares equal complete halves", () => {
+  const rows = [
+    { start: day(1), distance: 1200 },
+    { start: day(15), distance: 1000 },
+    { start: day(15), distance: 600 },
+    { start: day(28), distance: 800 },
+    { start: day(29), distance: 2000 },
+  ];
+  assert.deepEqual(weeklyDistance(period, rows), {
+    average: 900,
+    count: 4,
+    values: [1200, 0, 1600, 800],
+    delta: 600,
+  });
+  assert.equal(weeklyDistance(period, []).delta, 0);
+});
+test("missing measurements and incomplete weeks break the sparkline and suppress changes", () => {
+  const data = {
+    ...period,
+    weeks: period.weeks.map((w, i) => ({ ...w, observed: i < 1 ? 6 : 7 })),
+  };
+  const rows = [
+    { start: day(1), distance: 2000 },
+    { start: day(9), distance: null },
+    { start: day(28), distance: 1400 },
+  ];
+  assert.deepEqual(weeklyDistance(data, rows), {
+    average: 700,
+    count: 2,
+    values: [null, null, 0, 1400],
+    delta: null,
+  });
+  assert.equal(
+    weeklyDistance(
+      { ...data, weeks: data.weeks.map((w) => ({ ...w, observed: 0 })) },
+      rows,
+    ).average,
+    null,
+  );
+});
+const entry = (n, pace, source = "manual", pool) => ({
+  day: day(n),
+  pace,
+  source,
+  efforts: pool ? [{ pool }] : [],
+});
+test("CSS keeps the effective update per date without backfilling the visible range", () => {
+  const points = cssSeries(
+    [
+      entry(0, 120),
+      entry(1, 100),
+      entry(1, 105),
+      entry(7, 150),
+      entry(11, 104),
+      entry(29, 109),
+    ],
+    period,
+  );
+  assert.deepEqual(
+    points.map((p) => [p.value, p.rolling, p.delta]),
+    [
+      [105, null, null],
+      [150, null, 45],
+      [104, 105, -46],
+    ],
+  );
+  assert.deepEqual(cssSeries([], period), []);
+});
+test("CSS trend resets on source, pool, loss of eligibility and expiry", () => {
+  const updates = [
+    entry(1, 105),
+    entry(2, 104, "tested", 25),
+    entry(3, 104, "tested", 50),
+    entry(4, null, "insufficient"),
+    entry(5, 102, "tested", 50),
+    { ...entry(6, 105, "estimated", 25), expires: day(10) },
+    entry(10, 106, "estimated", 25),
+    entry(11, 106, "estimated", 25),
+  ];
+  const points = cssSeries(updates, period);
+  assert.ok(points.every((p) => p.rolling === null));
+  assert.deepEqual(
+    points.map((p) => p.delta),
+    [null, null, null, null, null, null, null, 0],
+  );
+});
+test("table uses selected conditions, same stroke and exact records through 3800 m", () => {
+  const free = {
+    stroke: "freestyle",
+    distance: 100,
+    window: 5,
+    current: 110,
+    after: 5,
+  };
+  const selected = { ...free, condition: "25 m pool · Opening set", after: 4 };
+  const data = {
+    intervals: [free, selected],
+    records: [
+      { ...free, distance: 3800 },
+      { ...free, stroke: "butterfly", distance: 50 },
+      { ...free, distance: 325 },
+    ],
+  };
+  const rows = distanceRows(data, "freestyle", selected);
+  assert.deepEqual(
+    rows.map((r) => r.distance),
+    [100, goal, 3800],
+  );
+  assert.equal(rows[0].group, selected);
+  assert.equal(rows[1].record, undefined);
+  assert.equal(rows[2].group, undefined);
+  assert.equal(typical(rows[0].group), null);
+  assert.equal(typical(distanceRows(data, "freestyle")[0].group), 110);
+  assert.deepEqual(
+    distanceRows(data, "butterfly").map((r) => r.distance),
+    [50],
+  );
+});
+test("pace is in seconds per 100 m and missing is distinct from unchanged", () => {
+  assert.equal(swimPace(119.9), "2:00 /100 m");
+  assert.equal(swimPace(null), "—");
+  assert.equal(paceChange(null), "—");
+  assert.equal(paceChange(0), "Unchanged");
+  assert.equal(paceChange(-1.5), "1.5 s faster");
+  assert.equal(paceChange(0.01), "<0.1 s slower");
+});
+
+test("filters retain matching rest and stroke bands and prefer a covered goal distance", () => {
+  const base = {
+    stroke: "freestyle",
+    condition: "Opening",
+    efficiency: [],
+    delta: -1,
+  };
+  const shorter = { ...base, distance: 100 };
+  const longer = {
+    ...base,
+    distance: 1000,
+    condition: "Short rest",
+    efficiency: [{ band: "A" }, { band: "B" }],
+  };
+  const data = {
+    intervals: [shorter, { ...base, distance: 1000 }, longer],
+    records: [],
+  };
+  const choice = {
+    stroke: "freestyle",
+    distance: 1000,
+    condition: "Short rest",
+    band: "B",
+  };
+  assert.equal(intervalSelection(data, {}).distance, goal);
+  const selected = intervalSelection(data, choice);
+  assert.deepEqual(selected.distances, [100, 1000]);
+  assert.equal(selected.group, longer);
+  assert.equal(selected.efficiency.band, "B");
+  assert.equal(
+    intervalSelection({ ...data, intervals: [shorter] }, choice).group,
+    shorter,
+  );
+  assert.equal(
+    intervalSelection({ ...data, intervals: [] }, choice).group,
+    undefined,
+  );
+});

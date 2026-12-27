@@ -9,6 +9,8 @@ from .review import median_change
 def category(metric):
     if metric in ("pace", "power", "load", "bodyweight", "estimated"):
         return "performance"
+    if metric in ("restRatio", "fade"):
+        return "endurance"
     if metric in ("endurance", "efficiency"):
         return metric
     return "volume"
@@ -43,7 +45,7 @@ def daily_trend(rows, metric, unit, split, *, separated=False):
     dates = defaultdict(list)
     for row in rows:
         dates[row["day"]].append(row)
-    window = 5 if unit == "swim" else 3
+    window = 5 if unit == "swim" or metric == "fade" else 3
     series, values = [], []
     n = sum(day < split for day in dates) if split else len(dates)
     for day, points in sorted(dates.items()):
@@ -51,7 +53,7 @@ def daily_trend(rows, metric, unit, split, *, separated=False):
         if metric == "endurance":
             value = max(sample)
             points = [p for p in points if p["value"] == value]
-        elif category(metric) == "volume":
+        elif metric in ("sets", "reps", "volume"):
             value = sum(sample)
         else:
             value = median(sample)
@@ -105,4 +107,15 @@ def representative(groups, *, include_sparse=False):
         (g for g in candidates if include_sparse or g["delta"] is not None),
         key=rank,
         default=None,
+    )
+
+
+def coverage(group):
+    """Rank evidence and recency only, never the direction or size of the change."""
+    return (
+        group["delta"] is not None,
+        bool(group["after"]),
+        min(group["before"], group["after"]),
+        len(group["series"]),
+        group["series"][-1]["day"],
     )
