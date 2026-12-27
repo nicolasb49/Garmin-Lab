@@ -248,7 +248,7 @@ function BySport({ data }: { data: Progress }) {
   return (
     <section className="panel sport-overview">
       <div className="section-title">
-        <h2>Performance by sport</h2>
+        <h2>Performance and efficiency by sport</h2>
       </div>
       <div className="sport-line column-labels">
         <span>Sport</span>
@@ -258,7 +258,7 @@ function BySport({ data }: { data: Progress }) {
         <span>Last {data.weeks.length / 2} weeks</span>
       </div>
       {orderedSports(sports, data.priorities).map((s) => {
-        const b = primary(data.sports[s]),
+        const b = primary(data.sports[s], data.highlights[s]),
           latest = b?.series.at(-1);
         const time = data.changes[s];
         return (
@@ -270,7 +270,7 @@ function BySport({ data }: { data: Progress }) {
             <div className="sport-context">
               {b ? (
                 <>
-                  {description(b, s)}
+                  {label(b.category)} · {description(b, s)}
                   <small>
                     {s === "strength"
                       ? b.metric === "load"

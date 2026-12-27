@@ -5,31 +5,16 @@ from collections import Counter
 from datetime import date, timedelta
 from urllib.parse import urlencode
 
-from . import db
-from .metrics import calculate
+from .metrics import rows_for
 from .progress import period_progress
 from .review import SPORTS, compare_periods
+from .trends import representative
 
 DAY = timedelta(days=1)
-PERFORMANCE = ("pace", "power", "efficiency", "load", "estimated", "bodyweight")
 
 
 def key(g):
     return [g[k] for k in ("metric", "event", "condition", "unit")]
-
-
-def representative(groups):
-    usable = [
-        g for g in groups if g["metric"] in PERFORMANCE and g["delta"] is not None
-    ]
-    return next(
-        (
-            g
-            for g in usable
-            if g["metric"] in ("load", "efficiency") and g["unit"] != "swim"
-        ),
-        next(iter(usable), None),
-    )
 
 
 def value(v, unit):
@@ -72,21 +57,6 @@ def link(sport, previous, start, end, lanes, group=None, scope="all"):
             key(group), ensure_ascii=False, separators=(",", ":")
         )
     return f"#timeline/{sport}?" + urlencode(params)
-
-
-def rows_for(conn, start, end):
-    zones = db.get(conn, "profile", {}).get("zones", [])
-    for r in conn.execute(
-        """SELECT id,start,sport,duration,histogram FROM training_sessions
-        WHERE start>=? AND start<? ORDER BY start,id""",
-        (str(start), str(end + DAY)),
-    ):
-        row = dict(r)
-        hist = json.loads(row.pop("histogram"))
-        # Request only the sport-independent histogram calculation.
-        stats = calculate("other", None, None, {}, hist, {"zones": zones})
-        row.update({k: stats[k] for k in ("hrSeconds", "zones") if k in stats})
-        yield row
 
 
 def returns(rows, days, start, end):

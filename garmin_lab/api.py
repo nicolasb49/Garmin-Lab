@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import bricks, db, local, moments, priorities, recovery, strength
+from . import bricks, css, db, local, moments, priorities, recovery, strength
 from .activities import refresh_analysis
 from .analyst import weekly as weekly_analyst
 from .analyst.chat import router as chat_router
@@ -20,10 +20,10 @@ from .comparison import compare, selected_sessions
 from .cycling import ftp_estimates
 from .garmin import ROOT
 from .insights.router import router as insights_router
-from .metrics import calculate, weekly
+from .metrics import calculate, rows_for, weekly
 from .planning import Plan, Profile, analysis_profile
 from .progress import period_progress, progress, records_for_sport
-from .review import review
+from .review import periods, review
 from .sync import Sync
 
 sync = Sync()
@@ -105,6 +105,7 @@ def sessions(conn, profile, ride_estimates=None):
                 stats,
                 json.loads(rec.pop("histogram")),
                 profile,
+                day=rec["start"][:10],
             )
         )
         yield rec
@@ -122,6 +123,16 @@ def log():
     with db.connect() as conn:
         conn.execute("BEGIN")
         profile = analysis_profile(conn)
+        # Recheck under the write lock only on expiry or changes to a recording.
+        if profile["cssHistory"] and profile["cssHistory"] != db.get(
+            conn, "css_history", []
+        ):
+            conn.rollback()
+            with conn:
+                conn.execute("BEGIN IMMEDIATE")
+                css.history(conn, date.today(), save=True)
+            conn.execute("BEGIN")
+            profile = analysis_profile(conn)
         profile["cyclingFtp"], estimates = ftp_estimates(conn, date.today())
         linked = bricks.linked_sessions(conn)
         plans = [
@@ -196,8 +207,11 @@ def training_review(end: date | None = None):
     if end and (end > last or end.year < 1990):
         raise HTTPException(422, "Choose a completed date from 1990 onwards")
     with db.connect() as conn:
+        conn.execute("BEGIN")
+        through = end or last
+        first, _ = periods(through, 8)
         return {
-            **review(sessions(conn, analysis_profile(conn)), days(conn), end or last),
+            **review(rows_for(conn, first, through), days(conn), through),
             "priorities": priorities.current(conn),
         }
 
@@ -210,13 +224,13 @@ def comparisons(
     match_temperature: bool = False,
 ):
     today = date.today()
-    start = today - timedelta(weeks=int(weeks)) + timedelta(days=1)
+    start, split = periods(today, int(weeks))
     with db.connect() as conn:
         result = compare(
             selected_sessions(conn, sport, start, today),
             mode == "efficiency",
             match_temperature,
-            split=(start + timedelta(weeks=int(weeks) // 2)).isoformat(),
+            split=str(split),
         )
         if sport == "strength" and mode == "progress":
             result["records"] = strength.records(

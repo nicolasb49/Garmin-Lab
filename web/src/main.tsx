@@ -342,6 +342,7 @@ function App() {
                   {page === "recovery" && <RecoveryHistory {...view} />}
                   {sports.includes(page) && (
                     <SportPage
+                      reload={reload}
                       key={page}
                       {...view}
                       sport={page}

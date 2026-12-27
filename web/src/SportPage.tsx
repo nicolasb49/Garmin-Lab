@@ -2,9 +2,7 @@ import { lazy, useState } from "react";
 import { Plus, Dumbbell } from "lucide-react";
 import {
   type View,
-  type Profile,
   type Activity,
-  clock,
   today,
   monday,
   plus,
@@ -17,6 +15,7 @@ import {
   sportName,
 } from "./model";
 import { Metric, Sport, Blank } from "./components";
+import { SwimThreshold } from "./SwimThreshold";
 import { WeeklyTrends } from "./Trends";
 
 import { type RangeProps } from "./progress";
@@ -29,42 +28,6 @@ import {
 import { SportProgress, type Selection } from "./SportProgress";
 
 const Comparison = lazy(() => import("./Comparison"));
-
-function SwimThreshold({ css, cssSamples }: Profile) {
-  const distances = [200, 400] as const;
-  const missing = distances.filter((d) => !cssSamples[d].count);
-  return (
-    <section className="panel swim-threshold">
-      <div className="section-title">
-        <h2>Critical Swim Speed</h2>
-        <span>Freestyle · All time</span>
-      </div>
-      <div className="metrics">
-        <Metric name="CSS pace" value={clock(css)} hint="min / 100 m" />
-        {distances.map((d) => {
-          const { mean, count } = cssSamples[d];
-          return (
-            <Metric
-              key={d}
-              name={d + " m avg"}
-              value={clock(mean)}
-              hint={count + (count === 1 ? " interval" : " intervals")}
-            />
-          );
-        })}
-      </div>
-      <small>
-        {missing.length
-          ? "To estimate CSS, record a continuous freestyle interval at " +
-            missing.map((d) => d + " m").join(" and ") +
-            " in the pool."
-          : css == null
-            ? "CSS is unavailable because the 400 m average must be longer than the 200 m average."
-            : "CSS pace = (400 m average − 200 m average) ÷ 2. This estimate uses all continuous freestyle intervals, including easy efforts."}
-      </small>
-    </section>
-  );
-}
 
 function Summary({ sport, rows }: { sport: string; rows: Activity[] }) {
   if (!rows.length)
@@ -115,8 +78,10 @@ export default function SportPage({
   tab,
   weeks,
   change,
+  reload,
   ...view
-}: View & RangeProps & { sport: string; tab?: string }) {
+}: View &
+  RangeProps & { sport: string; tab?: string; reload: () => Promise<void> }) {
   const [selection, setSelection] = useState<Selection>({});
   const compare = tab === "progress" || tab === "efficiency";
   const weekly = tab === "trends";
@@ -237,7 +202,9 @@ export default function SportPage({
                 selection={selection}
                 update={setSelection}
               />
-              {sport === "swimming" && <SwimThreshold {...view.profile} />}
+              {sport === "swimming" && (
+                <SwimThreshold profile={view.profile} reload={reload} />
+              )}
               <ComparisonNote data={data} />
             </>
           )}

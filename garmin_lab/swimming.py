@@ -1,9 +1,7 @@
 """Pool time comes from active lengths. Keep elapsed time and timer time distinct."""
 
-import json
-from itertools import groupby, islice, pairwise
+from itertools import groupby, pairwise
 from math import isclose, isfinite
-from statistics import fmean
 
 
 def summarize_swim(session, moving=None):
@@ -77,47 +75,46 @@ def swim_sets(lengths):
     return sets
 
 
-def continuous_sets(laps):
+def continuous_sets(laps, *, freestyle_pool=None):
     """Match each recorded swim set to its lengths and reject gaps inside the set."""
     sets = [lap for lap in laps if lap["kind"] == "swim"]
-    lengths = iter(
-        lap for lap in laps if lap["kind"] == "length" and lap["type"] == "active"
-    )
-    for i, lap in enumerate(sets):
-        active = list(islice(lengths, lap["lengths"]))
-        if len(active) != lap["lengths"] or not active:
+    lengths = (lap for lap in laps if lap["kind"] == "length")
+    blocks = [
+        list(group)
+        for kind, group in groupby(lengths, key=lambda x: x["type"])
+        if kind == "active"
+    ]
+    if len(blocks) != len(sets):
+        return
+    for i, (lap, active) in enumerate(zip(sets, blocks, strict=True)):
+        count = len(active)
+        if count != lap.get("lengths"):
+            continue
+        if any(
+            a.get("t") is None
+            or not isfinite(a["t"])
+            or not (a.get("duration") or 0) > 0
+            or not isfinite(a["duration"])
+            for a in active
+        ):
+            continue
+        if freestyle_pool is not None and (
+            any(
+                a.get("stroke") != "freestyle" or a.get("distance") != freestyle_pool
+                for a in active
+            )
+            or lap.get("t") != active[0]["t"]
+            or lap.get("distance") != count * freestyle_pool
+            or not isclose(
+                sum(a["duration"] for a in active),
+                lap.get("duration") or 0,
+                abs_tol=0.001,
+            )
+        ):
             continue
         if any(abs(b["t"] - a["t"] - a["duration"]) > 2 for a, b in pairwise(active)):
             continue
         yield i, lap, sets[i - 1] if i else None
-
-
-def critical_swim_speed(conn):
-    """Use every complete freestyle repeat once, regardless of preceding rest."""
-    times = {200: [], 400: []}
-    for row in conn.execute(
-        """SELECT laps FROM sessions WHERE sport='swimming'
-           AND json_extract(stats,'$.swimSource')='lengths'
-           AND json_extract(stats,'$.poolLength')>0"""
-    ):
-        for _, lap, _ in continuous_sets(json.loads(row["laps"])):
-            distance = lap.get("distance")
-            seconds = lap.get("duration")
-            if (
-                lap.get("stroke") == "freestyle"
-                and distance in times
-                and seconds
-                and seconds > 0
-                and isfinite(seconds)
-            ):
-                times[distance].append(seconds)
-    samples = {
-        str(distance): {"count": len(values), "mean": fmean(values) if values else None}
-        for distance, values in times.items()
-    }
-    short, long = samples["200"]["mean"], samples["400"]["mean"]
-    pace = (long - short) / 2 if short and long and long > short else None
-    return pace, samples
 
 
 def swim_metrics(data, distance, css):

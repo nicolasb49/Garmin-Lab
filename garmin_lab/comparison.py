@@ -5,12 +5,10 @@ import json
 import zlib
 from collections import defaultdict
 from datetime import timedelta
-from statistics import median
 
 import numpy as np
 
 from .efficiency import half_comparison, steady_blocks
-from .review import median_change
 from .strength import (
     estimated_max,
     exercise_key,
@@ -19,6 +17,7 @@ from .strength import (
     working_sets,
 )
 from .swimming import continuous_sets
+from .trends import daily_trend
 
 
 def title(key):
@@ -44,10 +43,14 @@ def streams(series):
     for start, end in itertools.pairwise(cuts):
         if end - start >= 2:
             fragment = series[start:end]
-            yield {
+            stream = {
                 k: np.asarray([p.get(k, np.nan) for p in fragment], dtype=float)
                 for k in ("t", "hr", "power", "distance", "elevation")
             }
+            hr, power = stream["hr"], stream["power"]
+            hr[(hr < 30) | (hr > 240)] = np.nan
+            power[power < 0] = np.nan
+            yield stream
 
 
 def terrain(s):
@@ -234,42 +237,25 @@ def strength_efforts(s, efficiency=False):
             )
 
 
-def trend_window(unit):
-    """Pool pace mixes training intentions even within the same stroke count band."""
-    return 5 if unit == "swim" else 3
-
-
-def rolling_median(values, window):
-    return median(values[-window:]) if len(values) >= window else None
-
-
-def summarize(rows, unit, split=None):
-    """One equally weighted observation per training day, regardless of rep count."""
-    by_day = defaultdict(list)
-    for point in rows:
-        by_day[point["day"]].append(point["value"])
-    series = []
-    values = []
-    window = trend_window(unit)
-    for d, measurements in sorted(by_day.items()):
-        values.append(median(measurements))
-        series.append({"day": d, "median": rolling_median(values, window)})
-    change = None
-    if split is not None:
-        n = sum(day < split for day in by_day)
-        change = median_change(values, n, window)["percent"]
-    elif len(values) >= 2 * window:
-        old = median(values[:window])
-        if old:
-            change = 100 * (median(values[-window:]) - old) / old
+def summarize(rows, unit, split=None, *, efficiency=False):
+    metric = {"kg": "load", "watts": "power", "time": "pace", "swim": "pace"}.get(
+        unit, unit
+    )
+    if efficiency and unit != "kg":
+        metric = "efficiency"
+    result = daily_trend(rows, metric, unit, split)
+    series = result.pop("series")
     choose = min if unit in ("time", "swim", "pace") else max
     return {
+        **result,
         "points": rows,
-        "daily": series,
-        "window": window,
-        "change": change,
+        "daily": [
+            {"day": p["day"], "value": p["value"], "median": p["rolling"]}
+            for p in series
+        ],
+        "change": result["percent"],
         "best": choose(r["value"] for r in rows),
-        "latest": values[-1],
+        "latest": series[-1]["value"],
         "sessions": len({r["id"] for r in rows}),
     }
 
@@ -309,9 +295,19 @@ def steady_efforts(s, fragments, halves=None):
     conditions = context(s)
     if running and not indoor:
         conditions += " · near level"
-    blocks = [block for f in fragments for block in steady_blocks(f, running, indoor)]
-    if halves is not None and (result := half_comparison(blocks, running)):
-        halves.append({"id": s["id"], "day": s["start"][:10], **result})
+    blocks = []
+    longest = None
+    for fragment in fragments:
+        stretch = list(steady_blocks(fragment, running, indoor))
+        blocks.extend(stretch)
+        if (
+            halves is not None
+            and (result := half_comparison(stretch, running))
+            and (not longest or result["minutes"] > longest["minutes"])
+        ):
+            longest = result
+    if longest:
+        halves.append({"id": s["id"], "day": s["start"][:10], **longest})
     for b in blocks:
         floor = int(b["hr"] // 5) * 5
         value = 1000 / b["output"] if running else b["output"]
@@ -346,6 +342,9 @@ def compare(sessions, efficiency=False, match_temperature=False, split=None):
                 else "No identified exercise with complete reps"
             )
         else:
+            if match_temperature and s.get("temperature") is None:
+                excluded["Missing device temperature"] += 1
+                continue
             if s.get("unlocatedPause"):
                 excluded["Timer stops without timestamps"] += 1
                 continue
@@ -365,12 +364,8 @@ def compare(sessions, efficiency=False, match_temperature=False, split=None):
         used = False
         for event, condition, unit, point in efforts:
             if match_temperature and sport in ("running", "cycling"):
-                temp = s.get("temperature")
-                if temp is None:
-                    condition += " · temperature unknown"
-                else:
-                    floor = int(temp // 10) * 10
-                    condition += f" · {floor}–<{floor + 10} °C"
+                floor = int(s["temperature"] // 10) * 10
+                condition += f" · {floor}–<{floor + 10} °C"
             used = True
             groups[event, condition, unit].append(
                 {
@@ -385,7 +380,11 @@ def compare(sessions, efficiency=False, match_temperature=False, split=None):
         else:
             excluded[reason] += 1
     results = [
-        {"event": e, "condition": c, "unit": u, **summarize(rows, u, split)}
+        {
+            "event": e,
+            "condition": c,
+            **summarize(rows, u, split, efficiency=efficiency),
+        }
         for (e, c, u), rows in groups.items()
     ]
     results.sort(

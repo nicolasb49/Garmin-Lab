@@ -142,12 +142,15 @@ export function Reading({
       </p>
       <Explain
         focus={{
-          topic: b ? "performance" : "training",
+          topic: b && !workload(b.metric) ? "performance" : "training",
           sport,
           start: data.current.from,
           end: data.current.to,
           previous: data.previous.from,
-          benchmark: b ? [b.metric, b.event, b.condition, b.unit] : null,
+          benchmark:
+            b && !workload(b.metric)
+              ? [b.metric, b.event, b.condition, b.unit]
+              : null,
           all_sports: allSports,
           lanes: visible,
         }}

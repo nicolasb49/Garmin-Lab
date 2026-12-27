@@ -14,6 +14,7 @@ from ..brick_metrics import analyse
 from ..insights import engine
 from ..insights.catalog import Query, Settings, measures
 from ..insights.data import prepare
+from ..metrics import rows_for
 from ..moments import (
     DAY,
     SPORTS,
@@ -21,13 +22,12 @@ from ..moments import (
     key,
     link,
     performance,
-    representative,
-    rows_for,
     value,
 )
 from ..planning import Input
 from ..progress import period_progress
 from ..review import compare_periods
+from ..trends import representative
 
 router = APIRouter(prefix="/api/analyst")
 Sport = Literal["", "running", "cycling", "strength", "swimming"]
@@ -454,12 +454,15 @@ def training_facts(conn, days, q):
             )
     if with_efforts:
         for s in selected:
-            groups = block["sports"][s]
+            groups = [
+                g
+                for g in block["sports"][s]
+                if g["category"] in ("performance", "efficiency")
+            ]
             g = (
                 next((x for x in groups if tuple(key(x)) == q.benchmark), None)
                 if q.benchmark
-                else representative(groups)
-                or next((x for x in groups if x["metric"] != "endurance"), None)
+                else representative(groups, include_sparse=True)
             )
             if not g:
                 if sport:

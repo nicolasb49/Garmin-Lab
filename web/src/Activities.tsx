@@ -193,7 +193,10 @@ const details: Record<string, (a: Activity) => string> = {
         " of " +
         num(a.ftpReference, " W") +
         (a.ftpManual ? " · manual" : " · estimated"),
-  "Speed / CSS": (a) => num(a.cssPct, "%"),
+  "Speed / CSS": (a) =>
+    a.cssPct == null
+      ? "—"
+      : num(a.cssPct, "%") + " of " + clock(a.cssReference) + " /100 m",
   "HR coverage": (a) => duration(a.hrSeconds),
   "Zone load · calculated": (a) => num(a.load, " AU"),
   "Garmin load · estimated": (a) => num(a.garminLoad),

@@ -517,7 +517,7 @@ function Workspace({
             {!item && <option value="">No matching efforts</option>}
             {groups.map((g) => (
               <option key={benchmarkKey(g)} value={benchmarkKey(g)}>
-                {description(g, sport)}
+                {label(g.category)} · {description(g, sport)}
                 {sport !== "strength" && " · " + g.condition} ·{" "}
                 {g.series.length}d
               </option>
@@ -621,9 +621,10 @@ function Workspace({
           <summary>How to read this timeline</summary>
           <p>
             Each row has its own scale. The value follows the cursor. The range
-            below it shows the scale. Blank dates have no measurement.
-            Performance dots are daily medians under the selected conditions.
-            Faster pace appears higher.
+            below it shows the scale. Blank dates have no measurement. Dots show
+            daily medians for comparable efforts, daily totals for strength
+            volume and the longest distance for endurance. Faster pace appears
+            higher.
           </p>
           <p>
             The training filter changes time and measured minutes in heart rate

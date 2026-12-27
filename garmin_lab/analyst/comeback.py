@@ -2,8 +2,9 @@
 
 from datetime import date
 
-from ..moments import DAY, key, link, performance, representative, returns
+from ..moments import DAY, key, link, performance, returns
 from ..progress import period_progress
+from ..trends import representative
 from .evidence import effort, fact
 
 

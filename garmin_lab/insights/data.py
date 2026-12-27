@@ -100,7 +100,13 @@ def session(row, profile):
         )
     duration, distance = row["duration"], row["distance"]
     stats = calculate(
-        sport, duration, distance, stats, json.loads(row["histogram"]), profile
+        sport,
+        duration,
+        distance,
+        stats,
+        json.loads(row["histogram"]),
+        profile,
+        day=row["start"][:10],
     )
     if not duration or stats.get("hrSeconds", 0) < 0.8 * duration:
         stats.pop("load", None)

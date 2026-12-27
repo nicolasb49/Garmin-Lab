@@ -168,6 +168,12 @@ export function ComparisonNote({ data }: { data: Progress }) {
         on every day and complete measurements.
       </p>
       <p>
+        Performance compares timed segments, power or strength. Efficiency
+        compares output at similar heart rates or stroke counts. Endurance shows
+        the longest distance recorded each day. More distance, sets or training
+        time alone cannot establish improved fitness.
+      </p>
+      <p>
         Each matching day counts once. We compare the two medians after at least
         three matching days per half, or five for swim pace. Changes under 1%
         are labelled stable for rated efforts.

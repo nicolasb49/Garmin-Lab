@@ -203,7 +203,7 @@ export function Review({
                 ? "Changes hidden for incomplete periods. "
                 : ""}
               {current.untimed + previous.untimed > 0
-                ? "Some durations missing. Time changes hidden. "
+                ? "Missing durations hide overall and affected sport time changes. "
                 : ""}
               Gap counts consecutive observed days without a session.
             </small>
@@ -280,7 +280,7 @@ export function Review({
                             {label(s)}
                           </td>
                           <td>
-                            {current.time
+                            {current.time && changes[s].current != null
                               ? num(
                                   (100 * (changes[s].current ?? 0)) /
                                     current.time,

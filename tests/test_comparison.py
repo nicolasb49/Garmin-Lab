@@ -123,7 +123,9 @@ def test_variant_climbing_and_temperature_separate_groups():
         )
     ]
     assert len(compare(sessions)["groups"]) == 3
-    assert len(compare(sessions, match_temperature=True)["groups"]) == 4
+    filtered = compare(sessions, match_temperature=True)
+    assert len(filtered["groups"]) == 3
+    assert filtered["excluded"] == {"Missing device temperature": 1}
 
 
 def test_steady_work_requires_coverage_and_near_level_running():
@@ -243,8 +245,9 @@ def test_median_weights_days_equally_and_requires_disjoint_triplets():
         {"day": str(i), "id": str(i), "value": v}
         for i, v in enumerate([100, 100, 100, 90, 90, 90])
     ]
-    assert summarize(rows[:-1], "pace")["change"] is None
-    result = summarize(rows + [rows[1]] * 15, "pace")
+    assert summarize(rows[:-1], "pace", "3")["change"] is None
+    assert summarize(rows, "pace")["change"] is None
+    result = summarize(rows + [rows[1]] * 15, "pace", "3")
     assert result["change"] == -10 and result["best"] == 90
     assert [d["median"] for d in result["daily"]] == [None, None, 100, 100, 90, 90]
 
@@ -276,3 +279,24 @@ def test_analysis_endpoints_select_only_valid_period_and_sport():
         data = c.get(url + "&mode=efficiency").json()
         assert data["total"] == 1 and len(data["halves"]) == 1
         assert "samples" not in data["groups"][0]["points"][0]
+
+
+def test_steady_halves_never_bridge_fragments_with_adjacent_offsets():
+    samples = recording()
+    samples.insert(240, dict(samples[240], pauseAfter=True))
+    result = compare([session("cycling", samples=samples)], efficiency=True)
+    assert result["eligible"] == 1
+    assert not result["halves"]
+
+
+def test_invalid_sensor_values_are_missing_and_coasting_still_counts():
+    samples = recording()
+    for item in samples:
+        item["hr"] = 0
+    assert not compare([session("cycling", samples=samples)], efficiency=True)[
+        "eligible"
+    ]
+    samples[1]["power"] = -1
+    [fragment] = streams(samples)
+    assert best_power(fragment, 1800) is None
+    assert "effort" not in best_power(fragment, 300)

@@ -40,6 +40,18 @@
 .swim-threshold .metric:first-child strong {
   color: var(--accent);
 }
+.swim-threshold .form label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+}
+.swim-threshold fieldset,
+.swim-threshold .form {
+  margin-top: 12px;
+  min-width: 0;
+}
+.swim-threshold small {
+  display: block;
+}
 .review-range {
   justify-content: space-between;
 }

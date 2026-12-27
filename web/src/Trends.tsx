@@ -103,7 +103,11 @@ export function WeeklyTrends({
         ]}
         lineColor={color(sport)}
       />
-      <small>Weeks start on Monday and include the current week so far.</small>
+      <small>
+        Weeks start on Monday and include the current week so far. These totals
+        and averages reflect the mix of workouts. Use Compare efforts for
+        matched trends.
+      </small>
       {sport === "strength" && rows.some((a) => a.needsSets) && (
         <small>
           Workouts without logged sets count towards time and frequency. Weekly

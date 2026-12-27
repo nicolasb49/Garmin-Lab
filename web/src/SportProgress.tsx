@@ -11,7 +11,6 @@ import {
   primary,
   metricName,
   paceUnit,
-  workload,
 } from "./progress";
 import { ChangeLabel, formatValue } from "./ProgressUI";
 import { Reading, fullDay } from "./Reading";
@@ -342,7 +341,7 @@ export function SportProgress({
     : [];
   const active =
     selection.exercise ||
-    primary(groups)?.event ||
+    primary(groups, data.highlights[sport])?.event ||
     groups[0]?.event ||
     exercises[0];
   const available = strength
@@ -378,12 +377,12 @@ export function SportProgress({
         <section className="panel benchmark">
           <div className="section-title">
             <h2>
-              {strength
-                ? "Exercise progress"
-                : workload(current)
-                  ? "Endurance volume"
-                  : sport === "swimming"
-                    ? "Swim pace"
+              {current === "endurance"
+                ? "Endurance · longest distance"
+                : b?.category === "volume"
+                  ? "Training volume"
+                  : current === "efficiency"
+                    ? "Efficiency"
                     : "Performance"}
             </h2>
             {strength && exercises.length > 0 && (

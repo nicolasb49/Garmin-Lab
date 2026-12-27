@@ -1,8 +1,13 @@
 """Compute active heart rate exposure and sport-specific measures in SI units."""
 
+import json
+from datetime import timedelta
+
 import numpy as np
 import pandas as pd
 
+from . import db
+from .css import for_day
 from .swimming import swim_metrics
 
 
@@ -57,11 +62,18 @@ def exposure(points, events, start, end, *, mark_pauses=False):
     )
 
 
-def calculate(sport, duration, distance, stats, histogram, profile):
+def calculate(sport, duration, distance, stats, histogram, profile, *, day=None):
     data = dict(stats)
     if sport == "swimming":
-        swim_metrics(data, distance, profile.get("css"))
-    elif duration and distance:
+        reference = (
+            for_day(profile["cssHistory"], day)
+            if day and "cssHistory" in profile
+            else profile.get("css")
+        )
+        swim_metrics(data, distance, reference)
+        if "cssPct" in data:
+            data["cssReference"] = reference
+    elif (duration or 0) > 0 and (distance or 0) > 0:
         if sport == "cycling":
             data["kph"] = distance / duration * 3.6
         elif sport == "running":
@@ -85,20 +97,38 @@ def calculate(sport, duration, distance, stats, histogram, profile):
     return data
 
 
+def rows_for(conn, start, end):
+    zones = db.get(conn, "profile", {}).get("zones", [])
+    for r in conn.execute(
+        """SELECT id,start,sport,duration,histogram FROM training_sessions
+        WHERE start>=? AND start<? ORDER BY start,id""",
+        (str(start), str(end + timedelta(days=1))),
+    ):
+        row = dict(r)
+        hist = json.loads(row.pop("histogram"))
+        # Request only the sport-independent histogram calculation.
+        stats = calculate("other", None, None, {}, hist, {"zones": zones})
+        row.update({k: stats[k] for k in ("hrSeconds", "zones") if k in stats})
+        yield row
+
+
 def weekly(sessions, days, sport, weeks, today):
     """Monday weeks. Nulls preserve missing sensor coverage."""
     monday = pd.Timestamp(today) - pd.Timedelta(days=today.weekday())
     first = monday - pd.Timedelta(weeks=weeks - 1)
     results = []
+    observed = {d["day"] for d in days} | {s["start"][:10] for s in sessions}
     for start in pd.date_range(first, monday, freq="7D"):
         a, b = (
             start.date().isoformat(),
             (start + pd.Timedelta(days=7)).date().isoformat(),
         )
+        b = min(b, (pd.Timestamp(today) + pd.Timedelta(days=1)).date().isoformat())
         group = [
             s for s in sessions if a <= s["start"][:10] < b and s["sport"] == sport
         ]
         health = [d for d in days if a <= d["day"] < b]
+        covered = sum(a <= d < b for d in observed) == (pd.Timestamp(b) - start).days
 
         def total(key, group=group):
             values = [s[key] for s in group if s.get(key) is not None]
@@ -112,7 +142,7 @@ def weekly(sessions, days, sport, weeks, today):
             values = [
                 (s[key], s["duration"])
                 for s in group
-                if s.get(key) is not None and s["duration"]
+                if s.get(key) is not None and (s.get("duration") or 0) > 0
             ]
             return (
                 float(
@@ -123,7 +153,11 @@ def weekly(sessions, days, sport, weeks, today):
             )
 
         time_key = "activeTime" if sport == "swimming" else "duration"
-        pairs = [s for s in group if s.get("distance") and s.get(time_key)]
+        pairs = [
+            s
+            for s in group
+            if (s.get("distance") or 0) > 0 and (s.get(time_key) or 0) > 0
+        ]
         speed = (
             sum(s["distance"] for s in pairs) / sum(s[time_key] for s in pairs)
             if pairs
@@ -138,7 +172,7 @@ def weekly(sessions, days, sport, weeks, today):
                 "restTime": total("restTime"),
                 "swimSpeed": speed if sport == "swimming" else None,
                 "distance": total("distance"),
-                "count": len(group),
+                "count": len(group) if group or covered else None,
                 "load": total("load"),
                 "garminLoad": total("garminLoad"),
                 "hr": weighted("hr"),

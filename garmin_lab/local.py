@@ -2,14 +2,14 @@
 
 import json
 import sqlite3
-from datetime import datetime
-from typing import Annotated
+from datetime import date, datetime, timedelta
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException
 from pydantic import Field, StrictBool, model_validator
 
-from . import db
+from . import css, db
 from .comparison import swim_efforts
 from .planning import Input
 from .strength import exercise_key, missing_set_log, recorded_exercises
@@ -17,6 +17,81 @@ from .strength import exercise_key, missing_set_log, recorded_exercises
 router = APIRouter(prefix="/api")
 Rating = Annotated[float, Field(strict=True, ge=1, le=10)]
 Name = Annotated[str, Field(min_length=1, max_length=100)]
+
+
+class SwimChoice(Input):
+    id: str
+    day: date
+    set: int = Field(gt=0)
+    offset: float = Field(ge=0)
+    distance: Literal[200, 400]
+    pool: float = Field(gt=0)
+    seconds: float = Field(gt=0)
+
+
+class ManualCSS(Input):
+    action: Literal["manual"]
+    pace: float | None = Field(strict=True, ge=30, le=300)
+
+
+class SwimTest(Input):
+    action: Literal["test"]
+    efforts: tuple[SwimChoice, SwimChoice] | None
+    maximal: StrictBool = False
+
+
+class HardSwims(Input):
+    action: Literal["hard"]
+    efforts: list[SwimChoice] = Field(max_length=500)
+    highIntensity: StrictBool = False
+
+
+@router.get("/css")
+def swim_choices():
+    with db.connect() as conn:
+        conn.execute("BEGIN")
+        today = date.today()
+        state = db.get(conn, "css_selections", {})
+        return {
+            "options": css.options(conn, today),
+            "selection": state,
+            "since": str(today - timedelta(days=css.WINDOW - 1)),
+        }
+
+
+@router.put("/css")
+def update_css(data: ManualCSS | SwimTest | HardSwims):
+    with db.connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        today = date.today()
+        state = db.get(conn, "css_selections", {})
+        if isinstance(data, ManualCSS):
+            state["manual"] = data.pace
+        else:
+            efforts = [p.model_dump(mode="json") for p in (data.efforts or [])]
+            if efforts:
+                available = css.options(conn, today)
+                if any(p not in available for p in efforts):
+                    raise HTTPException(
+                        422, "Pool sets changed or unavailable. Reload the page."
+                    )
+                if isinstance(data, SwimTest):
+                    if not data.maximal or not css.test_pace(*efforts):
+                        raise HTTPException(
+                            422,
+                            "Confirm a compatible maximal 400 m then 200 m in one test.",
+                        )
+                elif (
+                    not data.highIntensity
+                    or len({(p["id"], p["offset"]) for p in efforts}) != len(efforts)
+                    or any((today - p.day).days >= css.WINDOW for p in data.efforts)
+                ):
+                    raise HTTPException(
+                        422, "Confirm distinct high-intensity sets in the last 42 days."
+                    )
+            state[data.action] = efforts
+        db.put(conn, "css_selections", state)
+        return css.history(conn, today, save=True)[-1]
 
 
 class Journal(Input):
@@ -102,7 +177,7 @@ def find(conn, sid, strength=False):
 def pace_sets(conn, sid):
     """Include previously skipped sets so a journal edit can always restore them."""
     row = conn.execute(
-        "SELECT sport,stats,laps FROM training_sessions WHERE id=?",
+        "SELECT start,sport,stats,laps FROM training_sessions WHERE id=?",
         (sid,),
     ).fetchone()
     if not row:
@@ -110,10 +185,27 @@ def pace_sets(conn, sid):
     if row["sport"] != "swimming":
         raise HTTPException(422, "Choose a swimming activity")
     session = dict(json.loads(row["stats"]), laps=json.loads(row["laps"]))
-    return [
-        {"event": event, "set": p["set"], "offset": p["offset"], "value": p["value"]}
+    choices = {
+        p["offset"]: {
+            "event": event,
+            "set": p["set"],
+            "offset": p["offset"],
+            "value": p["value"],
+        }
         for event, _, _, p in swim_efforts(session)
-    ]
+    }
+    # Longer recoveries can qualify for CSS even when excluded from trend matching.
+    for p in css.candidates(dict(session, id=sid, start=row["start"])):
+        choices.setdefault(
+            p["offset"],
+            {
+                "event": f"{p['distance']:g} m · Freestyle",
+                "set": p["set"],
+                "offset": p["offset"],
+                "value": p["seconds"] * 100 / p["distance"],
+            },
+        )
+    return sorted(choices.values(), key=lambda p: p["set"])
 
 
 @router.get("/activities/{sid}/swim-sets")
@@ -141,7 +233,7 @@ def read_journal(sid: str):
 def write_journal(sid: str, data: Journal):
     with db.connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        find(conn, sid)
+        session = find(conn, sid)
         if data.skipSwimPace:
             offsets = {p["offset"] for p in pace_sets(conn, sid)}
             if not offsets.issuperset(data.skipSwimPace):
@@ -153,6 +245,8 @@ def write_journal(sid: str, data: Journal):
                 "INSERT OR REPLACE INTO journals VALUES (?,?)",
                 (sid, db.encode(data.record())),
             )
+        if session["sport"] == "swimming":
+            css.history(conn, date.today(), save=True)
         return data.record()
 
 

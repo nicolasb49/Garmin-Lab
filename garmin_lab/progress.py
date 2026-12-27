@@ -3,12 +3,13 @@
 from collections import defaultdict
 from datetime import date, timedelta
 from itertools import chain
-from statistics import median, quantiles
 
 from . import comparison as match
 from . import priorities, strength
-from .review import SPORTS, compare_periods, median_change
+from .metrics import rows_for
+from .review import SPORTS, compare_periods, periods
 from .swimming import continuous_sets
+from .trends import daily_trend, representative
 
 
 def measurements(s, *, records_only=False):
@@ -108,57 +109,21 @@ def records_for_sport(conn, sport, end):
     return list(records.values())
 
 
-def trends(sessions, split):
-    groups = defaultdict(lambda: defaultdict(list))
+def trends(sessions, split, *, separated=False):
+    groups = defaultdict(list)
     for s in sessions:
         for mode, event, condition, unit, value in measurements(s):
-            groups[mode, event, condition, unit][s["start"][:10]].append(
-                (value, s["id"])
+            groups[mode, event, condition, unit].append(
+                {"day": s["start"][:10], "id": s["id"], "value": value}
             )
-
-    def summarize(key, dates):
-        mode, event, condition, unit = key
-        window = match.trend_window(unit)
-        series = []
-        values = []
-        for day, points in sorted(dates.items()):
-            # A single long session or many repeated sets can't dominate the comparison.
-            if mode == "endurance":
-                longest = max(v for v, _ in points)
-                points = [(v, sid) for v, sid in points if v == longest]
-            values.append(median(v for v, _ in points))
-            series.append(
-                {
-                    "day": day,
-                    "value": values[-1],
-                    "rolling": match.rolling_median(values, window),
-                    "ids": sorted({sid for _, sid in points}),
-                }
-            )
-        n = sum(p["day"] < split for p in series)
-        recent = len(values) - n
-        result = {
-            "metric": mode,
+    result = [
+        {
             "event": event,
             "condition": condition,
-            "unit": unit,
-            "series": series,
-            "window": window,
-            "before": n,
-            "after": recent,
-            **median_change(values, n, window),
+            **daily_trend(rows, mode, unit, split, separated=separated),
         }
-        for field, sample in (
-            ("earlierRange", values[:n]),
-            ("recentRange", values[n:]),
-        ):
-            if len(sample) >= window:
-                result[field] = quantiles(sample, method="inclusive")[::2]
-        if unit == "swim" and recent >= window:
-            result["paceRange"] = result["recentRange"]
-        return result
-
-    result = [summarize(k, v) for k, v in groups.items()]
+        for (mode, event, condition, unit), rows in groups.items()
+    ]
     # Rank by evidence and recency only, never by the direction or size of a change.
     result.sort(
         key=lambda g: (
@@ -176,38 +141,56 @@ def trends(sessions, split):
 def period_progress(conn, days, previous, start, end, sports):
     """Read only the two periods, including when a season separates them."""
     earlier_end = previous + (end - start)
-    periods = [(previous, earlier_end), (start, end)]
+    ranges = [(previous, earlier_end), (start, end)]
     if earlier_end + timedelta(days=1) == start:
-        periods = [(previous, end)]
-    rows = (
-        dict(row)
-        for first, last in periods
-        for row in conn.execute(
-            """SELECT id, start, sport, duration FROM training_sessions
-           WHERE start>=? AND start<? ORDER BY start""",
-            (str(first), str(last + timedelta(days=1))),
-        )
-    )
+        ranges = [(previous, end)]
+    rows = chain.from_iterable(rows_for(conn, first, last) for first, last in ranges)
     summary = compare_periods(rows, days, previous, start, end)
     split = summary["current"]["from"]
     summary["sports"] = {
         sport: trends(
             chain.from_iterable(
                 match.selected_sessions(conn, sport, first, last)
-                for first, last in periods
+                for first, last in ranges
             ),
             split,
+            separated=len(ranges) > 1,
         )
         for sport in sports
     }
+    # Frontends can render a concise card without copying series or ranking effects.
+    summary["highlights"] = {}
+    for sport, groups in summary["sports"].items():
+        item = representative(groups, include_sparse=True)
+        summary["highlights"][sport] = (
+            {
+                k: item[k]
+                for k in (
+                    "category",
+                    "metric",
+                    "event",
+                    "condition",
+                    "unit",
+                    "before",
+                    "after",
+                    "window",
+                    "previous",
+                    "current",
+                    "delta",
+                    "percent",
+                    "direction",
+                    "status",
+                )
+            }
+            if item
+            else None
+        )
     return summary
 
 
 def progress(conn, days, end, weeks):
-    start = end - timedelta(weeks=weeks) + timedelta(days=1)
-    summary = period_progress(
-        conn, days, start, start + timedelta(weeks=weeks // 2), end, SPORTS
-    )
+    previous, start = periods(end, weeks)
+    summary = period_progress(conn, days, previous, start, end, SPORTS)
     # Keep no-session dates only if the day has coverage. Missing data breaks a gap.
     gaps = []
     for day in summary.pop("heat"):

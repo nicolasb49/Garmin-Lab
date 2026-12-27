@@ -435,3 +435,128 @@ def test_progress_breaks_require_covered_days_and_end_at_any_session():
     assert data["breaks"] == [
         {"from": str(date.today() - timedelta(days=2)), "to": str(date.today())}
     ]
+
+
+def test_more_work_can_coexist_with_less_strength_and_never_ranks_as_performance():
+    from garmin_lab.trends import representative
+
+    sessions = []
+    for day in range(6):
+        s = lift(str(day), 50 if day < 3 else 40)
+        if day >= 3:
+            s["laps"] *= 3
+        sessions.append(s)
+    groups = trends(sessions, "3")
+    result = representative(groups)
+    assert result["metric"] == "load" and result["direction"] == "worse"
+    assert result["category"] == "performance"
+    work = [g for g in groups if g["category"] == "volume"]
+    assert {g["metric"] for g in work} == {"sets", "reps", "volume"}
+    assert all(g["status"] == "increased" and g["direction"] == "neutral" for g in work)
+    assert representative(work, include_sparse=True) is None
+    detail = compare(sessions, split="3")["groups"]
+    assert all(g["direction"] == "neutral" for g in detail)
+
+
+def test_volume_sums_same_day_while_comparable_lifts_use_medians():
+    rows = [lift("1", 50), lift("1", 60)]
+    groups = {g["metric"]: g for g in trends(rows, "1")}
+    assert groups["load"]["current"] == 55
+    assert groups["sets"]["current"] == 2
+    assert groups["volume"]["current"] == 660
+    detail = {g["unit"]: g for g in compare(rows, split="1")["groups"]}
+    assert detail["reps"]["latest"] == 12
+    assert detail["volume"]["latest"] == groups["volume"]["current"]
+    assert all(g["status"] == "insufficient" for g in groups.values())
+
+
+def test_performance_efficiency_and_endurance_separate_missing_from_equal():
+    rows = [endurance(str(i), speed=3 if i < 3 else 3.2) for i in range(6)]
+    for row in rows[3:]:
+        row["distance"] *= 2
+    groups = {g["category"]: g for g in trends(rows, "3")}
+    assert groups["endurance"]["direction"] == "neutral"
+    assert groups["performance"]["direction"] == "better"
+    assert groups["efficiency"]["direction"] == "better"
+    rows = [endurance(str(i), "cycling") for i in range(6)]
+    for g in trends(rows, "3", separated=True):
+        assert g["status"] == "unchanged" and g["percent"] == 0
+        assert g["direction"] == (
+            "neutral" if g["category"] == "endurance" else "steady"
+        )
+        assert g["series"][3]["rolling"] is None
+    assert all(g["direction"] == "unknown" for g in trends(rows, "4"))
+
+
+def test_volume_only_never_fills_a_performance_card_or_analyst_answer():
+    c = client()
+    with db.connect() as conn:
+        for i in (0, 1, 2, 14, 15, 16):
+            start = str(date.today() - timedelta(days=i))
+            conn.execute(
+                "INSERT INTO manual_strength VALUES(?,?,?,?)",
+                (str(i), start, "Gym", 1800),
+            )
+            conn.execute(
+                "INSERT INTO strength_entries VALUES(?,?)",
+                (
+                    str(i),
+                    db.encode(
+                        [{"name": "Squat", "sets": [{"reps": 10 if i < 14 else 5}]}]
+                    ),
+                ),
+            )
+    data = c.get("/api/progress?weeks=4").json()
+    assert data["highlights"]["strength"] is None
+    assert any(g["delta"] == 5 for g in data["sports"]["strength"])
+    for benchmark in [None, ["reps", "Squat", "Recorded reps", "reps"]]:
+        response = c.post(
+            "/api/analyst/evidence",
+            json={
+                "topic": "performance",
+                "sport": "strength",
+                "end": str(date.today()),
+                "start": str(date.today() - timedelta(days=13)),
+                "benchmark": benchmark,
+            },
+        )
+        assert response.is_success
+        assert not any(
+            f["reading"]["kind"] == "effort" for f in response.json()["facts"]
+        )
+
+
+def test_highlight_and_zone_totals_match_review_and_comparison():
+    c = client()
+    today = date.today()
+    with db.connect() as conn:
+        db.put(conn, "profile", {"zones": [90, 110, 130, 150, 170]})
+        for i in [1, 2, 3, 29, 30, 31]:
+            sid, start = str(i), str(today - timedelta(days=i))
+            conn.execute(
+                "INSERT INTO sources(id,summary,fit_status) VALUES(?,'{}','Imported')",
+                (i,),
+            )
+            conn.execute(
+                """INSERT INTO sessions VALUES(?,?,?,'strength','Gym',600,NULL,'{}','{"140":580}',NULL,'[]')""",
+                (sid, i, start),
+            )
+            exercises = [
+                {
+                    "name": "Bench press",
+                    "sets": [{"reps": 5, "weight": 100.5 if i < 28 else 100}],
+                }
+            ]
+            conn.execute(
+                "INSERT INTO strength_entries VALUES(?,?)", (sid, db.encode(exercises))
+            )
+    end = today - timedelta(days=1)
+    data = c.get(
+        f"/api/timeline?sport=strength&start={end - timedelta(days=27)}&end={end}"
+    ).json()
+    summary = data["highlights"]["strength"]
+    assert summary["direction"] == "steady"
+    assert summary["status"] == "increased" and summary["percent"] == 0.5
+    assert "series" not in summary
+    assert data["current"]["zones"][3] == 1740
+    assert data["current"] == c.get("/api/review").json()["current"]

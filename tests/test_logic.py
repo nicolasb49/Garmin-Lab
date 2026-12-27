@@ -87,3 +87,24 @@ def test_local_api_profile_plan_and_guards():
         assert c.get("/api/log").json()["plans"] == []
         assert c.get("/.env").status_code == 404
         assert c.get("/api/trends?sport=running&weeks=4").status_code == 200
+
+
+def test_weekly_cutoff_coverage_and_real_zero_power():
+    today = date(2026, 1, 7)
+    ride = {
+        "start": "2026-01-08",
+        "sport": "cycling",
+        "duration": 300,
+        "distance": 1000,
+        "power": 200,
+    }
+    health = [{"day": f"2026-01-0{i}", "hrv": 40 if i < 8 else 80} for i in range(5, 9)]
+    [empty] = weekly([ride], [], "cycling", 1, today)
+    assert empty["count"] is None and empty["power"] is None
+    [covered] = weekly([ride], health, "cycling", 1, today)
+    assert covered["count"] == 0 and covered["hrv"] == 40
+    [week] = weekly(
+        [ride, dict(ride, start=str(today), power=0)], health, "cycling", 1, today
+    )
+    assert week["count"] == 1 and week["power"] == 0
+    assert week["duration"] == 300

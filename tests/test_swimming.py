@@ -2,9 +2,11 @@ import json
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from fastapi.testclient import TestClient
 
-from garmin_lab import db
+from garmin_lab import css, db
 from garmin_lab.activities import normalize, refresh_analysis
+from garmin_lab.api import app, log
 from garmin_lab.fit import split_sessions
 from garmin_lab.metrics import calculate, weekly
 from garmin_lab.swimming import swim_sets
@@ -180,7 +182,7 @@ def test_health_coverage_shows_calendar_and_sensor_gaps():
         assert len(result["gaps"]) == 3
 
 
-def store_swim(conn, sid, intervals, source="lengths"):
+def store_swim(conn, sid, intervals, source="lengths", ago=0, pool=25, rest=180):
     """Build normalized pool sets plus the overlapping Garmin lap records."""
     lengths, laps = [], []
     t = 0
@@ -188,7 +190,7 @@ def store_swim(conn, sid, intervals, source="lengths"):
         laps.append(
             {"kind": "lap", "distance": distance, "duration": seconds, "stroke": stroke}
         )
-        count = distance // 25
+        count = distance // pool
         for i in range(count):
             if stroke == "paused" and i == 2:
                 t += 10
@@ -196,18 +198,18 @@ def store_swim(conn, sid, intervals, source="lengths"):
                 {
                     "kind": "length",
                     "type": "active",
-                    "distance": 25,
+                    "distance": pool,
                     "duration": seconds / count,
                     "t": t,
                     "stroke": "freestyle" if stroke == "paused" else stroke,
                 }
             )
             t += seconds / count
-        lengths.append({"kind": "length", "type": "idle", "duration": 180, "t": t})
-        t += 180
+        lengths.append({"kind": "length", "type": "idle", "duration": rest, "t": t})
+        t += rest
     stats = {
         "swimSource": source,
-        "poolLength": 25,
+        "poolLength": pool,
         "activeTime": sum(x[1] for x in intervals),
     }
     conn.execute(
@@ -216,10 +218,11 @@ def store_swim(conn, sid, intervals, source="lengths"):
     )
     conn.execute(
         """INSERT OR REPLACE INTO sessions
-        VALUES(?,?,'2020-01-01','swimming','Pool',?,?,?,'{}',NULL,?)""",
+        VALUES(?,?,?,'swimming','Pool',?,?,?,'{}',NULL,?)""",
         (
             f"{sid}-0",
             sid,
+            str(date.today() - timedelta(days=ago)),
             t,
             sum(x[0] for x in intervals),
             db.encode(stats),
@@ -228,64 +231,170 @@ def store_swim(conn, sid, intervals, source="lengths"):
     )
 
 
-def test_automatic_css_uses_each_continuous_freestyle_set_once():
-    from garmin_lab.api import log
+client = TestClient(app, base_url="http://127.0.0.1", headers={"X-Lab": "1"})
+pair = [(400, 400, "freestyle"), (200, 190, "freestyle")]
 
+
+def choices():
+    return client.get("/api/css").json()["options"]
+
+
+def mark(points):
+    return client.put(
+        "/api/css", json={"action": "hard", "highIntensity": True, "efforts": points}
+    )
+
+
+def test_unmarked_easy_and_invalid_sets_never_supply_css():
     with db.connect() as conn:
         db.put(conn, "profile", {"css": 87, "ftp": 210})
-        store_swim(conn, 1, [(200, 180.25, "freestyle"), (200, 191.5, "freestyle")])
+        for i in range(1, 5):
+            store_swim(conn, i, pair, ago=i)
+        store_swim(conn, 5, pair, source="moving")
+        store_swim(
+            conn,
+            6,
+            [
+                (200, 210, "drill"),
+                (400, 420, "mixed"),
+                (200, 190, "paused"),
+                (400, 390, "breaststroke"),
+                (800, 880, "freestyle"),
+                (100, 120, "freestyle"),
+            ],
+        )
+        store_swim(conn, 7, pair, ago=-1)
+        store_swim(conn, 8, pair, rest=30)
+        conn.execute(
+            "INSERT INTO journals VALUES('1-0',?)",
+            (db.encode({"rpe": 10, "notes": "private"}),),
+        )
+    assert len(choices()) == 9
+    result = log()
+    assert result["profile"]["ftp"] == 210
+    assert result["profile"]["css"] is None
+    assert result["profile"]["cssReference"]["source"] == "insufficient"
+    assert not result["profile"]["cssHistory"]
+    assert all("cssPct" not in a for a in result["activities"])
+    assert "private" not in db.encode(choices())
+
+
+def test_dedicated_test_manual_priority_journal_and_reimport():
+    with db.connect() as conn:
+        store_swim(conn, 1, pair + [(200, 250, "freestyle")])
+        store_swim(conn, 2, pair, ago=1)
+    old_long, old_short, long, short, easy = choices()
+
+    def submit(*points, confirmed=True):
+        return client.put(
+            "/api/css", json={"action": "test", "maximal": confirmed, "efforts": points}
+        )
+
+    for invalid in [
+        (short, long),
+        (long, old_short),
+        (long, easy),
+        (long, long),
+        (old_long, short),
+        (dict(long, seconds=399), short),
+    ]:
+        assert submit(*invalid).status_code == 422
+    assert submit(long, short, confirmed=False).status_code == 422
+    ref = submit(long, short).json()
+    assert ref["pace"] == 105 and ref["source"] == "tested" and ref["calculatedAt"]
+    assert ref["efforts"] == [long, short]
+    assert ref["day"] == str(date.today())
+    result = log()
+    assert result["activities"][0]["cssPct"] == pytest.approx(
+        100 * 105 / result["activities"][0]["pace"]
+    )
+    assert "cssPct" not in result["activities"][1]
+
+    def manual(v):
+        return client.put("/api/css", json={"action": "manual", "pace": v})
+
+    for value in [False, -1, 0, 301, "105"]:
+        assert manual(value).status_code == 422
+    assert manual(98.25).json()["source"] == "manual"
+    assert client.put("/api/profile", json={"ftp": 200}).json()["css"] == 98.25
+    assert manual(None).json()["pace"] == 105
+    path = "/api/activities/1-0/journal"
+    assert client.put(
+        path, json={"skipSwimPace": [short["offset"]], "notes": "fins"}
+    ).is_success
+    assert log()["profile"]["css"] is None
+    assert submit(long, short).status_code == 422
+    assert client.put(path, json={"notes": "fins"}).is_success
+    assert log()["profile"]["css"] == 105
+    with db.connect() as conn:
+        store_swim(conn, 1, [(400, 401, "freestyle"), pair[1]])
+    assert log()["profile"]["css"] is None
+    assert client.get(path).json()["notes"] == "fins"
+    history = log()["profile"]["cssHistory"]
+    assert [r["source"] for r in history] == [
+        "tested",
+        "manual",
+        "tested",
+        "insufficient",
+        "tested",
+        "insufficient",
+    ]
+    assert history[0] == ref
+    assert log()["profile"]["cssHistory"] == history
+
+
+def test_estimated_repeated_hard_days_recent_comparable_and_expiring():
+    with db.connect() as conn:
+        store_swim(conn, 1, pair * 4, ago=41)
         store_swim(
             conn,
             2,
-            [
-                (200, 192.25, "freestyle"),
-                (400, 390, "freestyle"),
-                (400, 401, "freestyle"),
-            ],
+            [(400, 408, "freestyle"), (200, 192, "freestyle"), (200, 280, "freestyle")],
         )
-        store_swim(
-            conn,
-            3,
-            [
-                (200, 240, "drill"),
-                (200, 240, "mixed"),
-                (400, 420, "breaststroke"),
-                (400, 460, "paused"),
-                (100, 110, "freestyle"),
-                (800, 900, "freestyle"),
-            ],
-        )
-        store_swim(conn, 4, [(200, 190, "freestyle")], source="moving")
-    result = log()
-    assert result["profile"]["ftp"] == 210
-    assert result["profile"]["cssSamples"] == {
-        "200": {"count": 3, "mean": 188.0},
-        "400": {"count": 2, "mean": 395.5},
-    }
-    assert result["profile"]["css"] == 103.75
-    for activity in result["activities"]:
-        assert activity["cssPct"] == pytest.approx(100 * 103.75 / activity["pace"])
+        store_swim(conn, 3, pair, ago=42)
+        store_swim(conn, 4, pair, ago=7, pool=50)
+    points = choices()
+    stale = points[:2]
+    first = points[2:10]
+    other = points[10:12]
+    second = points[12:14]
+    assert mark(stale + second).status_code == 422
+    assert mark(first * 2).status_code == 422
+    assert (
+        client.put(
+            "/api/css", json={"action": "hard", "efforts": first + second}
+        ).status_code
+        == 422
+    )
+    assert mark(first).json()["pace"] is None
+    assert mark(first + other).json()["pace"] is None
+    assert mark(first + second[:1]).json()["pace"] is None
+    assert mark(first + second + [points[-1]]).json()["pace"] is None
+    ref = mark(first + second).json()
+    assert ref["source"] == "estimated"
+    assert ref["pace"] == (404 - 191) / 2
+    assert ref["efforts"] == first + second
+    tomorrow = date.today() + timedelta(days=1)
+    assert css.for_day([ref], str(tomorrow)) is None
     with db.connect() as conn:
-        store_swim(conn, 2, [(400, 399, "freestyle")])
-    result = log()
-    assert result["profile"]["cssSamples"]["200"]["count"] == 2
-    assert result["profile"]["css"] == (399 - (180.25 + 191.5) / 2) / 2
+        assert css.history(conn, tomorrow)[-1]["source"] == "insufficient"
+    assert mark([]).json()["pace"] is None
 
 
-def test_css_unavailable_until_both_distances_give_a_positive_pace():
-    from garmin_lab.api import log
+@pytest.mark.parametrize("long,short", [(380, 190), (370, 190), (500, 190), (230, 240)])
+def test_css_rejects_inverted_or_discordant_paces(long, short):
+    assert css.pace(long, short) is None
 
-    assert log()["profile"]["css"] is None
+
+def test_css_rejects_mismatched_individual_lengths_and_hidden_idle_breaks():
     with db.connect() as conn:
-        db.put(conn, "profile", {"css": 99})
-        store_swim(conn, 1, [(200, 240, "freestyle")])
-    result = log()
-    assert result["profile"]["cssSamples"]["400"] == {"count": 0, "mean": None}
-    assert result["profile"]["css"] is None
-    assert "cssPct" not in result["activities"][0]
+        store_swim(conn, 1, pair)
+        laps = json.loads(conn.execute("SELECT laps FROM sessions").fetchone()[0])
+        laps[2]["stroke"] = "drill"
+        conn.execute("UPDATE sessions SET laps=?", (db.encode(laps),))
+    assert [p["distance"] for p in choices()] == [200]
     with db.connect() as conn:
-        store_swim(conn, 2, [(400, 230, "freestyle")])
-    assert log()["profile"]["css"] is None
-    with db.connect() as conn:
-        store_swim(conn, 2, [(400, 500, "freestyle")])
-    assert log()["profile"]["css"] == 130
+        laps[2]["stroke"] = "freestyle"
+        laps.insert(4, {"kind": "length", "type": "idle", "duration": 1, "t": 50})
+        conn.execute("UPDATE sessions SET laps=?", (db.encode(laps),))
+    assert not choices()

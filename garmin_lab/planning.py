@@ -5,8 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from . import db
-from .swimming import critical_swim_speed
+from . import css, db
 
 
 class Input(BaseModel):
@@ -33,11 +32,14 @@ class Profile(Input):
 
 
 def analysis_profile(conn):
-    """Compute thresholds on read so syncs and reimports replace any old manual CSS."""
+    """Keep local CSS history separate from Garmin refresh and general settings."""
     stored = db.get(conn, "profile", {})
     profile = {k: stored.get(k, v) for k, v in Profile().model_dump().items()}
     profile["ftpHistory"] = db.get(conn, "ftp_history", {})
-    profile["css"], profile["cssSamples"] = critical_swim_speed(conn)
+    entries = css.history(conn, date.today())
+    profile["css"] = entries[-1]["pace"]
+    profile["cssReference"] = entries[-1]
+    profile["cssHistory"] = entries if entries[-1]["pace"] or len(entries) > 1 else []
     return profile
 
 

@@ -8,9 +8,10 @@ from threading import Lock
 from fastapi import APIRouter, HTTPException
 
 from .. import db
-from ..moments import DAY, SPORTS, link, performance, representative
+from ..moments import DAY, SPORTS, link, performance
 from ..planning import Input
 from ..progress import period_progress
+from ..trends import representative
 from .evidence import Focus, effort, fact, report
 from .runtime import interpret, preferences
 

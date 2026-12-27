@@ -1,4 +1,22 @@
 import type { EditorRequest, Lift } from "./strength";
+export type SwimChoice = {
+  id: string;
+  day: string;
+  set: number;
+  offset: number;
+  distance: 200 | 400;
+  seconds: number;
+  pool: number;
+};
+export type CSSReference = {
+  source: "tested" | "estimated" | "manual" | "insufficient";
+  pace: number | null;
+  quality: string;
+  day: string;
+  calculatedAt: string;
+  efforts: SwimChoice[];
+  expires?: string;
+};
 export type Profile = {
   ftp: number | null;
   ftpHistory: Record<string, number>;
@@ -8,7 +26,8 @@ export type Profile = {
     ftpSourceId?: string;
   };
   css: number | null;
-  cssSamples: Record<200 | 400, { count: number; mean: number | null }>;
+  cssReference: CSSReference;
+  cssHistory: CSSReference[];
   zones: number[];
 };
 export type Step = {
@@ -70,6 +89,7 @@ export type Activity = {
   maxHr?: number;
   strokes?: number;
   cssPct?: number;
+  cssReference?: number;
   ftpPct?: number;
   ftpReference?: number;
   ftpManual?: boolean;
@@ -304,12 +324,17 @@ export function sportMetrics(sport: string, rows: Activity[]) {
     powered = 0;
   for (const a of rows) {
     const t = a[time];
-    if (a.distance && t) {
+    if (a.distance != null && a.distance > 0 && t != null && t > 0) {
       metres += a.distance;
       seconds += t;
       pairs++;
     }
-    if (sport === "cycling" && a.power != null && a.duration) {
+    if (
+      sport === "cycling" &&
+      a.power != null &&
+      a.duration &&
+      a.duration > 0
+    ) {
       wattSeconds += a.power * a.duration;
       poweredSeconds += a.duration;
       powered++;

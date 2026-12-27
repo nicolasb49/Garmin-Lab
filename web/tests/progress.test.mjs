@@ -67,13 +67,18 @@ test("swim pace stays descriptive even at similar stroke counts", () => {
   );
 });
 
-test("lower running time and higher output improve, workload stays descriptive", () => {
-  assert.equal(direction({ ...swim, unit: "pace" }), "better");
-  assert.equal(direction({ ...effort, unit: "pace" }), "worse");
-  assert.equal(direction({ ...effort, unit: "watts" }), "better");
-  assert.equal(direction({ ...effort, unit: "kg", percent: -2 }), "worse");
-  assert.equal(direction({ ...effort, unit: "watts", percent: 0.6 }), "steady");
-  assert.equal(direction(longer), "neutral");
+test("use the server direction and never rate missing data, endurance or volume", () => {
+  const better = { ...swim, unit: "pace", direction: "better" };
+  assert.equal(direction(better), "better");
+  assert.equal(direction({ ...better, percent: null, delta: null }), "unknown");
+  assert.equal(direction({ ...better, direction: "steady" }), "steady");
+  for (const metric of ["endurance", "sets", "reps", "volume"]) {
+    const work = { ...better, metric, percent: 80 };
+    assert.equal(direction(work), "neutral");
+    assert.equal(primary([work]), undefined);
+  }
+  assert.equal(primary([better], null), undefined);
+  assert.equal(primary([longer, better], { ...better }), better);
 });
 
 test("swimming defaults to pool pace regardless of the direction of change", () => {
@@ -136,4 +141,13 @@ test("a weekly recovery line needs four readings and leaves real gaps", () => {
     hrv: 40 + i,
   }));
   assert.deepEqual(weeklyReadings(days, weeks, "hrv"), [43, null, null, null]);
+});
+
+test("a measured zero in a partial week stays visible without a trend", () => {
+  const sparse = { weeks: [{ ...weeks[0], observed: 1 }, ...weeks.slice(1)] };
+  const result = volumeSeries(sparse, "sets", [
+    { start: "2026-02-01", sets: 0 },
+  ]);
+  assert.equal(result.weeks[0].value, 0);
+  assert.equal(result.delta, null);
 });

@@ -28,10 +28,16 @@ def median_change(values, n, minimum=3):
     )
 
 
+def periods(end, weeks):
+    """Two complete, adjacent blocks of local calendar dates including end."""
+    half = timedelta(days=weeks * 7 // 2)
+    recent = end + timedelta(days=1) - half
+    return recent - half, recent
+
+
 def review(sessions, days, end, weeks=8):
-    half = weeks * 7 // 2
-    start = end - timedelta(days=half - 1)
-    return compare_periods(sessions, days, start - timedelta(days=half), start, end)
+    previous, start = periods(end, weeks)
+    return compare_periods(sessions, days, previous, start, end)
 
 
 def compare_periods(sessions, days, previous, start, end):
@@ -53,9 +59,13 @@ def compare_periods(sessions, days, previous, start, end):
         observed = sum(bool(daily[d]) or d in by_day for d in dates)
         seconds = sum(s["duration"] for s in timed)
         durations = {}
-        for s in timed:
+        untimed_sports = set()
+        for s in rows:
             k = s["sport"] if s["sport"] in SPORTS else "other"
-            durations[k] = durations.get(k, 0) + s["duration"]
+            if (s.get("duration") or 0) > 0:
+                durations[k] = durations.get(k, 0) + s["duration"]
+            else:
+                untimed_sports.add(k)
         longest = gap = 0
         for d in dates:
             gap = gap + 1 if d in by_day and not daily[d] else 0
@@ -66,9 +76,10 @@ def compare_periods(sessions, days, previous, start, end):
             "to": dates[-1],
             "sessions": len(rows),
             "observed": observed,
-            "time": seconds if timed or (not rows and observed) else None,
+            "time": seconds if timed or (not rows and observed == len(dates)) else None,
             "untimed": len(rows) - len(timed),
             "sports": durations,
+            "untimedSports": sorted(untimed_sports),
             "longest": longest,
             "trainingDays": sum(bool(daily[d]) for d in dates),
             "zones": zones,
@@ -85,12 +96,21 @@ def compare_periods(sessions, days, previous, start, end):
             old[key] if old["observed"] else None,
             timed if key == "time" else complete,
         )
+
+    def sport_time(block, sport):
+        if sport in block["sports"]:
+            return block["sports"][sport]
+        if block["observed"] == half and sport not in block["untimedSports"]:
+            return 0
+
     for sport in (*SPORTS, "other"):
-        if sport in old["sports"] or sport in new["sports"] or sport in SPORTS:
+        if sport in SPORTS or any(
+            sport in p["sports"] or sport in p["untimedSports"] for p in (old, new)
+        ):
             changes[sport] = difference(
-                new["sports"].get(sport, 0) if new["time"] is not None else None,
-                old["sports"].get(sport, 0) if old["time"] is not None else None,
-                timed,
+                sport_time(new, sport),
+                sport_time(old, sport),
+                complete and all(sport not in p["untimedSports"] for p in (old, new)),
             )
     # Pair first Monday with first Monday, etc. For partial weeks, never
     # substitute another weekday or shift a pair to fill a missing reading.
@@ -117,7 +137,7 @@ def compare_periods(sessions, days, previous, start, end):
         }
     heat = []
     for d, rows in daily.items():
-        seconds = sum(s.get("duration") or 0 for s in rows)
+        seconds = sum(s["duration"] for s in rows if (s.get("duration") or 0) > 0)
         heat.append(
             {
                 "day": d,

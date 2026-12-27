@@ -105,10 +105,10 @@ export function Settings({
                 </a>
               </div>
               <div className="grid gap-1 content-start">
-                <small>Swim CSS · automatic</small>
+                <small>Swim CSS · {profile.cssReference.source}</small>
                 <a className="link justify-self-start" href="#swimming">
                   {profile.css == null
-                    ? "View required swims"
+                    ? "Insufficient data · Manage CSS"
                     : clock(profile.css) + " / 100 m"}
                 </a>
               </div>

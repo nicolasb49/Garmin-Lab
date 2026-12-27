@@ -40,8 +40,8 @@ function SwimExclusions({
     <fieldset className="swim-exclusions">
       <legend>Swim pace trends</legend>
       <small>
-        Skip easy swims or sets with fins in pace comparisons and Insights.
-        Training volume, endurance and CSS stay unchanged.
+        Skip easy swims or sets with fins in pace comparisons, CSS and Insights.
+        Training volume and longest sets stay unchanged.
       </small>
       <label>
         <input

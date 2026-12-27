@@ -22,7 +22,10 @@ export type Observation = {
   rolling: number | null;
   ids: string[];
 };
-export type Benchmark = Change & {
+export type Highlight = Change & {
+  category: "performance" | "efficiency" | "endurance" | "volume";
+  status: "insufficient" | "unchanged" | "increased" | "decreased";
+  direction: "better" | "worse" | "steady" | "neutral" | "unknown";
   metric: string;
   event: string;
   condition: string;
@@ -30,6 +33,8 @@ export type Benchmark = Change & {
   before: number;
   after: number;
   window: number;
+};
+export type Benchmark = Highlight & {
   paceRange?: [number, number];
   earlierRange?: [number, number];
   recentRange?: [number, number];
@@ -51,6 +56,7 @@ export type Progress = {
   weeks: Period[];
   recovery: Record<string, Change & { pairs: number }>;
   sports: Record<string, Benchmark[]>;
+  highlights: Record<string, Highlight | null>;
   records: Record<
     string,
     Record<string, { day: string; id: string; value: number; reps: number }>
@@ -65,7 +71,7 @@ export type BenchmarkRecord = Pick<
   Benchmark,
   "metric" | "event" | "condition" | "unit"
 > & { day: string; value: number; id: string };
-export function benchmarkKey(b: Benchmark | BenchmarkRecord) {
+export function benchmarkKey(b: Highlight | BenchmarkRecord) {
   return JSON.stringify([b.metric, b.event, b.condition, b.unit]);
 }
 
@@ -112,8 +118,7 @@ export const workload = (metric: string) =>
 export function direction(b: Benchmark) {
   if (b.percent == null) return "unknown";
   if (b.unit === "swim" || workload(b.metric)) return "neutral";
-  if (Math.abs(b.percent) < 1) return "steady";
-  return (paceUnit(b.unit) ? -b.percent : b.percent) > 0 ? "better" : "worse";
+  return b.direction;
 }
 
 export function metricName(sport: string, metric: string) {
@@ -146,7 +151,11 @@ export function metricName(sport: string, metric: string) {
 
 // Similar stroke counts do not establish equal effort or equipment in the pool.
 // Never select a series because it has the biggest improvement.
-export function primary(groups: Benchmark[]) {
+export function primary(groups: Benchmark[], highlight?: Highlight | null) {
+  if (highlight !== undefined)
+    return highlight
+      ? groups.find((g) => benchmarkKey(g) === benchmarkKey(highlight))
+      : undefined;
   const performance = groups.filter((g) => !workload(g.metric));
   const pick = (items: Benchmark[]) =>
     items.find((g) =>
@@ -178,7 +187,7 @@ export function orderedSports(sports: string[], priorities: Priority[]) {
 
 export function featuredSport(sports: string[], data: Progress) {
   const candidates = sports.flatMap((sport) => {
-    const item = primary(data.sports[sport]);
+    const item = primary(data.sports[sport], data.highlights?.[sport]);
     return item?.delta != null ? [{ sport, item }] : [];
   });
   return candidates.sort(
@@ -254,7 +263,7 @@ export function volumeSeries(
     }
     const partial = w.observed < 7 || missing;
     // A blank week or missing measurements must not look like a recorded rest week.
-    if (!value && partial) value = null;
+    if (!value && partial && !hasMeasurement) value = null;
     return {
       day: w.from,
       end: w.to,

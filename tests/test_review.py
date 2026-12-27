@@ -55,3 +55,13 @@ def test_missing_day_and_duration_suppress_changes():
     assert r["changes"]["time"]["delta"] is None
     assert r["heat"][-1]["seconds"] is None
     assert review([], [], END)["changes"]["sessions"]["current"] is None
+
+
+def test_unknown_duration_does_not_make_another_sport_incomparable():
+    r = review([session(1), session(3, "cycling", None), session(30)], days(), END)
+    assert r["changes"]["cycling"]["current"] is None
+    assert r["changes"]["cycling"]["delta"] is None
+    assert r["changes"]["running"]["delta"] == 0
+    assert r["changes"]["time"]["delta"] is None
+    partial = review([session(1)], days(5), END)
+    assert partial["changes"]["cycling"]["current"] is None

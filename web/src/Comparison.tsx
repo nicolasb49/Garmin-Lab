@@ -38,6 +38,7 @@ type Effort = {
   weight?: number;
 };
 type Group = {
+  category: "performance" | "efficiency" | "volume";
   event: string;
   condition: string;
   unit: string;
@@ -603,10 +604,17 @@ export default function Comparison(props: Props) {
             <Metric
               name={"Latest · " + units[g.unit]}
               value={format(g.latest, g.unit)}
-              hint={"Median · " + dayOf(ts(g.daily.at(-1)!.day))}
+              hint={
+                (g.category === "volume" ? "Daily total · " : "Median · ") +
+                dayOf(ts(g.daily.at(-1)!.day))
+              }
             />
             <Metric
-              name="Best in period"
+              name={
+                g.category === "volume"
+                  ? "Highest session total"
+                  : "Best in period"
+              }
               value={format(g.best, g.unit)}
               hint={
                 timeUnit(g.unit)
@@ -618,7 +626,15 @@ export default function Comparison(props: Props) {
             />
             <Metric
               name={timeUnit(g.unit) ? "Time change" : "Median change"}
-              value={g.change == null ? "—" : signed(g.change, "%")}
+              value={
+                g.change == null
+                  ? "—"
+                  : g.change === 0
+                    ? "Unchanged"
+                    : Math.abs(g.change) < 0.05
+                      ? "<0.05%"
+                      : signed(g.change, "%")
+              }
               hint={
                 g.change == null
                   ? `Needs ${g.window} days per half`
@@ -638,6 +654,12 @@ export default function Comparison(props: Props) {
               }
             />
           </div>
+          {g.category === "volume" && (
+            <p>
+              Daily totals describe training volume. Compare weight at fixed
+              reps to assess strength.
+            </p>
+          )}
           {sport === "swimming" && (
             <p>
               Pace varies with effort and equipment. You can exclude easy swims
@@ -724,12 +746,12 @@ export default function Comparison(props: Props) {
           <p>
             Timer stops and sample gaps over 10 seconds split recordings.
             Average device temperature can differ from ambient temperature.
-            Optional 10 °C bands keep unknown temperatures separate.
+            Matching by 10 °C bands excludes sessions without temperature.
           </p>
         )}
         <p>
-          Each date contributes one median, even if it includes multiple
-          efforts. The line uses the latest{" "}
+          Each date contributes one median for matched efforts or one daily
+          total for training volume. The line uses the latest{" "}
           {sport === "swimming" ? "five" : "three"} matching dates. Change
           compares the medians of both halves of the selected period and
           requires that many days per half and a nonzero baseline.
