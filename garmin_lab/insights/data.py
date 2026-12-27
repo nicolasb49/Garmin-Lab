@@ -44,6 +44,11 @@ class Snapshot:
     sports: set = field(default_factory=set)
     tags: set = field(default_factory=set)
 
+    @property
+    def split(self):
+        """First recent outcome date, fixed before filtering missing measurements."""
+        return self.start + ((self.end - self.start).days + 1) // 2 * DAY
+
     def dates(self):
         for i in range((self.end - self.start).days + 1):
             yield self.start + DAY * i

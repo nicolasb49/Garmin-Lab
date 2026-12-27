@@ -17,7 +17,6 @@
   margin-top: 0;
 }
 .insights .panel p,
-.insight-note,
 .insight-detail,
 .insights .form label > span {
   color: var(--dim);
@@ -46,9 +45,6 @@
   min-width: 0;
   align-items: start;
 }
-.insight-note {
-  margin: 20px 0;
-}
 .insight-intro,
 .question-toggle {
   display: flex;
@@ -70,7 +66,7 @@
   font-size: 17px;
   line-height: 1.4;
   margin-top: 8px;
-  max-width: 55ch;
+  max-width: 64ch;
 }
 .evidence,
 .evidence-meta {
@@ -106,8 +102,8 @@
 .insight-detail,
 .checked-question {
   border-top: 1px solid var(--line);
-  margin-top: 19px;
-  padding-top: 19px;
+  margin-top: 14px;
+  padding-top: 14px;
 }
 .insights summary {
   font-weight: 580;
@@ -123,9 +119,6 @@
 .checked-question .question-toggle p {
   margin-top: 3px;
   font-size: 12px;
-}
-.checked-question > .insight-intro {
-  margin-top: 16px;
 }
 .insight-detail details,
 .insight-detail + .link {
@@ -222,5 +215,101 @@
   .evidence-meta {
     display: block;
     margin-top: 3px;
+  }
+}
+
+.insights .recorded-observations .section-title {
+  margin-bottom: 12px;
+}
+.observation-head,
+.insights .observation summary {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  align-items: center;
+  text-align: right;
+  gap: 10px;
+}
+.observation-head {
+  color: var(--muted);
+  font-size: 12px;
+}
+.observation-head span:first-child,
+.insights .observation summary span:first-child {
+  text-align: left;
+}
+.insights .observation {
+  margin-top: 12px;
+  padding-top: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.insights .observation summary {
+  font-size: 14px;
+  font-weight: 500;
+}
+.insights .observation summary span:first-child::before {
+  content: "▸";
+  color: var(--muted);
+  margin-right: 7px;
+}
+.insights .observation[open] summary span:first-child::before {
+  content: "▾";
+}
+.insights .observation summary span:nth-child(2) {
+  color: var(--dim);
+}
+.insights .observation summary span:nth-child(3) {
+  font-weight: 650;
+}
+.insights .observation summary small {
+  font-size: 12px;
+  margin-left: 14px;
+  color: var(--dim);
+}
+.insights .question-list h3 {
+  margin-top: 22px;
+}
+.insights .question-list .checked-question {
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.insights .evidence-grid {
+  margin-top: 12px;
+}
+@media (max-width: 820px) {
+  .insights .review-range > a {
+    grid-column: 1/-1;
+  }
+  .observation-head,
+  .insights .observation summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.3fr);
+    gap: 6px;
+    font-size: 13px;
+  }
+  .observation-head span:first-child {
+    grid-column: 1/-1;
+    font-size: 12px;
+  }
+  .insights .observation summary span:first-child {
+    grid-column: 1/-1;
+    font-weight: 600;
+  }
+  .insights .observation summary span:nth-child(2),
+  .observation-head span:nth-child(2) {
+    text-align: left;
+  }
+}
+
+.insight-windows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+.insights .difference {
+  max-width: 45%;
+}
+@media (max-width: 820px) {
+  .insights .difference {
+    max-width: 100%;
   }
 }

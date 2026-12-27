@@ -209,17 +209,17 @@ def effort_text(d, de, insufficient, lead):
                     else " That brings you closer to your pre-break result."
                 )
         return text
-    if phase == "four_weeks":
+    if phase == "six_weeks":
         if not delta:
             return (
-                f"{label}{context} lag in den letzten vier Wochen und den vier Wochen davor im Median bei {new}."
+                f"{label}{context} lag in den letzten sechs Wochen und den sechs Wochen davor im Median bei {new}."
                 if de
-                else f"Your median {english if not pace else sport + ' pace'}{context} was {new} in both four-week periods."
+                else f"Your median {english if not pace else sport + ' pace'}{context} was {new} in both six-week periods."
             )
         return (
-            f"{sentence} im Vergleich der letzten vier mit den vier Wochen davor ({old} → {new})."
+            f"{sentence} im Vergleich der letzten sechs mit den sechs Wochen davor ({old} → {new})."
             if de
-            else f"{sentence} over the last four weeks versus the preceding four ({old} → {new})."
+            else f"{sentence} over the last six weeks versus the preceding six ({old} → {new})."
         )
     if not lead:
         return f"{sentence} ({old} → {new})."

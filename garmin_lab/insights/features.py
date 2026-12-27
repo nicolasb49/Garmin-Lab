@@ -79,19 +79,19 @@ def validate(q, snap):
         raise ValueError("Tag unavailable in this period.")
 
 
-def match(snap, q):
+def match(snap, outcome, *, tag="", selected="", temperature=False):
     """Match one exact stratum, chosen without seeing x, y or model results."""
     counts = Counter()
     sessions = {}
     for d in snap.dates():
         options = {}
         for s in snap.sessions.get(d, []):
-            if q.tag and q.tag not in s.tags:
+            if tag and tag not in s.tags:
                 continue
             for (key, condition), value in s.results.items():
-                if key != q.y or q.condition and condition != q.condition:
+                if key != outcome or selected and condition != selected:
                     continue
-                if q.temperature:
+                if temperature:
                     temp = s.stats.get("temperature")
                     if temp is None:
                         continue
@@ -113,6 +113,12 @@ def total(items, key):
         return None
     values = [s.stats.get(key) for s in items]
     return sum(values) if all(v is not None for v in values) else None
+
+
+def timed_minutes(items, *, longest=False):
+    if not items or any((s.duration or 0) <= 0 for s in items):
+        return None
+    return (max if longest else sum)(s.duration for s in items) / 60
 
 
 def training(items, q):
@@ -140,9 +146,7 @@ def training(items, q):
             else None
         )
     if key in ("minutes", "longest"):
-        if any(not s.duration for s in items):
-            return None
-        return (max if key == "longest" else sum)(s.duration for s in items) / 60
+        return timed_minutes(items, longest=key == "longest")
     return total(items, key)
 
 
@@ -231,7 +235,11 @@ def predictor(snap, q, d, items, target):
 def pair(snap, q):
     validate(q, snap)
     performance = q.y in PERFORMANCE
-    condition, targets = match(snap, q) if performance else ("", {})
+    condition, targets = (
+        match(snap, q.y, tag=q.tag, selected=q.condition, temperature=q.temperature)
+        if performance
+        else ("", {})
+    )
     by_sport = q.sport or (
         "strength" if q.x in ("sets", "volume") or q.x.startswith("exercise:") else ""
     )

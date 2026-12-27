@@ -5,6 +5,9 @@ import {
   baseQuery,
   outcomes,
   initialQuery,
+  groupedQuestions,
+  observationChange,
+  observationValue,
 } from "../src/insight.ts";
 const data = {
   predictors: {
@@ -71,4 +74,55 @@ test("no same measure, shared symptom term or identical sport combination", () =
   const q = normalize(data, { ...baseQuery, x: "mix", partner: "cycling" });
   assert.equal(q.sport, "cycling");
   assert.equal(q.partner, "strength");
+});
+
+test("evidence tiers are disjoint and respect server ranking", () => {
+  const questions = [
+    "exploratory",
+    "consistent",
+    "insufficient",
+    "consistent",
+    "insufficient",
+  ].map((status, index) => ({ index, status, n: index }));
+  const groups = groupedQuestions({
+    questions,
+    supported: [3, 1],
+    emerging: [0],
+    order: [],
+  });
+  assert.deepEqual(groups.emerging, [questions[0]]);
+  assert.deepEqual(groups.supported, [questions[3], questions[1]]);
+  assert.deepEqual(groups.withheld, [questions[4], questions[2]]);
+});
+
+test("observation changes describe pace and volume in native units", () => {
+  assert.equal(
+    observationChange({ key: "swim", delta: -2, unit: "s/100 m" }),
+    "2 s/100 m faster",
+  );
+  assert.equal(
+    observationChange({ key: "run", delta: 3, unit: "s" }),
+    "3 s slower",
+  );
+  assert.equal(
+    observationChange({ key: "minutes", delta: 20, unit: "min" }),
+    "+20 min",
+  );
+  assert.equal(
+    observationChange({ key: "sleep", delta: 0, unit: "h" }),
+    "Unchanged",
+  );
+  assert.equal(
+    observationChange({ key: "weight", delta: -0.001, unit: "kg" }),
+    "<0.01 kg lower",
+  );
+});
+
+test("descriptive values use clock pace and measured sleep time", () => {
+  assert.equal(
+    observationValue({ key: "swim", unit: "s/100 m" }, 106),
+    "1:46/100 m",
+  );
+  assert.equal(observationValue({ key: "sleep" }, 7.5), "7h 30m");
+  assert.equal(observationChange({ key: "sleep", delta: -0.25 }), "−15m");
 });

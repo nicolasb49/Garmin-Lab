@@ -22,7 +22,7 @@ You can plan, log strength and write journal entries without a key. To replace a
 
 | View | What you can do |
 | --- | --- |
-| Overview | Choose a week to see distances, training time, heart rate zones and an optional interpretation. Open **28-day training review** for a longer comparison. Under **Training progress**, select a sport for matching efforts, **Daily check-in** to log how you feel or **View trends** for recovery and rehab. |
+| Overview | Choose a week to see distances, training time, heart rate zones and an optional interpretation. Open **Training review** for a longer comparison. Under **Training progress**, select a sport for matching efforts, **Daily check-in** to log how you feel or **View trends** for recovery and rehab. |
 | Timeline | Line up comparable efforts, training, recovery and symptoms by date. Tap a day to inspect it or drag across dates to compare periods. |
 | Ask | Ask about a comparison, a return from a break or what preceded your strongest efforts. Follow up using the same dates and sport. |
 | Brick analysis | Open from Cycling, Running or Timeline. Review bike-to-run links and compare your pace after a ride with your standalone runs. |
@@ -30,7 +30,7 @@ You can plan, log strength and write journal entries without a key. To replace a
 | Calendar | Switch between month and week. Select a date to build a workout with ordered steps, minutes, repeats and targets. Edit or delete plans, set race priorities and schedule training blocks. Phones start in week view. |
 | Daily check-in | Log wellbeing, fatigue, symptoms and notes together. Reopen recent entries from the last 28 days. |
 | Physio-Bericht | Review symptoms and training in German or download a one-page PDF. |
-| Insights | Review up to three personal findings, inspect the dates behind them, or compare two measures under matching conditions. **Evidence & goals** sets minimum coverage and personal priorities. |
+| Insights | Review recorded changes, emerging patterns and supported associations. Inspect individual dates or compare two measures under matching conditions. **Evidence & goals** sets minimum coverage and personal priorities. |
 | Swimming, Cycling, Running and Strength | Start with **Progress** for a trend and training volume. Select a point to find its session. **Compare efforts** shows the individual observations and matching rules. **Weekly stats** includes calendar-week averages, totals and heart rate zones. **All activities** opens the full log for that sport. |
 | Settings | Set the season focus by reordering training priorities. Edit analysis areas, body regions and symptom choices. Set an optional cycling FTP override and five HR zone floors. Follow automatic estimates to cycling or swimming progress. Run a sync or expand the coverage, gap and feed details. |
 
@@ -48,7 +48,12 @@ On upgrade, an existing season focus moves to the top once. If it already matche
 
 ### Personal insights
 
-**Insights → Findings** checks a small set of questions over the last 52 completed weeks. Change **Period** and **Through** to revisit another interval. Open a finding to see the adjusted difference, uncertainty, raw observations and linked activities. **Questions checked** explains why comparisons were withheld. An empty list can reflect sparse or inconsistent evidence, even when you have logged many activities.
+**Insights → Findings** uses the last 12 weeks through yesterday. The earlier and recent windows are each 42 days. Change **Period** or **Through** to revisit another interval. The current calendar week stays in **Overview → Weekly overview**.
+
+- **Observations** compare medians on recorded dates. Expand a measure for its definition, matching conditions, date counts and middle 50%. Sparse evidence for an association does not hide a measured change.
+- **Emerging patterns** list tentative relationships. Open one to see which stricter checks were missing.
+- **Supported associations** require stable estimates in both windows, complete adjustments and a correction for all planned comparisons. These findings cannot establish cause and effect.
+- **Evidence checks** explain the thresholds and list withheld questions. Open a comparison to see its raw plot, linked activities, uncertainty and exclusions.
 
 **Explore** lets you choose a predictor, outcome and time lag. For example, choose overnight HRV and swim pace, then pick a freestyle distance, pool length and rest group. Use a journal tag to restrict comparable efforts to the same equipment or workout type. Custom searches always stay exploratory.
 
@@ -76,7 +81,7 @@ Open **Physio-Bericht** from the sidebar, Daily check-in or Recovery. Choose **7
 
 #### Reading the charts
 
-**Recovery** shows 14 daily readings or 4–104 calendar weeks. Adjust **Through** to revisit earlier dates. Choose a metric and optional comparison. Both plots use the same dates with independent vertical scales. Select a chart date to see its symptom observations. Select a rating to open the corresponding daily check-in.
+**Recovery** opens with 12 calendar weeks. Choose 14 daily readings or 4–104 calendar weeks. Adjust **Through** to revisit earlier dates. Choose a metric and optional comparison. Both plots use the same dates with independent vertical scales. Select a chart date to see its symptom observations. Select a rating to open the corresponding daily check-in.
 
 - **Self-reports** use wellbeing from 1 (very poor) to 5 (great), fatigue from 1 (none) to 5 (extreme) and symptom intensity from 0 to 10. The symptom chart shows the highest rating for that region and symptom per day. A weekly point averages observed daily peaks. All individual entries remain available.
 - **Personal baselines** use the preceding 14 calendar days, excluding the day or week being compared. At least seven observed days are required for each metric independently. The dashed line shows that average. Weekly readings use available daily values. Weeks start Monday and the final week can be partial.
@@ -157,8 +162,8 @@ Open **Brick analysis** and choose **Around 90 min at 80% FTP** for rides lastin
 - **Training by sport** shows sessions, recorded time and kilometres. The change column compares distance for swimming, cycling and running, and time for strength and other sports. A week in progress uses the same weekdays of the previous week. Missing dates hide changes. Missing times or distances hide only the affected comparisons.
 - **Heart rate zones** initially cover swimming, cycling and running together. Filter by one of those sports or choose **All sports** to include strength and other activities. On narrow screens, expand **Zone details** to see each zone. Shares use measured heart rate time, including time below Z1. The coverage line compares that time with the selected sessions’ duration.
 - **Weekly interpretation** compares this week so far with the same weekdays last week. It runs when you expand it and stays out of the archive, including on Sunday. Use **Update interpretation** after a sync. For completed weeks, **Saved** in the menu marks existing reviews. Open one to read it or choose **Prepare weekly review** for a week with records and no review. The numbers always reflect the current log. A saved interpretation reflects its timestamp until you refresh it.
-- Expand **8-week trends** for total training time and three distance charts, each with its own scale. Hover or tap a bar to read all four values for that week. With a bar focused, use the left and right arrow keys. Stripes indicate a week in progress or incomplete records. A dash means no data. Earlier weeks show full Monday–Sunday totals.
-- **28-day training review** opens a longer comparison ending on the selected Sunday. For the current week it ends yesterday, the last complete day.
+- Expand **12-week trends** for total training time and three distance charts, each with its own scale. Hover or tap a bar to read all four values for that week. With a bar focused, use the left and right arrow keys. Stripes indicate a week in progress or incomplete records. A dash means no data. Earlier weeks show full Monday–Sunday totals.
+- **Training review** opens a longer comparison ending on the selected Sunday. For the current week it ends yesterday, the last complete day.
 
 ### Performance comparisons
 
@@ -178,11 +183,11 @@ The performance comparisons on **Overview** and the sport pages share the select
 - **Recovery** pairs each reading with the same weekday one half-period earlier. Both averages use those pairs. A change requires at least 75% of possible pairs. Sparklines show weekly averages with at least four readings per week. Open **View trends** for individual days.
 - **Cycling → Estimated FTP** shows your 90-day estimate and its history. Open any point to inspect the ride that set that value. Choose **Show full history** to include earlier dates outside the selected period.
 
-**Training review** ends yesterday by default. Change **Through** to revisit an earlier date. The two adjacent 28-day windows cover the same weekdays. The eight bars show consecutive seven-day blocks aligned with those windows. Expand **Consistency by day** to select a date and open its sessions. **Intensity and recovery** shows zone exposure and matched readings.
+**Training review** ends yesterday by default. Change **Through** to revisit an earlier date. The two adjacent 42-day windows cover the same weekdays. The twelve bars show consecutive seven-day blocks aligned with those windows. Expand **Consistency by day** to select a date and open its sessions. **Intensity and recovery** shows zone exposure and matched readings.
 
 - Session time includes timer time during pool rests. Sport shares use recorded durations. A multisport leg counts as a session. Several sessions on one date count as one training day.
-- A session or a daily Garmin record establishes coverage for that date. A gap counts consecutive observed dates without a session. A missing date breaks the count. Coverage cannot prove all workouts were uploaded. Volume and frequency changes require 56 observed days. Missing durations also suppress time changes for the affected sport and overall. Percentages require a nonzero baseline.
-- Heart-rate shares use only measured time under the current zone settings. Check the coverage totals for both periods. For sleep, overnight HRV and resting HR, each date is paired with the date four weeks earlier. Both means use only complete pairs for that measure. Changes require at least 21 of 28 pairs.
+- A session or a daily Garmin record establishes coverage for that date. A gap counts consecutive observed dates without a session. A missing date breaks the count. Coverage cannot prove all workouts were uploaded. Volume and frequency changes require 84 observed days. Missing durations also suppress time changes for the affected sport and overall. Percentages require a nonzero baseline.
+- Heart-rate shares use only measured time under the current zone settings. Check the coverage totals for both periods. For sleep, overnight HRV and resting HR, each date is paired with the date six weeks earlier. Both means use only complete pairs for that measure. Changes require at least 32 of 42 pairs.
 
 **Compare individual efforts** carries over the selected benchmark and conditions from **Progress**. Opening **Compare efforts** directly defaults to the group with the most distinct training dates. Pick the benchmark and comparison group above the chart. Select a dot to inspect the recording, or expand **Matching sessions** to open a row or tick two sessions to compare. **How sessions match** explains the rules and counts sessions with no eligible effort. A session can contribute to several groups.
 
@@ -290,7 +295,7 @@ Install Ollama with `qwen3.5:9b` on this computer for local question classificat
 
 **Ask** recognises German and English questions. **Charts and weekly summaries** in Local analyst settings sets the default for explanations, weekly reviews and ambiguous questions. It starts in German. Change it to English at any time. Existing weekly snapshots keep their original content until you refresh them.
 
-Choose **Last week** in **Weekly overview** to read the most recent complete Monday–Sunday review. While Garmin Lab runs, it checks at startup after sync and roughly every 15 minutes for a missing review. At least one day or training session in that week is required for automatic preparation. Training and recovery use the preceding week. Matched performance compares the latest four weeks with the previous four. The next planned race within four weeks can appear. A missing model leaves the calculations available. Use **Refresh saved review** to replace that week's snapshot after a sync or when Qwen is available again.
+Choose **Last week** in **Weekly overview** to read the most recent complete Monday–Sunday review. While Garmin Lab runs, it checks at startup after sync and roughly every 15 minutes for a missing review. At least one day or training session in that week is required for automatic preparation. Training and recovery use the preceding week. New reviews compare matched performance over the latest six weeks with the previous six. Existing saved reports retain their original windows. The next planned race within four weeks can appear. A missing model leaves the calculations available. Use **Refresh saved review** to replace that week's snapshot after a sync or when Qwen is available again.
 
 The local `weekly_reviews` archive stores dates, measured summaries, sources, goals and selected plan details. Chart links reopen the current log. Historical measurements can differ after edits. Journal excerpts are off by default. Enabling them lets up to three short activity notes per request inform the selection of evidence. New reports store the resulting selection without note excerpts. Keep backups private. The model never receives GPS tracks, raw FIT files, tokens or check-in notes from the log.
 
@@ -302,7 +307,7 @@ Python calculates values, sample sizes, directions and limitations from the sele
 
 ### Ask Garmin Lab
 
-Open **Ask** or choose **Ask about this** from an explanation or weekly review. Try “What happened before my strongest runs on Sundays?” followed by “Compare with Thursdays.” The app ranks daily results within a matched benchmark and lists up to five dates per weekday with previous-day sessions and sleep. These selected examples cannot establish what caused a change. For relationships such as lower-body strength and running pace, the app uses the existing Insights evidence thresholds.
+By default, Ask compares the latest six completed weeks with the previous six or searches the last 84 days for an association. Explicit dates and follow-up periods take precedence. Open **Ask** or choose **Ask about this** from an explanation or weekly review. Try “What happened before my strongest runs on Sundays?” followed by “Compare with Thursdays.” The app ranks daily results within a matched benchmark and lists up to five dates per weekday with previous-day sessions and sleep. These selected examples cannot establish what caused a change. For relationships such as lower-body strength and running pace, the app uses the existing Insights evidence thresholds.
 
 Try “How do I run after 90 minutes of cycling at 80% FTP?” The default search includes rides within 15 minutes and five percentage points of your targets. The answer displays the actual filters, matched days and available comparisons. For finer control, start with the filters in Brick analysis.
 

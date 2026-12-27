@@ -86,7 +86,7 @@ def evaluate(snap, q, settings, topic="custom", family=1):
     pairs = pair(snap, q)
     x, y = xs[q.x], ys[q.y]
     manual = topic == "custom"
-    report, rows = analyze(pairs, x.binary, settings, family, manual)
+    report, rows = analyze(pairs, x.binary, settings, family, manual, split=snap.split)
     if not pairs.eligible:
         if q.y in PERFORMANCE and not pairs.condition:
             report["reason"] = (
@@ -112,8 +112,9 @@ def evaluate(snap, q, settings, topic="custom", family=1):
         assumptions.append(
             "Climb was unmeasured, so equivalent terrain cannot be verified."
         )
-        if report["status"] == "consistent":
+        if report["status"] != "insufficient":
             report["status"] = "exploratory"
+            report["cautions"].append("Climb was unmeasured.")
     if (
         "Prior sleep (h)" in report["controls"]
         or "Symptom level before exposure" in report["controls"]
@@ -169,14 +170,6 @@ def evaluate(snap, q, settings, topic="custom", family=1):
         assumptions.append(
             "Only benchmark sessions with the exact selected journal tag were eligible."
         )
-    if report["omitted"]:
-        assumptions.append(
-            "Some planned adjustments were incomplete or constant. Residual confounding is possible."
-        )
-    if manual:
-        assumptions.append(
-            "This is an exploratory choice. The interval does not correct for repeated manual searches."
-        )
     return {
         **report,
         "title": title,
@@ -225,5 +218,10 @@ def summarize(results, order):
             r["index"],
         )
 
-    supported = sorted((r for r in summary if r["status"] != "insufficient"), key=rank)
-    return {"questions": summary, "top": [r["index"] for r in supported[:3]]}
+    ranked = sorted((r for r in summary if r["status"] != "insufficient"), key=rank)
+    return {
+        "questions": summary,
+        "supported": [r["index"] for r in ranked if r["status"] == "consistent"],
+        "emerging": [r["index"] for r in ranked if r["status"] == "exploratory"],
+        "top": [r["index"] for r in ranked[:3]],
+    }

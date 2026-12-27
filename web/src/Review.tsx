@@ -109,6 +109,8 @@ export function Review({
       </p>
     );
   const { current, previous, weeks, heat, changes } = result;
+  const halfWeeks = weeks.length / 2;
+  const halfDays = heat.length / 2;
   const recoveryFirst = ["health", "recovery", "symptoms"].includes(
     result.priorities[0]?.area,
   );
@@ -132,7 +134,10 @@ export function Review({
             </p>
           )}
         </div>
-        <a className="link" href={"#timeline?end=" + current.to}>
+        <a
+          className="link"
+          href={`#timeline?previous=${previous.from}&from=${current.from}&end=${current.to}`}
+        >
           Open timeline <ArrowUpRight />
         </a>
       </div>
@@ -148,7 +153,9 @@ export function Review({
                 end: current.to,
               }}
             />
-            <small>28 days · Compared with {range(previous)}</small>
+            <small>
+              {halfWeeks} weeks · Compared with {range(previous)}
+            </small>
           </div>
           <div className="flex items-center gap-3">
             {end && end !== yesterday && (
@@ -197,9 +204,9 @@ export function Review({
               })}
             </div>
             <small>
-              {current.observed} / 28 days with data · {previous.observed} / 28
-              previously.{" "}
-              {current.observed + previous.observed < 56
+              {current.observed} / {halfDays} days with data ·{" "}
+              {previous.observed} / {halfDays} previously.{" "}
+              {current.observed + previous.observed < heat.length
                 ? "Changes hidden for incomplete periods. "
                 : ""}
               {current.untimed + previous.untimed > 0
@@ -211,7 +218,7 @@ export function Review({
               <section>
                 <div className="section-title">
                   <h2>Weekly volume</h2>
-                  <small>Session time · 8 weeks</small>
+                  <small>Session time · {weeks.length} weeks</small>
                 </div>
                 {weeks.some((w) => w.time) ? (
                   <VolumeChart
@@ -226,15 +233,16 @@ export function Review({
                   Per week ·{" "}
                   {duration(
                     current.time == null ||
-                      current.observed < 28 ||
+                      current.observed < halfDays ||
                       current.untimed
                       ? null
-                      : current.time / 4,
+                      : current.time / halfWeeks,
                   )}{" "}
                   ·{" "}
                   {num(
-                    current.observed === 28 && changes.sessions.current != null
-                      ? changes.sessions.current / 4
+                    current.observed === halfDays &&
+                      changes.sessions.current != null
+                      ? changes.sessions.current / halfWeeks
                       : null,
                     " sessions",
                     2,
@@ -322,43 +330,45 @@ export function Review({
                     <div key={period.from}>
                       <small>{range(period)}</small>
                       <div className="heat">
-                        {heat.slice(28 * j, 28 * (j + 1)).map((d) => {
-                          const v = d.seconds,
-                            level =
-                              v == null
-                                ? 0
+                        {heat
+                          .slice(halfDays * j, halfDays * (j + 1))
+                          .map((d) => {
+                            const v = d.seconds,
+                              level =
+                                v == null
+                                  ? 0
+                                  : v === 0
+                                    ? 1
+                                    : v < 1800
+                                      ? 2
+                                      : v < 3600
+                                        ? 3
+                                        : v < 7200
+                                          ? 4
+                                          : 5;
+                            const text =
+                              shortDay(d.day) +
+                              " · " +
+                              (v == null
+                                ? d.ids.length
+                                  ? "Duration missing"
+                                  : "No data"
                                 : v === 0
-                                  ? 1
-                                  : v < 1800
-                                    ? 2
-                                    : v < 3600
-                                      ? 3
-                                      : v < 7200
-                                        ? 4
-                                        : 5;
-                          const text =
-                            shortDay(d.day) +
-                            " · " +
-                            (v == null
-                              ? d.ids.length
-                                ? "Duration missing"
-                                : "No data"
-                              : v === 0
-                                ? "No session"
-                                : duration(v));
-                          return (
-                            <button
-                              key={d.day}
-                              className={"level-" + level}
-                              title={text}
-                              aria-label={text}
-                              aria-pressed={selected === d.day}
-                              onClick={() => setSelected(d.day)}
-                            >
-                              {Number(d.day.slice(-2))}
-                            </button>
-                          );
-                        })}
+                                  ? "No session"
+                                  : duration(v));
+                            return (
+                              <button
+                                key={d.day}
+                                className={"level-" + level}
+                                title={text}
+                                aria-label={text}
+                                aria-pressed={selected === d.day}
+                                onClick={() => setSelected(d.day)}
+                              >
+                                {Number(d.day.slice(-2))}
+                              </button>
+                            );
+                          })}
                       </div>
                     </div>
                   ))}
@@ -476,7 +486,9 @@ export function Review({
                             <tr key={k}>
                               <td>
                                 {name}
-                                <small>{c.pairs} / 28 pairs</small>
+                                <small>
+                                  {c.pairs} / {halfDays} pairs
+                                </small>
                               </td>
                               <td>{format(c.previous)}</td>
                               <td>{format(c.current)}</td>
@@ -488,8 +500,8 @@ export function Review({
                     </table>
                   </div>
                   <small className="mt-3">
-                    Only dates with a reading four weeks apart enter both means.
-                    Changes need 21 paired days.
+                    Readings are paired {halfWeeks} weeks apart. Changes need{" "}
+                    {Math.ceil(halfDays * 0.75)} paired days.
                   </small>
                 </section>
               </div>

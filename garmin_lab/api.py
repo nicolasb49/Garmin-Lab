@@ -23,7 +23,7 @@ from .insights.router import router as insights_router
 from .metrics import calculate, rows_for, weekly
 from .planning import Plan, Profile, analysis_profile
 from .progress import period_progress, progress, records_for_sport
-from .review import periods, review
+from .review import DEFAULT_WEEKS, periods, review
 from .swim_progress import swimming_progress
 from .sync import Sync
 
@@ -217,7 +217,7 @@ def training_review(end: date | None = None):
     with db.connect() as conn:
         conn.execute("BEGIN")
         through = end or last
-        first, _ = periods(through, 8)
+        first, _ = periods(through, DEFAULT_WEEKS)
         return {
             **review(rows_for(conn, first, through), days(conn), through),
             "priorities": priorities.current(conn),

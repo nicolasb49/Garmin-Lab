@@ -1,5 +1,6 @@
 import { ConversationProvider } from "./Conversation";
 import { EvidenceContext } from "./Answer";
+import { defaultWeeks } from "./progress";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -193,7 +194,7 @@ function App() {
     [log, setLog] = useState<Log>(),
     [status, setStatus] = useState<Status>(),
     [err, setErr] = useState("");
-  const [weeks, change] = useState("12");
+  const [weeks, change] = useState(String(defaultWeeks));
   const [editor, logStrength] = useState<EditorRequest>();
   const [plan, edit] = useState<Plan>(),
     [detail, setDetail] = useState<Activity[]>();

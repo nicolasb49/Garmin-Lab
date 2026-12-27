@@ -1,3 +1,4 @@
+import { clock, duration, num } from "./model.ts";
 type Measure = {
   name: string;
   unit: string;
@@ -47,6 +48,8 @@ export type Question = {
   effect?: number;
   interval?: number[];
   groups?: number[];
+  halfCounts?: number[];
+  cautions?: string[];
   halves?: (number | null)[];
   impact?: number;
   medians?: number[];
@@ -67,12 +70,37 @@ export type Row = {
   ids: string[];
   cov: Record<string, number | null>;
 };
-type Period = { start: string; end: string; revision: string; method: string };
+export type Observation = {
+  key: string;
+  name: string;
+  topic: string;
+  unit: string;
+  match: string;
+  source: string;
+  before: number;
+  after: number;
+  window: number;
+  previous: number;
+  current: number;
+  delta: number;
+  earlierRange: number[];
+  recentRange: number[];
+};
+type Period = {
+  start: string;
+  recentFrom: string;
+  end: string;
+  revision: string;
+  method: string;
+};
 export type Result = Omit<Question, "index"> &
   Period & { definitions: string[]; limitations: string[]; rows: Row[] };
 export type Overview = Period & {
   questions: Question[];
-  top: number[];
+  observations: Observation[];
+  recordedDays: number;
+  supported: number[];
+  emerging: number[];
   predictors: Record<string, Measure>;
   outcomes: Record<string, Measure>;
   matches: Record<string, string[]>;
@@ -84,8 +112,8 @@ export type Overview = Period & {
   topics: Record<string, string>;
 };
 export const evidence = {
-  consistent: "More consistent",
-  exploratory: "Exploratory",
+  consistent: "Supported association",
+  exploratory: "Emerging pattern",
   insufficient: "Insufficient evidence",
 };
 export const outdoor = (y: string) =>
@@ -157,4 +185,39 @@ export function normalize(data: Overview, input: Query): Query {
   if (!performance || !data.tags.includes(q.tag)) q.tag = "";
   if (!outdoor(q.y)) q.temperature = false;
   return q;
+}
+
+export function groupedQuestions(data: Overview) {
+  return {
+    emerging: data.emerging.map((i) => data.questions[i]),
+    supported: data.supported.map((i) => data.questions[i]),
+    withheld: data.questions
+      .filter((q) => q.status === "insufficient")
+      .sort(
+        (a, b) =>
+          b.n - a.n ||
+          data.order.indexOf(a.topic) - data.order.indexOf(b.topic),
+      ),
+  };
+}
+
+export function observationValue(row: Observation, v: number) {
+  if (row.key === "sleep") return duration(v * 3600);
+  if (row.key === "run") return clock(v);
+  if (row.unit.startsWith("s/")) return clock(v) + row.unit.slice(1);
+  return num(v, " " + row.unit, 2);
+}
+
+export function observationChange(row: Observation) {
+  if (row.delta === 0) return "Unchanged";
+  const size = Math.abs(row.delta);
+  const sign = row.delta > 0 ? "+" : "−";
+  if (row.key === "sleep")
+    return sign + (size * 3600 < 1 ? "<1s" : duration(size * 3600));
+  const amount = (size < 0.005 ? "<0.01" : num(size, "", 2)) + " " + row.unit;
+  if (["swim", "swimEff", "run", "runEff"].includes(row.key))
+    return amount + (row.delta < 0 ? " faster" : " slower");
+  return size < 0.005
+    ? amount + (row.delta > 0 ? " higher" : " lower")
+    : sign + amount;
 }

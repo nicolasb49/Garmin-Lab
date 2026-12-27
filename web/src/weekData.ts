@@ -1,5 +1,7 @@
 import { type Activity, type Day, monday, plus, sports, sum } from "./model.ts";
 
+import { defaultWeeks } from "./progress.ts";
+
 export const endurance = sports.filter((sport) => sport !== "strength");
 
 export type Measure = { value: number | null; complete: boolean };
@@ -86,14 +88,15 @@ export function weekSummary(
     };
   }
 
-  const weeks = Array.from({ length: 8 }, (_, i) => {
-    const from = plus(start, (i - 7) * 7);
+  const weeks = Array.from({ length: defaultWeeks }, (_, i) => {
+    const from = plus(start, (i + 1 - defaultWeeks) * 7);
     return period(from, from === latest ? today : plus(from, 6));
   });
-  const current = weeks[7];
+  const current = weeks.at(-1)!;
+  const prior = weeks.at(-2)!;
   // The trend keeps full prior weeks. Only the comparison ends on the same weekday.
   const previous =
-    current.days === 7 ? weeks[6] : period(weeks[6].from, plus(current.to, -7));
+    current.days === 7 ? prior : period(prior.from, plus(current.to, -7));
   return { choices, current, previous, weeks, isCurrent: start === latest };
 }
 

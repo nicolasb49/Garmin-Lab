@@ -531,7 +531,7 @@ def test_highlight_and_zone_totals_match_review_and_comparison():
     today = date.today()
     with db.connect() as conn:
         db.put(conn, "profile", {"zones": [90, 110, 130, 150, 170]})
-        for i in [1, 2, 3, 29, 30, 31]:
+        for i in [1, 2, 3, 43, 44, 45]:
             sid, start = str(i), str(today - timedelta(days=i))
             conn.execute(
                 "INSERT INTO sources(id,summary,fit_status) VALUES(?,'{}','Imported')",
@@ -544,7 +544,7 @@ def test_highlight_and_zone_totals_match_review_and_comparison():
             exercises = [
                 {
                     "name": "Bench press",
-                    "sets": [{"reps": 5, "weight": 100.5 if i < 28 else 100}],
+                    "sets": [{"reps": 5, "weight": 100.5 if i < 42 else 100}],
                 }
             ]
             conn.execute(
@@ -552,7 +552,7 @@ def test_highlight_and_zone_totals_match_review_and_comparison():
             )
     end = today - timedelta(days=1)
     data = c.get(
-        f"/api/timeline?sport=strength&start={end - timedelta(days=27)}&end={end}"
+        f"/api/timeline?sport=strength&start={end - timedelta(days=41)}&end={end}"
     ).json()
     summary = data["highlights"]["strength"]
     assert summary["direction"] == "steady"

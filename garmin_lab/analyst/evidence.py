@@ -26,7 +26,7 @@ from ..moments import (
 )
 from ..planning import Input
 from ..progress import period_progress
-from ..review import compare_periods
+from ..review import DEFAULT_WEEKS, compare_periods
 from ..trends import representative
 
 router = APIRouter(prefix="/api/analyst")
@@ -60,6 +60,24 @@ class Filters(Input):
     run: str = Field(default="", max_length=100)
 
 
+def default_days(topic):
+    # Comparisons automatically add a preceding window of the same length.
+    days = DEFAULT_WEEKS * 7
+    if topic == "weekly":
+        return 7
+    if topic in (
+        "insight",
+        "symptoms",
+        "bricks",
+        "return",
+        "before",
+        "ftp",
+        "sessions",
+    ):
+        return days
+    return days // 2
+
+
 class Focus(Input):
     topic: Topic = "overview"
     sport: Sport = ""
@@ -83,7 +101,7 @@ class Focus(Input):
         if self.end > date.today() or self.end.year < 1990:
             raise ValueError("Choose a date through today.")
         if self.start is None:
-            self.start = self.end - 27 * DAY
+            self.start = self.end - (default_days(self.topic) - 1) * DAY
         n = (self.end - self.start).days + 1
         if n < 1 or n > 1820 or self.start.year < 1990:
             raise ValueError("Choose between one day and five years.")

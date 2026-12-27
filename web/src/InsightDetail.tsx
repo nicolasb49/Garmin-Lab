@@ -29,8 +29,9 @@ export function Difference({ q }: { q: Question | Result }) {
     <div className="difference">
       <strong>{change(q.effect, q.yUnit)}</strong>
       <span>
-        Approx. 95% interval {value(q.interval[0])} to{" "}
-        {value(q.interval[1], q.yUnit)}
+        {q.binary
+          ? "Adjusted group difference"
+          : `Adjusted · ${value(q.low!)} → ${value(q.high!, q.xUnit)}`}
       </span>
     </div>
   );
@@ -185,7 +186,7 @@ function Observations({ q, source }: { q: Result; source: Sources }) {
 }
 
 export function InsightDetail({ q, source }: { q: Result; source: Sources }) {
-  const supported = q.status !== "insufficient";
+  const shown = q.status !== "insufficient";
   return (
     <div className="insight-detail">
       <Explain
@@ -199,52 +200,56 @@ export function InsightDetail({ q, source }: { q: Result; source: Sources }) {
       />
       <div className="evidence-grid">
         <div>
-          <h3>{supported ? "Observed difference" : "Why this was withheld"}</h3>
-          {!supported && <p>{q.reason}</p>}
-          {supported && (
-            <>
-              <p>
-                {q.binary
-                  ? "Comparing dates with and without the selected exposure"
-                  : q.xName +
-                    " from " +
-                    value(q.low!, q.xUnit) +
-                    " to " +
-                    value(q.high!, q.xUnit) +
-                    " (25th to 75th percentile)"}
-                .
-              </p>
-              <p>
-                Adjusted difference in {q.yName} · {change(q.effect!, q.yUnit)}.
-                Both halves of the period point in the same direction.
-              </p>
-            </>
+          <h3>{shown ? "Comparison" : "Why this was withheld"}</h3>
+          {!shown ? (
+            <p>{q.reason}</p>
+          ) : (
+            <p>
+              {q.xName} · {q.yName}
+            </p>
           )}
+          {q.cautions?.map((t) => (
+            <p key={t}>{t}</p>
+          ))}
           {q.match && (
             <p>
               <b>Matched efforts</b> · {q.match}
             </p>
           )}
-          <p>
-            <b>Coverage</b> · {q.n} of {q.eligible} eligible dates (
-            {num(q.coverage * 100, "%", 1)}) across {q.weeks} weeks.
-          </p>
-          {q.groups && (
-            <p>
-              {q.groups[1]} dates with exposure and {q.groups[0]} without.
-            </p>
-          )}
-          {Object.entries(q.removed).map(([k, n]) => (
-            <p key={k}>
-              {k} · {n}
-            </p>
-          ))}
         </div>
         {q.n >= 2 && <RawPlot q={q} />}
       </div>
       {q.n > 0 && <Observations q={q} source={source} />}
       <details>
-        <summary>Method and limitations</summary>
+        <summary>Statistics, method and limitations</summary>
+        <p>
+          <b>Coverage</b> · {q.n} of {q.eligible} eligible dates (
+          {num(q.coverage * 100, "%", 1)}) across {q.weeks} weeks.
+        </p>
+        {q.groups && (
+          <p>
+            {q.groups[1]} dates with exposure and {q.groups[0]} without.
+          </p>
+        )}
+        {Object.entries(q.removed).map(([k, n]) => (
+          <p key={k}>
+            {k} · {n}
+          </p>
+        ))}
+
+        {shown && q.interval && (
+          <p>
+            Approximate{" "}
+            {q.manual ? "95% interval" : "95% family-adjusted interval"} ·{" "}
+            {value(q.interval[0])} to {value(q.interval[1], q.yUnit)}.
+          </p>
+        )}
+        {q.halfCounts && (
+          <p>
+            Outcome dates · {q.halfCounts[0]} before {q.recentFrom} and{" "}
+            {q.halfCounts[1]} from that date onward.
+          </p>
+        )}
         <p>
           Method {q.method} · {q.start} to {q.end} · {q.timing}
         </p>
@@ -256,7 +261,7 @@ export function InsightDetail({ q, source }: { q: Result; source: Sources }) {
         </p>
         {q.query.tag && <p>Journal tag · {q.query.tag}</p>}
         <p>
-          At least {q.minimum} paired dates in eight weeks and{" "}
+          At least {q.minimum} paired dates across eight or more weeks and{" "}
           {q.requiredCoverage}% coverage are required. Eligible dates are
           counted after activity and benchmark filters, before missing values
           are removed.
@@ -265,11 +270,11 @@ export function InsightDetail({ q, source }: { q: Result; source: Sources }) {
           The linear model estimates{" "}
           {q.binary
             ? "a difference between groups"
-            : "a difference over the middle half of observed predictor values"}
+            : "a difference from the 25th to the 75th percentile of the predictor"}
           . Approximate 95% intervals use the larger of leverage-adjusted and
           serial-dependence-adjusted errors over 14 calendar days.{" "}
           {q.manual
-            ? "One manual comparison."
+            ? "The interval does not correct for repeated manual searches."
             : "Bonferroni adjustment covers all " +
               q.family +
               " planned comparisons."}
@@ -280,7 +285,7 @@ export function InsightDetail({ q, source }: { q: Result; source: Sources }) {
         {!!q.omitted.length && (
           <p>Unavailable or constant · {q.omitted.join(", ")}.</p>
         )}
-        {q.halves && supported && (
+        {q.halves && shown && (
           <>
             <p>
               Earlier and later estimates ·{" "}

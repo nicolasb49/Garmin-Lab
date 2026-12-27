@@ -231,7 +231,8 @@ function Zones({ rows, floors }: { rows: Activity[]; floors: number[] }) {
 }
 
 function Trends({ weeks, isCurrent }: { weeks: Week[]; isCurrent: boolean }) {
-  const [selected, select] = useState(7);
+  const last = weeks.length - 1;
+  const [selected, select] = useState(last);
   const [hover, preview] = useState<number>();
   const active = hover ?? selected;
   const week = weeks[active];
@@ -239,14 +240,14 @@ function Trends({ weeks, isCurrent }: { weeks: Week[]; isCurrent: boolean }) {
   return (
     <div className="week-trends" onMouseLeave={() => preview(undefined)}>
       <div className="section-title">
-        <h3>8-week trends</h3>
+        <h3>{weeks.length}-week trends</h3>
         <small>
           {dates[active]}
           {!week.covered
             ? " · No records"
             : !week.complete
               ? " · Incomplete data"
-              : isCurrent && active === 7 && " · Week so far"}
+              : isCurrent && active === last && " · Week so far"}
         </small>
       </div>
       <div className="week-charts">
@@ -303,7 +304,9 @@ function Trends({ weeks, isCurrent }: { weeks: Week[]; isCurrent: boolean }) {
                     ) : (
                       <span
                         className={
-                          !complete || (isCurrent && i === 7) ? "partial" : ""
+                          !complete || (isCurrent && i === last)
+                            ? "partial"
+                            : ""
                         }
                         style={{ height: (100 * value) / max + "%" }}
                       />
@@ -313,7 +316,7 @@ function Trends({ weeks, isCurrent }: { weeks: Week[]; isCurrent: boolean }) {
               </div>
               <small>
                 <span>{dateText(weeks[0].from)}</span>
-                <span>{dateText(weeks[7].from)}</span>
+                <span>{dateText(weeks[last].from)}</span>
               </small>
             </div>
           );
@@ -417,14 +420,14 @@ export function WeeklyOverview({
             aria-expanded={trends}
             onClick={() => showTrends(!trends)}
           >
-            <ChartColumn /> 8-week trends <ChevronDown />
+            <ChartColumn /> {weeks.length}-week trends <ChevronDown />
           </button>
         )}
         <a
           className="link"
           href={isCurrent ? "#review" : "#review?end=" + current.to}
         >
-          28-day training review <ArrowUpRight />
+          Training review <ArrowUpRight />
         </a>
       </div>
       {hasHistory && trends && (

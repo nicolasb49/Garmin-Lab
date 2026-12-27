@@ -12,7 +12,7 @@ from ..insights.catalog import Query
 from ..moments import DAY
 from ..planning import Input
 from . import runtime
-from .evidence import Focus, Sport, evidence
+from .evidence import Focus, Sport, default_days, evidence
 from .language import EN_DAYS as DAYS
 from .language import cues, language
 from .weekly import completed
@@ -279,9 +279,7 @@ def resolve(message, plan):
     end = date.today() - DAY
     length = {"week": 7, "month": 28, "quarter": 84, "year": 364}.get(
         plan.period,
-        364
-        if task in ("insight", "symptoms", "bricks", "return", "before", "ftp")
-        else 28,
+        default_days(task),
     )
     if plan.period == "week":
         end = completed(date.today())

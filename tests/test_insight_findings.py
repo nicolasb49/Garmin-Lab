@@ -1,0 +1,175 @@
+"""Descriptive changes, evidence tiers and calendar-window regressions."""
+
+from datetime import date, datetime
+
+import numpy as np
+from fastapi.testclient import TestClient
+
+from garmin_lab import db
+from garmin_lab.api import app
+from garmin_lab.insights.catalog import Query, Settings
+from garmin_lab.insights.data import DAY, Session, Snapshot
+from garmin_lab.insights.engine import evaluate
+from garmin_lab.insights.observations import observations
+
+client = TestClient(app, base_url="http://127.0.0.1", headers={"X-Lab": "1"})
+url = "/api/insights"
+
+
+def recorded_example(c, end):
+    """HRV has all adjustments. The symptom series lacks many prior ratings."""
+    rng = np.random.default_rng(42)
+    previous = 40
+    for i in range(84):
+        day = end - (83 - i) * DAY
+        minutes = int(rng.integers(1, 9)) * 10
+        stats = {"hr": int(rng.integers(115, 155))}
+        metrics = {
+            "sleep": int(rng.integers(22000, 27000)) + (1800 if i >= 42 else 0),
+            "resting": 60 if i < 42 else 58,
+            "hrv": round(90 - previous * 0.5 + rng.normal(), 2),
+        }
+        c.execute("INSERT INTO days VALUES(?,?)", (str(day), db.encode(metrics)))
+        c.execute(
+            "INSERT INTO sources(id,summary,fit_status) VALUES(?,'{}','Imported')", (i,)
+        )
+        c.execute(
+            """INSERT INTO sessions VALUES(?,?,?,'cycling','Ride',?,10000,?,'{}',NULL,'[]')""",
+            (str(i), i, str(day), minutes * 60, db.encode(stats)),
+        )
+        if i % 5:
+            c.execute(
+                """INSERT INTO observations(day,region,symptom,level,phase,notes)
+               VALUES(?,2,4,?,'daily','private note')""",
+                (str(day), previous // 10 + int(rng.integers(-1, 2))),
+            )
+        previous = minutes
+
+
+def test_default_screen_ranked_tiers_and_manual_limits():
+    end = date.today() - DAY
+    with db.connect() as c:
+        recorded_example(c, end)
+    data = client.get(url).json()
+    assert data["start"] == str(end - 83 * DAY) and data["recentFrom"] == str(
+        end - 41 * DAY
+    )
+    assert data["end"] == str(end)
+    assert data["supported"] and data["emerging"] and data["observations"]
+    assert data["recordedDays"] == 84 and "private note" not in str(data)
+    assert set(data["supported"]).isdisjoint(data["emerging"])
+    for key, status in [("supported", "consistent"), ("emerging", "exploratory")]:
+        for i in data[key]:
+            q = data["questions"][i]
+            assert q["status"] == status and q["family"] == len(data["questions"])
+            assert bool(q["cautions"]) == (status == "exploratory")
+            assert q["interval"][0] * q["interval"][1] > 0
+            assert sum(q["halfCounts"]) == q["n"]
+            detail = client.get(
+                f"{url}/questions/{i}?revision={data['revision']}"
+            ).json()
+            assert detail["start"] == data["start"] and detail["effect"] == q["effect"]
+    selected = data["questions"][data["supported"][0]]
+    manual = client.post(url + "/explore", json=selected["query"]).json()
+    assert (
+        manual["status"] == "exploratory" and manual["family"] == 1 and manual["manual"]
+    )
+    assert (
+        manual["effect"] == selected["effect"]
+        and manual["recentFrom"] == data["recentFrom"]
+    )
+
+
+def test_observations_without_associations_and_no_history_leakage():
+    anchor = date(2025, 2, 14)
+    with db.connect() as c:
+        for i in (-1, 0, 1, 2, 41, 42, 43, 83, 84):
+            metrics = {"hrv": 42, "sleep": 3600 * (7 if i < 42 else 8)}
+            if i < 43:
+                metrics["resting"] = 60
+            c.execute(
+                "INSERT INTO days VALUES(?,?)",
+                (str(anchor + i * DAY), db.encode(metrics)),
+            )
+    data = client.get(url + "?end=" + str(anchor + 83 * DAY)).json()
+    assert not data["emerging"] and not data["supported"]
+    assert data["recordedDays"] == 7
+    sleep, hrv = data["observations"]
+    assert (sleep["previous"], sleep["current"], sleep["delta"]) == (7, 8, 1)
+    assert (sleep["before"], sleep["after"]) == (4, 3)
+    assert hrv["delta"] == 0 and hrv["key"] == "hrv"
+    assert all("effect" not in o for o in data["observations"])
+
+
+def test_one_sided_data_cannot_pass_even_with_many_observations():
+    start = date(2025, 1, 1)
+    snap = Snapshot(start, start + 167 * DAY)
+    rng = np.random.default_rng(2)
+    for i in range(84):
+        x = rng.uniform(6, 9)
+        snap.daily[start + i * DAY] = {"sleep": x, "hrv": x * 10 + rng.normal()}
+    report = evaluate(
+        snap,
+        Query(x="sleep", y="hrv"),
+        Settings(coverage=50),
+        topic="recovery",
+        family=20,
+    )
+    assert report["halfCounts"] == [84, 0] and report["halves"][1] is None
+    assert report["status"] == "insufficient"
+    assert "tended" not in report["title"]
+
+
+def test_uneven_calendar_coverage_is_exploratory():
+    start = date(2025, 1, 1)
+    snap = Snapshot(start, start + 167 * DAY)
+    rng = np.random.default_rng(8)
+    for i in [*range(0, 84, 5), *range(84, 168)]:
+        x = rng.uniform(6, 9)
+        snap.daily[start + i * DAY] = {"sleep": x, "hrv": x * 10 + rng.normal()}
+    report = evaluate(
+        snap, Query(x="sleep", y="hrv"), Settings(), topic="recovery", family=20
+    )
+    assert report["halfCounts"] == [17, 84]
+    assert report["status"] == "exploratory"
+    assert any("quarter" in reason for reason in report["cautions"])
+
+
+def test_observed_pace_needs_five_distinct_dates_per_window_under_one_condition():
+    start = date(2025, 1, 1)
+    snap = Snapshot(start, start + 83 * DAY)
+    for i in [*range(5), *range(42, 47)]:
+        day = start + i * DAY
+        when = datetime.combine(day, datetime.min.time())
+        for j in range(2):
+            condition = "25 m pool" if i != 46 or j else "50 m pool"
+            result = {("swim", condition): 110 if i < 42 else 105} if j == 0 else {}
+            snap.sessions[day].append(
+                Session(
+                    str(j), when, "swimming", 600, None, {}, (), set(), False, result
+                )
+            )
+    (volume,) = observations(snap, ["swimming"])
+    assert volume["key"] == "minutes" and volume["current"] == 20
+    last = snap.sessions[start + 46 * DAY]
+    last[1].results[("swim", "25 m pool")] = 105
+    pace, volume = observations(snap, ["swimming"])
+    assert pace["before"] == pace["after"] == 5
+    assert pace["match"] == "25 m pool" and pace["delta"] == -5
+    last[0].duration = None
+    assert observations(snap, ["swimming"])[1]["after"] == 4
+
+
+def test_symptom_observations_keep_explicit_zero_and_ignore_unrated_dates():
+    with db.connect() as c:
+        for i in [1, 2, 3, 44, 45, 46]:
+            for level in [0, 2 if i > 42 else 0]:
+                c.execute(
+                    """INSERT INTO observations(day,region,symptom,level,phase,notes)
+                      VALUES(?,2,4,?,'daily','private note')""",
+                    (str(date.today() - i * DAY), level),
+                )
+    (rating,) = client.get(url).json()["observations"]
+    assert rating["topic"] == "symptoms"
+    assert rating["after"] == rating["before"] == 3
+    assert rating["previous"] == 2 and rating["current"] == 0 and rating["delta"] == -2

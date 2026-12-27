@@ -103,6 +103,7 @@ export function relativeToEarlier(b: Benchmark) {
   return b.current < low ? "below" : "above";
 }
 
+export const defaultWeeks = 12;
 export const ranges = [
   ["4", "4 weeks"],
   ["12", "12 weeks"],

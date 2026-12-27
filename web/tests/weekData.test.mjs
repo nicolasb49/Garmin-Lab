@@ -81,7 +81,7 @@ test("a Monday without activity distinguishes an observed rest day from a gap", 
   assert.equal(current.days, 1);
   assert.equal(previous.from, "2026-03-23");
   assert.equal(previous.to, previous.from);
-  assert.equal(weeks[6].to, "2026-03-29");
+  assert.equal(weeks.at(-2).to, "2026-03-29");
   assert.equal(change(current.time, previous.time), 0);
 });
 
@@ -131,10 +131,10 @@ test("the current week compares matching weekdays while the chart keeps full wee
     "2026-12-30",
   );
   assert.deepEqual(choices, ["2026-12-28", "2026-12-21"]);
-  assert.equal(weeks.length, 8);
-  assert.equal(weeks[0].from, "2026-11-09");
-  assert.equal(weeks[6].to, "2026-12-27");
-  assert.equal(weeks[6].bySport.running.distance.value, 5000);
+  assert.equal(weeks.length, 12);
+  assert.equal(weeks[0].from, "2026-10-12");
+  assert.equal(weeks.at(-2).to, "2026-12-27");
+  assert.equal(weeks.at(-2).bySport.running.distance.value, 5000);
   assert.equal(previous.to, "2026-12-23");
   assert.equal(current.to, "2026-12-30");
   assert.equal(current.rows.length, 3);

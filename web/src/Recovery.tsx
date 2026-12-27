@@ -10,6 +10,7 @@ import {
   num,
 } from "./model";
 import { BackToOverview, Blank } from "./components";
+import { defaultWeeks } from "./progress";
 import { Period } from "./Trends";
 import { type History, type Rehab } from "./monitoring";
 import { useRecovery } from "./useRecovery";
@@ -23,7 +24,7 @@ export function RecoveryHistory({
   days,
   activities,
 }: Pick<View, "days" | "activities">) {
-  const [weeks, setWeeks] = useState("daily"),
+  const [weeks, setWeeks] = useState(String(defaultWeeks)),
     [through, setThrough] = useState("");
   const [revision, refresh] = useState(0),
     [tracking, manage] = useState(false);

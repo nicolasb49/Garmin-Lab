@@ -7,9 +7,11 @@ from fastapi import APIRouter, HTTPException
 from fastapi import Query as Param
 
 from .. import db, priorities
+from ..review import DEFAULT_WEEKS
 from .catalog import Query, Settings, describe
 from .data import DAY, prepare
 from .engine import evaluate, screen, summarize
+from .observations import observations
 
 router = APIRouter(prefix="/api/insights")
 _lock = RLock()
@@ -46,17 +48,27 @@ def screened(data, settings):
 
 
 def period(data, stamp):
-    return {"start": data.start, "end": data.end, "revision": stamp, "method": "1.0"}
+    return {
+        "start": data.start,
+        "end": data.end,
+        "revision": stamp,
+        "method": "1.1",
+        "recentFrom": data.split,
+    }
 
 
 @router.get("")
-def overview(weeks: int = 52, end: date | None = None):
+def overview(weeks: int = DEFAULT_WEEKS, end: date | None = None):
     data, stamp, settings, goals = snapshot(end, weeks)
     focus = priorities.resolve(goals, settings.focus)
     order = priorities.topic_order(focus)
     return {
         **period(data, stamp),
         **summarize(screened(data, settings), order),
+        "observations": observations(data, order),
+        "recordedDays": sum(
+            bool(data.daily.get(d) or data.sessions.get(d)) for d in data.dates()
+        ),
         **describe(data),
         "settings": {**settings.model_dump(), "focus": focus},
         "topics": priorities.FOCUS,
@@ -69,7 +81,7 @@ def overview(weeks: int = 52, end: date | None = None):
 def question(
     index: int,
     revision: str = Param(min_length=1),
-    weeks: int = 52,
+    weeks: int = DEFAULT_WEEKS,
     end: date | None = None,
 ):
     data, stamp, settings, _ = snapshot(end, weeks)
@@ -84,7 +96,7 @@ def question(
 
 
 @router.post("/explore")
-def explore(query: Query, weeks: int = 52, end: date | None = None):
+def explore(query: Query, weeks: int = DEFAULT_WEEKS, end: date | None = None):
     data, stamp, settings, _ = snapshot(end, weeks)
     try:
         return {**period(data, stamp), **evaluate(data, query, settings)}

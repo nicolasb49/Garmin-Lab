@@ -52,7 +52,7 @@ export default function VolumeChart({
               stroke="#818b8f"
               strokeDasharray="3 4"
               label={{
-                value: "Last 28 days →",
+                value: "Recent window →",
                 position: "top",
                 fontSize: 10,
                 fill: "#576987",

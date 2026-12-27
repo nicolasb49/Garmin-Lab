@@ -43,7 +43,7 @@ def fit(x, y, controls, day):
     )
 
 
-def analyze(pairs, binary, settings, family=1, manual=False):
+def analyze(pairs, binary, settings, family=1, manual=False, *, split=None):
     """Use one high vs low contrast in native units. No direction claim on failed gates."""
     report = {
         "status": "insufficient",
@@ -132,8 +132,14 @@ def analyze(pairs, binary, settings, family=1, manual=False):
     radius = critical * error * shift
     if radius < 1e-9:
         return stop("Residual variation is too small to estimate uncertainty reliably.")
+    boundary = split.toordinal() if split else (day[0] + day[-1] + 1) // 2
+    earlier = int(np.searchsorted(day, boundary))
+    report["halfCounts"] = [earlier, len(rows) - earlier]
     halves = []
-    for part in (slice(None, len(rows) // 2), slice(len(rows) // 2, None)):
+    for part in (slice(None, earlier), slice(earlier, None)):
+        if len(x[part]) < 6:
+            halves.append(None)
+            continue
         if binary and min(np.count_nonzero(x[part] == g) for g in (0, 1)) < 3:
             halves.append(None)
             continue
@@ -160,18 +166,24 @@ def analyze(pairs, binary, settings, family=1, manual=False):
         return stop("The estimated difference is small relative to usual variation.")
     if not consistent:
         return stop(
-            "The earlier and later dates do not independently support the same direction."
+            "Both calendar windows need a usable estimate in the same direction."
         )
-    strong = (
-        not manual
-        and len(rows) >= 40
-        and report["weeks"] >= 12
-        and report["coverage"] >= 0.75
-        and impact * shift <= 0.25 * abs(effect)
-        and not report["omitted"]
-    )
+    cautions = []
+    if manual:
+        cautions.append("Repeated custom searches can reveal chance patterns.")
+    if len(rows) < 40 or report["weeks"] < 12:
+        cautions.append("Fewer than 40 paired dates or 12 observed weeks.")
+    if min(report["halfCounts"]) < 0.25 * len(rows):
+        cautions.append("One window contains less than a quarter of the paired dates.")
+    if report["coverage"] < 0.75:
+        cautions.append("Less than 75% of eligible dates have paired measurements.")
+    if impact * shift > 0.25 * abs(effect):
+        cautions.append("One date changes the estimate by more than a quarter.")
+    if report["omitted"]:
+        cautions.append("Some planned adjustments were unavailable or constant.")
     report.update(
-        status="consistent" if strong else "exploratory",
-        reason="Both chronological halves point in the same direction.",
+        status="exploratory" if cautions else "consistent",
+        cautions=cautions,
+        reason="Both calendar windows point in the same direction.",
     )
     return report, rows

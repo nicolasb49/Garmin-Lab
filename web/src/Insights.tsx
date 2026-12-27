@@ -13,6 +13,10 @@ import { TrackingOptions } from "./TrackingOptions";
 import { useLocalData } from "./useRecovery";
 import {
   initialQuery,
+  type Observation,
+  groupedQuestions,
+  observationChange,
+  observationValue,
   evidence,
   minLag,
   normalize,
@@ -24,6 +28,7 @@ import {
   type Result,
 } from "./insight";
 import { Difference, InsightDetail, type Sources } from "./InsightDetail";
+import { defaultWeeks } from "./progress";
 import "./insights.css";
 
 type Context = { data: Overview; range: string; source: Sources };
@@ -57,9 +62,11 @@ function Heading({ q }: { q: Question | Result }) {
   return (
     <div className="insight-intro">
       <div>
-        <span className={"evidence " + q.status}>{evidence[q.status]}</span>
+        {q.manual && (
+          <span className={"evidence " + q.status}>{evidence[q.status]}</span>
+        )}
         <span className="evidence-meta">
-          {q.topicLabel} · {q.timing} · {q.n} paired dates
+          {q.topicLabel} · {q.timing}
         </span>
         <h3>{q.title}</h3>
       </div>
@@ -68,37 +75,100 @@ function Heading({ q }: { q: Question | Result }) {
   );
 }
 
+function observation(row: Observation) {
+  const format = (v: number) => observationValue(row, v);
+  return (
+    <details key={row.key} className="observation">
+      <summary>
+        <span>
+          {row.key === "minutes" ? "Time per training day" : row.name}
+          {row.match && <small>{row.match}</small>}
+        </span>
+        <span>{format(row.previous)}</span>
+        <span>{format(row.current)}</span>
+        <span>{observationChange(row)}</span>
+      </summary>
+      <p>
+        {row.source}. {row.match && "First matching session per date. "}At least{" "}
+        {row.window} recorded days per window.
+      </p>
+      <p>
+        Earlier · {row.before} days · middle 50%{" "}
+        {row.earlierRange.map(format).join(" – ")}
+        <br />
+        Recent · {row.after} days · middle 50%{" "}
+        {row.recentRange.map(format).join(" – ")}
+      </p>
+    </details>
+  );
+}
+
+function Observations({ data }: { data: Overview }) {
+  const rows = data.observations;
+  const dates = (first: string, last: string) =>
+    dateText(first, {
+      day: "numeric",
+      month: "short",
+      year: first.slice(0, 4) !== last.slice(0, 4) ? "numeric" : undefined,
+    }) +
+    " – " +
+    dateText(last, { dateStyle: "medium" });
+  return (
+    <section className="panel recorded-observations">
+      <div className="section-title">
+        <h2>Observations</h2>
+        <span className="insight-windows">
+          <span>Earlier · {dates(data.start, plus(data.recentFrom, -1))}</span>
+          <span>Recent · {dates(data.recentFrom, data.end)}</span>
+        </span>
+      </div>
+      {rows.length ? (
+        <>
+          <div className="observation-head">
+            <span>Median on recorded days</span>
+            <span>Earlier</span>
+            <span>Recent</span>
+            <span>Change</span>
+          </div>
+          {rows.slice(0, 4).map(observation)}
+          {rows.length > 4 && (
+            <details>
+              <summary>More observations · {rows.length - 4}</summary>
+              {rows.slice(4).map(observation)}
+            </details>
+          )}
+        </>
+      ) : (
+        <p>
+          {data.recordedDays
+            ? `Data on ${data.recordedDays} ${data.recordedDays === 1 ? "day" : "days"}. No measure has enough comparable readings in both windows.`
+            : "No records in this period. Choose another end date or a longer period."}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function Findings(props: Context & Investigate) {
   const { data } = props;
   const [opened, show] = useState<number>();
-  const rest = data.questions
-    .filter((q) => !data.top.includes(q.index))
-    .sort(
-      (a, b) =>
-        Number(a.status === "insufficient") -
-          Number(b.status === "insufficient") ||
-        data.order.indexOf(a.topic) - data.order.indexOf(b.topic) ||
-        b.n - a.n,
-    );
-  function card(q: Question, compact = false) {
+  const { emerging, supported, withheld } = groupedQuestions(data);
+  function card(q: Question) {
     const active = opened === q.index;
     return (
-      <article
-        className={compact ? "checked-question" : "panel finding"}
-        key={q.index}
-      >
+      <article className="checked-question" key={q.index}>
         <button
           className="question-toggle"
           aria-expanded={active}
           onClick={() => show(active ? undefined : q.index)}
         >
-          {compact ? (
+          {q.status === "insufficient" ? (
             <div>
               <b>
                 {q.xName} and {q.yName}
               </b>
               <p>
-                {q.timing} · {q.n} paired dates · {evidence[q.status]}
+                {q.timing} · {q.n} paired dates
               </p>
             </div>
           ) : (
@@ -106,39 +176,67 @@ function Findings(props: Context & Investigate) {
           )}
           <ChevronDown size={18} />
         </button>
-        {active && (
-          <>
-            {compact && q.status !== "insufficient" && <Heading q={q} />}
-            <Loaded {...props} q={q} />
-          </>
-        )}
+        {active && <Loaded {...props} q={q} />}
       </article>
+    );
+  }
+  function section(
+    title: string,
+    items: Question[],
+    note: string,
+    empty: string,
+  ) {
+    return (
+      <section className="panel associations">
+        <h2>{title}</h2>
+        <p>{items.length ? note : empty}</p>
+        {items.slice(0, 3).map(card)}
+        {items.length > 3 && (
+          <details>
+            <summary>
+              More {title.toLowerCase()} · {items.length - 3}
+            </summary>
+            {items.slice(3).map(card)}
+          </details>
+        )}
+      </section>
     );
   }
   return (
     <div className="insight-stack">
-      {data.top.length ? (
-        data.top.map((i) => card(data.questions[i]))
-      ) : (
-        <section className="panel no-findings">
-          <h2>No supported findings in this period</h2>
-          <p>
-            Each question needs at least {data.settings.minimum} paired dates
-            across eight weeks and {data.settings.coverage}% coverage. Results
-            also need a clear direction across both halves of the period.
-          </p>
-          <p>
-            Open a question below to see which checks it passed, or choose a
-            longer period.
-          </p>
-        </section>
+      <Observations data={data} />
+      {section(
+        "Emerging patterns",
+        emerging,
+        "Tentative associations. Chance, gaps or unmeasured factors may explain them.",
+        "No tentative patterns to report in this period.",
+      )}
+      {section(
+        "Supported associations",
+        supported,
+        "Consistent across both windows after correction for multiple comparisons.",
+        "No relationship met the full evidence requirements in this period.",
       )}
       <details className="panel question-list">
-        <summary>
-          {data.top.length ? "Other questions checked" : "Questions checked"} ·{" "}
-          {rest.length}
-        </summary>
-        {rest.map((q) => card(q, true))}
+        <summary>Evidence checks · {data.questions.length} questions</summary>
+        <p>
+          Each comparison needs at least {data.settings.minimum} paired dates
+          across eight weeks and {data.settings.coverage}% coverage. Both
+          windows must agree in direction. Automatic intervals account for all
+          planned questions, including those with missing data.
+        </p>
+        <p>
+          Support also requires 40 dates across 12 weeks, 75% coverage, at least
+          a quarter of dates in each window, all planned adjustments and no
+          single date changing the estimate by more than 25%. Manual searches
+          always remain exploratory.
+        </p>
+        {withheld.length > 0 && (
+          <>
+            <h3>Insufficient evidence · {withheld.length}</h3>
+            {withheld.map(card)}
+          </>
+        )}
       </details>
     </div>
   );
@@ -469,7 +567,7 @@ export default function Insights({
   inspecting: boolean;
 }) {
   const yesterday = plus(today(), -1);
-  const [weeks, period] = useState(52),
+  const [weeks, period] = useState(defaultWeeks),
     [through, end] = useState(""),
     [version, reload] = useState(0),
     [input, update] = useState<Query>();
@@ -498,16 +596,21 @@ export default function Insights({
       <div className="pagehead">
         <div>
           <h1>Insights</h1>
-          <p className="season-goal">
-            {data?.goals[0]
-              ? "Season focus · " + data.goals[0]
-              : "Personal observations across training, recovery and symptoms"}
-          </p>
+          <p>Associations in your log cannot establish cause and effect.</p>
         </div>
         <div className="review-range">
-          <a className="link" href={"#timeline?end=" + (through || yesterday)}>
-            Open timeline <ArrowRight />
-          </a>
+          {data && (
+            <a
+              className="link"
+              href={
+                weeks > 104
+                  ? "#timeline?end=" + data.end
+                  : `#timeline?previous=${data.start}&from=${data.recentFrom}&end=${data.end}`
+              }
+            >
+              Open timeline <ArrowRight />
+            </a>
+          )}
           <label>
             Period
             <select
@@ -564,22 +667,8 @@ export default function Insights({
           ) : selected === "settings" ? (
             <Preferences data={data} refresh={refresh} />
           ) : (
-            <>
-              <div className="section-title">
-                <h2>Personal findings</h2>
-                <span>
-                  {data.questions.length} questions checked ·{" "}
-                  {dateText(data.start, { dateStyle: "medium" })} –{" "}
-                  {dateText(data.end, { dateStyle: "medium" })}
-                </span>
-              </div>
-              <Findings {...context} explore={explore} />
-            </>
+            <Findings {...context} explore={explore} />
           )}
-          <p className="insight-note">
-            These observations cannot establish cause and effect. Unmeasured
-            factors and gaps in the log can influence the results.
-          </p>
         </div>
       ) : (
         <p role="status">Matching local observations…</p>

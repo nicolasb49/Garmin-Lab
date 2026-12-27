@@ -46,13 +46,13 @@ def test_no_query_injection_or_made_up_dates():
 
 def test_evidence_keeps_only_relevant_fields_and_ids():
     with db.connect() as c:
-        for i in range(56):
+        for i in range(84):
             d = str(date.today() - timedelta(days=i + 1))
             c.execute(
                 "INSERT INTO days VALUES (?,?)",
                 (
                     d,
-                    db.encode({"sleep": 25200 if i < 28 else 21600, "notes": "secret"}),
+                    db.encode({"sleep": 25200 if i < 42 else 21600, "notes": "secret"}),
                 ),
             )
             if i >= 3:
@@ -111,3 +111,13 @@ def test_timeline_explanations_only_include_selected_rows():
     assert [f["title"] for f in data["facts"]] == ["Sleep", "Rehab"]
     assert "1 logged" in data["facts"][1]["text"]
     assert "privatenote" not in db.encode(data)
+
+
+def test_default_periods_match_insights_and_keep_weekly_summary_separate():
+    comparison = Focus(topic="performance")
+    insights = Focus(topic="insight")
+    weekly = Focus(topic="weekly")
+    assert comparison.previous == insights.start == insights.end - timedelta(days=83)
+    assert comparison.start == comparison.end - timedelta(days=41)
+    assert weekly.start == weekly.end - timedelta(days=6)
+    assert weekly.previous == weekly.end - timedelta(days=13)

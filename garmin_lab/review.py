@@ -3,6 +3,7 @@
 from datetime import date, timedelta
 from statistics import mean, median
 
+DEFAULT_WEEKS = 12
 SPORTS = ("swimming", "cycling", "running", "strength")
 RECOVERY = ("sleep", "hrv", "resting")
 
@@ -35,7 +36,7 @@ def periods(end, weeks):
     return recent - half, recent
 
 
-def review(sessions, days, end, weeks=8):
+def review(sessions, days, end, weeks=DEFAULT_WEEKS):
     previous, start = periods(end, weeks)
     return compare_periods(sessions, days, previous, start, end)
 

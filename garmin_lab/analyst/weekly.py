@@ -11,6 +11,7 @@ from .. import db
 from ..moments import DAY, SPORTS, link, performance
 from ..planning import Input
 from ..progress import period_progress
+from ..review import DEFAULT_WEEKS, periods
 from ..trends import representative
 from .evidence import Focus, effort, fact, report
 from .runtime import interpret, preferences
@@ -26,22 +27,21 @@ def completed(today):
 def weekly_data(conn, end):
     q = Focus(topic="weekly", start=end - 6 * DAY, end=end)
     result = report(conn, q)
-    # A weekly change in time and a four-week change in performance have
+    # A weekly change in time and a six-week change in performance have
     # different evidence requirements. Label and link their windows separately.
     days = [
         {"day": r["day"], **json.loads(r["metrics"])}
         for r in conn.execute("SELECT day,metrics FROM days")
     ]
-    recent = end - 27 * DAY
-    previous = end - 55 * DAY
-    periods = period_progress(conn, days, previous, recent, end, SPORTS)
-    for sport, groups in periods["sports"].items():
+    previous, recent = periods(end, DEFAULT_WEEKS)
+    comparison = period_progress(conn, days, previous, recent, end, SPORTS)
+    for sport, groups in comparison["sports"].items():
         g = representative(groups)
         if not g:
             continue
         result["facts"].append(
             fact(
-                f"{sport.title()} · last four weeks vs preceding four",
+                f"{sport.title()} · last six weeks vs preceding six",
                 performance(g),
                 link(
                     sport,
@@ -53,7 +53,7 @@ def weekly_data(conn, end):
                     "sport",
                 ),
                 [i for p in g["series"] for i in p["ids"]],
-                **effort(g, sport, "four_weeks"),
+                **effort(g, sport, "six_weeks"),
             )
         )
     races = conn.execute(
@@ -108,7 +108,7 @@ def build(end, *, automatic=False):
             data = weekly_data(conn, end)
         summary = interpret(
             data,
-            "Review the completed week against the preceding week. Include training time, the season priority and one relevant performance or recovery comparison. Respect the separate four-week comparisons.",
+            "Review the completed week against the preceding week. Include training time, the season priority and one relevant performance or recovery comparison. Respect the separate six-week comparisons.",
             prefs,
         )
         summary["created"] = db.now()
