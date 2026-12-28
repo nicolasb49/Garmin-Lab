@@ -21,9 +21,10 @@ from .cycling import ftp_estimates
 from .garmin import ROOT
 from .insights.router import router as insights_router
 from .metrics import calculate, rows_for, weekly
+from .overview import overview
 from .planning import Plan, Profile, analysis_profile
 from .progress import period_progress, progress, records_for_sport
-from .review import DEFAULT_WEEKS, periods, review
+from .review import DEFAULT_WEEKS, last_completed_day, periods, review
 from .swim_progress import swimming_progress
 from .sync import Sync
 
@@ -151,6 +152,13 @@ def log():
         }
 
 
+@app.get("/api/overview")
+def dashboard():
+    with db.connect() as conn:
+        conn.execute("BEGIN")
+        return overview(conn, days(conn), date.today())
+
+
 @app.get("/api/progress")
 def training_progress(
     weeks: Literal["4", "12", "26", "52", "104"] = "12", end: date | None = None
@@ -159,14 +167,24 @@ def training_progress(
         raise HTTPException(422, "Choose a date through today")
     with db.connect() as conn:
         conn.execute("BEGIN")
-        return progress(conn, days(conn), end or date.today(), int(weeks))
+        today = date.today()
+        return progress(
+            conn,
+            days(conn),
+            end or last_completed_day(today),
+            int(weeks),
+            records_end=end or today,
+        )
 
 
 @app.get("/api/progress/swimming")
 def swimming_development(weeks: Literal["4", "12", "26", "52", "104"] = "12"):
     with db.connect() as conn:
         conn.execute("BEGIN")
-        return swimming_progress(conn, days(conn), date.today(), int(weeks))
+        today = date.today()
+        return swimming_progress(
+            conn, days(conn), last_completed_day(today), int(weeks), records_end=today
+        )
 
 
 @app.get("/api/progress/records")
@@ -179,11 +197,12 @@ def benchmark_records(sport: Literal["running", "cycling", "swimming", "strength
 def timeline_events(
     weeks: Literal["4", "12", "26", "52", "104"] = "12", end: date | None = None
 ):
-    last = end or date.today()
+    last = end or last_completed_day()
     if last > date.today() or last.year < 1990:
         raise HTTPException(422, "Choose a date through today")
     start = last - timedelta(weeks=int(weeks)) + timedelta(days=1)
-    last = min(last, date.today() - timedelta(days=1))
+    # Events always describe completed days, even in a range through today.
+    last = min(last, last_completed_day())
     with db.connect() as conn:
         conn.execute("BEGIN")
         return moments.discover(conn, days(conn), start, last)
@@ -211,7 +230,7 @@ def timeline(
 
 @app.get("/api/review")
 def training_review(end: date | None = None):
-    last = date.today() - timedelta(days=1)
+    last = last_completed_day()
     if end and (end > last or end.year < 1990):
         raise HTTPException(422, "Choose a completed date from 1990 onwards")
     with db.connect() as conn:
@@ -232,10 +251,11 @@ def comparisons(
     match_temperature: bool = False,
 ):
     today = date.today()
-    start, split = periods(today, int(weeks))
+    end = last_completed_day(today)
+    start, split = periods(end, int(weeks))
     with db.connect() as conn:
         result = compare(
-            selected_sessions(conn, sport, start, today),
+            selected_sessions(conn, sport, start, end),
             mode == "efficiency",
             match_temperature,
             split=str(split),

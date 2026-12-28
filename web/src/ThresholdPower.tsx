@@ -147,7 +147,7 @@ export function ThresholdPower({ view, data }: { view: View; data: Progress }) {
       </div>
       <div className="volume-summary">
         <strong>{watts(ftpEstimate)}</strong>
-        <span>Current · {windowDays}-day best</span>
+        <span>Estimated · 95% of {windowDays}-day best</span>
         {source && (
           <button className="link" onClick={() => open([source])}>
             {num(source.power20, " W", 1)} for 20 min · {fullDate(source.start)}{" "}
@@ -155,7 +155,11 @@ export function ThresholdPower({ view, data }: { view: View; data: Progress }) {
           </button>
         )}
       </div>
-      {!source && (
+      {source ? (
+        <small>
+          Based on recorded rides. An easy 20 minutes understates threshold.
+        </small>
+      ) : (
         <p>No complete 20-minute power effort in the last {windowDays} days.</p>
       )}
       {points.length >= 2 && <EstimateChart points={points} open={open} />}

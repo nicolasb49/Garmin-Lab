@@ -97,12 +97,12 @@ def test_repeated_intervals_cannot_meet_continuous_goal():
 
 def test_exact_records_exclusions_and_goal():
     with db.connect() as c:
-        swim(c, 1, 28, [[20] * 4])
+        swim(c, 1, 29, [[20] * 4])
         swim(c, 2, 27, [[25] * 4, [25] * 40])
-        swim(c, 3, 1, [[12] * 4, [22] * 44])
+        swim(c, 3, 2, [[12] * 4, [22] * 44])
         c.execute("""INSERT INTO journals VALUES('3-0','{"skipSwimPace":[0,68]}')""")
-        swim(c, 4, 0, [[20] * 48], gap=True)
-        swim(c, 5, 0, [[20] * 52], stroke="drill")
+        swim(c, 4, 1, [[20] * 48], gap=True)
+        swim(c, 5, 1, [[20] * 52], stroke="drill")
         swim(c, 6, -1, [[10] * 56])
     data = client.get(url).json()
     assert data["longest"]["value"] == 1100
@@ -118,7 +118,7 @@ def test_exact_records_exclusions_and_goal():
 @pytest.mark.parametrize("strokes", [None, 0])
 def test_missing_strokes_short_set_and_long_rest(strokes):
     with db.connect() as c:
-        swim(c, 1, 0, [[24, 24], [25] * 32], rest=180, strokes=strokes)
+        swim(c, 1, 1, [[24, 24], [25] * 32], rest=180, strokes=strokes)
     data = client.get(url).json()
     (g,) = data["intervals"]
     assert g["distance"] == 50 and g["technique"] == {} and g["efficiency"] == []
@@ -129,11 +129,11 @@ def test_missing_strokes_short_set_and_long_rest(strokes):
 def test_robust_daily_medians_and_pool_matching():
     with db.connect() as c:
         for i in range(5):
-            swim(c, i + 1, 14 + i, [[26] * 4], strokes=17)
-            swim(c, i + 6, i, [[25] * 4])
-        swim(c, 11, 0, [[50] * 2], pool=50)
-        swim(c, 12, 0, [[12] * 4], stroke="breaststroke")
-        swim(c, 13, 0, [[35] * 4], strokes=20)
+            swim(c, i + 1, 15 + i, [[26] * 4], strokes=17)
+            swim(c, i + 6, i + 1, [[25] * 4])
+        swim(c, 11, 1, [[50] * 2], pool=50)
+        swim(c, 12, 1, [[12] * 4], stroke="breaststroke")
+        swim(c, 13, 1, [[35] * 4], strokes=20)
     data = client.get(url).json()
     assert len(data["intervals"]) == 3
     g = data["intervals"][0]
@@ -154,7 +154,7 @@ def test_fade_omits_middle_and_requires_two_lengths_each_side():
 def test_swim_chart_agrees_with_shared_trends_and_week_coverage():
     with db.connect() as c:
         for i in range(10):
-            swim(c, i + 1, i * 3, [[25 + i] * 4, [25] * 8])
+            swim(c, i + 1, i * 3 + 1, [[25 + i] * 4, [25] * 8])
     data = client.get(url).json()
     shared = client.get("/api/progress?weeks=4").json()
     assert data["weeks"] == shared["weeks"]
@@ -177,3 +177,28 @@ def test_no_pool_evidence_still_allows_measured_session_distance():
     assert data["sessionDistance"]["current"] == 1000
     assert data["longest"] is data["restRatio"] is None
     assert data["intervals"] == data["endurance"] == []
+
+
+def test_today_counts_for_records_and_longest_but_not_comparisons():
+    with db.connect() as c:
+        swim(c, 1, 1, [[25] * 4])
+        swim(c, 2, 0, [[20] * 4, [25] * 8])
+        swim(c, 3, -1, [[10] * 12])
+    data = client.get(url).json()
+    assert data["current"]["to"] == str(date.today() - timedelta(days=1))
+    assert data["current"]["sessions"] == 1
+    assert data["longest"]["value"] == 200 and data["longest"]["id"] == "2-0"
+    assert {r["id"] for r in data["records"]} == {"2-0"}
+    assert data["endurance"][0]["current"] == 100
+    assert data["intervals"][0]["current"] == 100
+    records = client.get("/api/progress/records?sport=swimming").json()
+    assert {r["id"] for r in records} == {"2-0"}
+    sports = client.get("/api/overview").json()["performance"]
+    swim_status = next(s for s in sports if s["sport"] == "swimming")
+    assert swim_status["sessions"] == 1 and swim_status["last"] == str(date.today())
+    assert swim_status["longest"] == {
+        "id": "2-0",
+        "value": 200,
+        "day": str(date.today()),
+    }
+    assert swim_status["highlight"]["current"] == 100

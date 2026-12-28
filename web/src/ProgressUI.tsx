@@ -1,5 +1,5 @@
 import { type ReactNode, useMemo, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, Minus, Info } from "lucide-react";
+import { Info } from "lucide-react";
 import {
   clock,
   dateText,
@@ -12,10 +12,10 @@ import {
 } from "./model";
 import {
   type Benchmark,
+  type Highlight,
   type Progress,
   type RangeProps,
   type VolumeKey,
-  direction,
   missingReason,
   paceUnit,
   ranges,
@@ -38,16 +38,21 @@ export function ProgressRange({ weeks, change }: RangeProps) {
     </div>
   );
 }
+// Periods end with the last completed day, as in the API.
+export function completedDay() {
+  return plus(today(), -1);
+}
 export function rangeLabel(weeks: string) {
-  const first = plus(today(), 1 - Number(weeks) * 7);
+  const last = completedDay();
+  const first = plus(last, 1 - Number(weeks) * 7);
   return (
     dateText(first, {
       day: "numeric",
       month: "short",
-      year: first.slice(0, 4) !== today().slice(0, 4) ? "numeric" : undefined,
+      year: first.slice(0, 4) !== last.slice(0, 4) ? "numeric" : undefined,
     }) +
     " – " +
-    dateText(today(), { day: "numeric", month: "short", year: "numeric" })
+    dateText(last, { day: "numeric", month: "short", year: "numeric" })
   );
 }
 
@@ -111,7 +116,16 @@ export function volumeValue(v: number | null, k: VolumeKey, short = false) {
   return formatValue(v, k, short);
 }
 
-export function changeLabel(b: Benchmark) {
+export function matchingDays(b: Pick<Highlight, "before" | "after">) {
+  return b.before + " earlier · " + b.after + " recent matching days";
+}
+
+// A small difference must not round to zero and read as unchanged.
+export function difference(size: number, unit: string) {
+  return formatValue(size, unit).replace(/^0(?= |$)/, "<0.1");
+}
+
+export function changeLabel(b: Highlight) {
   if (b.delta == null) return missingReason(b);
   if (b.unit === "swim")
     return clock(b.previous) + " → " + formatValue(b.current, b.unit);
@@ -123,29 +137,19 @@ export function changeLabel(b: Benchmark) {
       " s " +
       (b.delta < 0 ? "faster" : "slower")
     );
-  return (b.delta > 0 ? "+" : "−") + formatValue(size, b.unit);
+  return (b.delta > 0 ? "+" : "−") + difference(size, b.unit);
 }
-export function ChangeLabel({ item }: { item: Benchmark }) {
-  const dir = direction(item);
-  const Icon =
-    dir === "better"
-      ? ArrowUpRight
-      : dir === "worse"
-        ? ArrowDownRight
-        : dir === "steady"
-          ? Minus
-          : undefined;
+export function ChangeLabel({ item }: { item: Highlight }) {
   return (
-    <span className={"progress-change " + dir}>
-      {Icon && <Icon size={15} />}{" "}
-      {dir === "steady" && item.delta !== 0
-        ? "Stable · <1%"
-        : changeLabel(item)}
+    <span
+      className={"progress-change" + (item.delta == null ? " unknown" : "")}
+    >
+      {changeLabel(item)}
     </span>
   );
 }
 
-export function description(b: Benchmark, sport: string) {
+export function description(b: Highlight, sport: string) {
   if (sport === "strength") return b.event + " · " + b.condition;
   if (b.metric === "efficiency" && sport !== "swimming")
     return (sport === "running" ? "Pace" : "Power") + " at " + b.event;
@@ -162,10 +166,10 @@ export function ComparisonNote({ data }: { data: Progress }) {
       </summary>
       <p>
         {dateText(data.previous.from)} – {dateText(data.previous.to)} compared
-        with {dateText(data.current.from)} – {dateText(data.current.to)},
-        including today so far. The two halves each cover{" "}
-        {data.weeks.length / 2} weeks. Changes in training totals require data
-        on every day and complete measurements.
+        with {dateText(data.current.from)} – {dateText(data.current.to)}.
+        Periods end with the last completed day, so today’s session appears in
+        them tomorrow. Each covers {data.weeks.length / 2} weeks. Changes in
+        training totals require data on every day and complete measurements.
       </p>
       <p>
         Performance compares timed segments, power or strength. Efficiency
@@ -175,14 +179,13 @@ export function ComparisonNote({ data }: { data: Progress }) {
       </p>
       <p>
         Each matching day counts once. We compare the two medians after at least
-        three matching days per half, or five for swim pace. Changes under 1%
-        are labelled stable for rated efforts.
+        three matching days per period, or five for swim pace. Differences are
+        not rated as better or worse. Unchanged means exactly equal.
       </p>
       <p>
-        Swim pace is shown without a performance rating. Even at similar stroke
-        counts, training goals and equipment can vary. The pace line tracks the
-        median of five matching days. The typical range covers the middle 50% of
-        daily paces in the recent half.
+        The middle-half range covers the middle 50% of daily values in a period.
+        It is descriptive, not a confidence interval. Even at similar stroke
+        counts, swim training goals and equipment can vary.
       </p>
       <p>
         Training priorities set the order of sports. Among eligible comparisons
@@ -218,29 +221,18 @@ export function Guidance({ item, sport }: { item: Benchmark; sport: string }) {
       b.metric === "endurance"
         ? "This tracks the longest distance logged each day. Compare similar efforts to assess performance."
         : "Reps, sets and volume describe work done. Use weight at fixed reps to compare strength.";
-  } else if (direction(b) === "worse") {
-    text =
-      sport === "strength"
-        ? "Check whether the latest sets were warm-ups or easier sets. Compare reps in reserve and range of motion before judging a drop in strength."
-        : b.metric === "efficiency"
-          ? "Output fell in the same heart rate band. Check drift in longer sessions and compare similar temperatures in the effort details."
-          : "Check the heart rate behind both periods’ best segments. A lower effort can explain a slower time or lower power.";
-  } else if (direction(b) === "steady") {
-    text =
-      sport === "strength"
-        ? "This measure stayed within 1%. Check how many working sets and total reps you completed over the same period."
-        : "This measure stayed within 1%. Check the longest distances and training time for changes in endurance work.";
-  } else if (b.metric === "efficiency") {
-    text =
-      "These steady five-minute blocks share a heart rate band. Check the first and second halves of longer efforts for drift.";
   } else if (sport === "strength") {
     text =
-      b.metric === "estimated"
-        ? "Estimates use hard sets of 2–10 reps. Compare the same movement and effort."
-        : "Check the working sets for similar effort and range of motion.";
+      (b.metric === "estimated"
+        ? "Estimates use hard sets of 2–10 reps. "
+        : "") +
+      "Reps in reserve, range of motion, warm-up sets and fatigue can explain a difference.";
+  } else if (b.metric === "efficiency") {
+    text =
+      "These steady five-minute blocks share a heart rate band. Temperature, fatigue, terrain and drift in longer efforts can explain a difference.";
   } else {
     text =
-      "These are best recorded segments. Use a similar heart rate to check whether the effort also changed.";
+      "These compare best recorded segments. Check the heart rate behind them: intent, temperature, fatigue or terrain can explain a difference.";
   }
   return <p className="guidance">{text}</p>;
 }

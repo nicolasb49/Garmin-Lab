@@ -217,3 +217,25 @@ def test_archive_settings_and_chart_fallback():
         evidence(Focus(topic="recovery", end=END))["facts"][0]["reading"]["kind"]
         == "recovery"
     )
+
+
+def test_analyst_distinguishes_small_changes_from_exact_equality():
+    row = fact(
+        "Matched pace",
+        "",
+        "#timeline",
+        kind="effort",
+        phase="comparison",
+        sport="running",
+        unit="pace",
+        metric="pace",
+        previous=300,
+        current=299.98,
+        before=5,
+        after=4,
+    )
+    text = render(row, {}, False, True)
+    assert "<0.1 s/km faster" in text and "both round to 5:00/km" in text
+    assert "5 earlier and 4 recent" in text
+    row["reading"]["current"] = 300
+    assert "unchanged" in render(row, {}, False, True)

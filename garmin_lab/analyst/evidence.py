@@ -26,7 +26,7 @@ from ..moments import (
 )
 from ..planning import Input
 from ..progress import period_progress
-from ..review import DEFAULT_WEEKS, compare_periods
+from ..review import DEFAULT_WEEKS, compare_periods, last_completed_day
 from ..trends import representative
 
 router = APIRouter(prefix="/api/analyst")
@@ -81,7 +81,7 @@ def default_days(topic):
 class Focus(Input):
     topic: Topic = "overview"
     sport: Sport = ""
-    end: date = Field(default_factory=lambda: date.today() - DAY)
+    end: date = Field(default_factory=last_completed_day)
     start: date | None = None
     previous: date | None = None
     benchmark: tuple[str, str, str, str] | None = None
@@ -659,11 +659,11 @@ def collect(conn, q):
             )
         )
         highlighted = []
-        if q.event.startswith("Return to ") and q.end < date.today():
+        if q.event.startswith("Return to "):
             highlighted = list(comeback(conn, days, q))
             if highlighted:
                 primary = [r for r in primary if r["reading"]["kind"] != "effort"]
-        elif q.event and q.end < date.today():
+        elif q.event:
             for e in discover(conn, days, q.start, q.end):
                 if (
                     e["title"] == q.event

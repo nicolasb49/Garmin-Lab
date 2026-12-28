@@ -198,7 +198,7 @@ const details: Record<string, (a: Activity) => string> = {
       ? "—"
       : num(a.cssPct, "%") + " of " + clock(a.cssReference) + " /100 m",
   "HR coverage": (a) => duration(a.hrSeconds),
-  "Zone load · calculated": (a) => num(a.load, " AU"),
+  "HR zone load · calculated": (a) => num(a.load, " AU"),
   "Garmin load · estimated": (a) => num(a.garminLoad),
   "Training effect · estimated": (a) => num(a.trainingEffect, "", 1),
   "VO₂ max · estimated": (a) => num(a.vo2, "", 1),
@@ -363,7 +363,7 @@ export function Details({
           <summary>More measurements</summary>
           {more}
           <small>
-            Garmin and FIT summaries. Pace, speed, threshold ratios and zone
+            Garmin and FIT summaries. Pace, speed, threshold ratios and HR zone
             load are calculated locally.
           </small>
         </details>

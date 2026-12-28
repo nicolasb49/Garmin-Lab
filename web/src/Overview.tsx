@@ -1,177 +1,101 @@
-import { WeeklyOverview } from "./WeeklySummary";
-import { useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import {
-  ArrowRight,
-  ChevronRight,
-  Plus,
   Activity,
-  Moon,
-  HeartPulse,
+  ArrowRight,
+  CalendarCheck,
   ChartNoAxesCombined,
+  ChevronRight,
+  HeartPulse,
+  Moon,
 } from "lucide-react";
 import {
   type View,
   type Status,
-  dateText,
-  sports,
   color,
-  label,
-  create,
+  dateText,
   duration,
+  label,
+  monday,
   num,
-  clock,
+  sum,
+  today,
 } from "./model";
-import { Sport } from "./components";
-import { QuickCheckIn } from "./RecoveryForms";
-import { BenchmarkSpark, Spark, TrainingVolume } from "./ProgressCharts";
+import { Blank, Sport } from "./components";
+import { DailyEditor } from "./RecoveryForms";
+import { Spark, TrainingVolume } from "./ProgressCharts";
 import {
   ChangeLabel,
   ComparisonNote,
   description,
-  formatValue,
+  matchingDays,
   ProgressData,
   ProgressRange,
   rangeLabel,
-  changeLabel,
 } from "./ProgressUI";
 import {
-  type Progress,
-  type RangeProps,
-  direction,
-  orderedSports,
-  featuredSport,
-  primary,
-  weeklyReadings,
-} from "./progress";
+  type OverviewData,
+  type SportStatus,
+  symptomSummary,
+  trainingSummary,
+} from "./overviewData";
+import { type Progress, type RangeProps, weeklyReadings } from "./progress";
+import { goal, metres } from "./swimData";
+import { useLocalData } from "./useRecovery";
+import { WeeklyOverview } from "./WeeklySummary";
+import "./overview.css";
 
 const readings = [
   ["sleep", "Sleep", Moon, "#7963bd", ""],
-  ["hrv", "Night HRV", Activity, "#2174db", " ms"],
+  ["hrv", "Overnight HRV", Activity, "#2174db", " ms"],
   ["resting", "Resting HR", HeartPulse, "#cf596c", " bpm"],
 ] as const;
+type ReadingKey = (typeof readings)[number][0];
+const reading = (key: ReadingKey, unit: string, v?: number | null) =>
+  key === "sleep" ? duration(v) : num(v, unit, 1);
+const when = (day: string) => (day === today() ? "Today" : dateText(day));
+const signed = (seconds: number) =>
+  Math.abs(seconds) < 60
+    ? "Same"
+    : (seconds > 0 ? "+" : "−") + duration(Math.abs(seconds));
 
-function RecoverySummary({
-  data,
-  days,
-  refresh,
-}: {
-  refresh: () => void;
-  data: Progress;
-  days: View["days"];
-}) {
-  return (
-    <section className="panel recovery-summary">
-      <div className="section-title">
-        <h2>Recovery</h2>
-        <a className="link" href="#recovery">
-          View trends <ArrowRight />
-        </a>
-      </div>
-      <p>Last {data.weeks.length / 2} weeks · matched daily averages</p>
-      <div className="recovery-rows">
-        {readings.map(([key, name, Icon, ink, unit]) => {
-          const { current, previous, pairs, delta } = data.recovery[key];
-          const fmt = (v: number | null) =>
-            key === "sleep" ? duration(v) : num(v, unit, 1);
-          return (
-            <div
-              key={key}
-              title={
-                pairs + " paired days · " + fmt(previous) + " → " + fmt(current)
-              }
-            >
-              <span>
-                <Icon color={ink} size={17} />
-                {name}
-              </span>
-              <Spark values={weeklyReadings(days, data.weeks, key)} ink={ink} />
-              <strong>{fmt(current)}</strong>
-              <small>
-                {delta == null
-                  ? pairs
-                    ? "Few pairs"
-                    : "No pairs"
-                  : delta === 0
-                    ? "Same"
-                    : (delta > 0 ? "+" : "−") + fmt(Math.abs(delta))}
-              </small>
-            </div>
-          );
-        })}
-      </div>
-      <QuickCheckIn refresh={refresh} />
-    </section>
-  );
-}
-
-const need: Record<string, string> = {
-  swimming: "Pool lengths with stroke and distance",
-  running: "Continuous running or steady HR data",
-  cycling: "Recorded power over five minutes",
-  strength: "Named exercises with sets and reps",
-};
-
-function RecoveryFocus({ data }: { data: Progress }) {
-  const { ratedDays, zeroDays, rehab, checkIns } = data.tracking!;
-  const area = data.priorities[0].area;
-  const symptoms = area !== "recovery";
-  const metric = readings
-    .filter(([key]) => data.recovery[key].delta != null)
-    .sort(([a], [b]) => data.recovery[b].pairs - data.recovery[a].pairs)[0];
-  const parts: string[] = [];
-  if (symptoms && ratedDays) {
-    parts.push(
-      `${ratedDays} ${ratedDays === 1 ? "day" : "days"} with symptom ratings · ${zeroDays} with only zero ratings`,
-    );
-  }
-  if (area !== "symptoms" && metric) {
-    const [key, name, , , unit] = metric;
-    const c = data.recovery[key];
-    const fmt = (v: number | null) =>
-      key === "sleep" ? duration(v) : num(v, unit, 1);
-    parts.push(
-      `${name} · ${fmt(c.previous)} → ${fmt(c.current)} across ${c.pairs} paired days`,
-    );
-  }
-  if (rehab && symptoms)
-    parts.push(`${rehab} rehab ${rehab === 1 ? "session" : "sessions"}`);
-  if (!parts.length)
-    parts.push(
-      area === "symptoms"
-        ? "No symptom ratings recorded"
-        : `${checkIns} daily check-in${checkIns === 1 ? "" : "s"} · Too few paired readings for a recovery comparison`,
-    );
-  return (
-    <a href={area === "symptoms" ? "#check-in" : "#recovery"}>
-      <strong>
-        {area === "symptoms" ? "Symptoms" : "Recovery"} · Last{" "}
-        {data.weeks.length / 2} weeks
-      </strong>
-      {" · "}
-      {parts.join(" · ")} <ChevronRight size={16} />
-    </a>
-  );
-}
-
-function FocusSummary({
+function Focus({
   data,
   activities,
 }: {
-  data: Progress;
+  data: OverviewData;
   activities: View["activities"];
 }) {
   const focus = data.priorities[0];
-  const football = focus?.area === "football";
-  const sessions = football
-    ? activities.filter(
-        (a) =>
-          /football|soccer/i.test(a.sport) &&
-          a.start >= data.current.from &&
-          a.start.slice(0, 10) <= data.current.to,
-      ).length
-    : 0;
+  const area = focus?.area;
+  const sport = data.performance.find(
+    (s) =>
+      s.highlight?.delta != null &&
+      (s.sport === area ||
+        (area === "endurance" && ["cycling", "running"].includes(s.sport))),
+  );
+  let context: ReactNode;
+  if (area === "health" || area === "symptoms")
+    context = symptomSummary(data.recovery.symptoms);
+  else if (area === "football") {
+    const { from, to } = data.training.current;
+    const n = activities.filter(
+      (a) =>
+        /football|soccer/i.test(a.sport) &&
+        a.start.slice(0, 10) >= from &&
+        a.start.slice(0, 10) <= to,
+    ).length;
+    context = `${n} football ${n === 1 ? "session" : "sessions"} in the last 14 days.`;
+  } else if (sport) {
+    const b = sport.highlight!;
+    context = (
+      <>
+        {label(sport.sport)} · {description(b, sport.sport)} ·{" "}
+        <ChangeLabel item={b} /> {matchingDays(b)}
+      </>
+    );
+  }
   return (
-    <div className="progress-focus">
+    <section className="progress-focus" aria-label="Current focus">
       <ChartNoAxesCombined size={21} />
       <div>
         {focus && (
@@ -179,158 +103,306 @@ function FocusSummary({
             Season focus · {focus.goal}
           </a>
         )}
-        {data.tracking ? (
-          <RecoveryFocus data={data} />
-        ) : football ? (
-          <a href="#activities">
-            <strong>Football</strong> · {sessions}{" "}
-            {sessions === 1 ? "session" : "sessions"} recorded in the last{" "}
-            {data.weeks.length / 2} weeks.
-            <ChevronRight size={16} />
-          </a>
+        <h2>{trainingSummary(data.training)}</h2>
+        {context && <p>{context}</p>}
+      </div>
+    </section>
+  );
+}
+
+function RecoveryToday({ data }: { data: OverviewData["recovery"] }) {
+  const { checkIn, symptoms } = data;
+  const shown = symptoms.slice(0, 4);
+  return (
+    <section className="panel">
+      <div className="section-title">
+        <h2>Latest recovery</h2>
+        <a className="link" href="#recovery">
+          View trends <ArrowRight />
+        </a>
+      </div>
+      <div className="today-readings">
+        {readings.map(([key, name, Icon, ink, unit]) => {
+          const r = data.readings[key];
+          return (
+            <div key={key}>
+              <span>
+                <Icon color={ink} size={16} />
+                {name}
+              </span>
+              <strong>{reading(key, unit, r?.value)}</strong>
+              <small>{r ? when(r.day) : "Not recorded"}</small>
+              {r?.usual != null && (
+                <small>{reading(key, unit, r.usual)} avg, prior 14 days</small>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div className="symptom-status">
+        {shown.length ? (
+          <>
+            <small>Symptoms out of 10 · last 14 days</small>
+            {shown.map((s) => (
+              <div className="symptom-row" key={s.key}>
+                <span>{s.name}</span>
+                <div
+                  className="symptom-days"
+                  role="img"
+                  aria-label={s.history
+                    .filter((d) => d.level != null)
+                    .map((d) => dateText(d.day) + " " + d.level)
+                    .join(", ")}
+                >
+                  {s.history.map((d) => (
+                    <i
+                      key={d.day}
+                      title={
+                        dateText(d.day) +
+                        " · " +
+                        (d.level == null ? "Not rated" : d.level + "/10")
+                      }
+                      className={
+                        d.level == null ? "unrated" : d.level ? "" : "zero"
+                      }
+                      style={
+                        d.level ? { height: d.level * 10 + "%" } : undefined
+                      }
+                    />
+                  ))}
+                </div>
+                <span>
+                  {s.level}/10
+                  {s.day !== today() && <small>{dateText(s.day)}</small>}
+                </span>
+              </div>
+            ))}
+            {symptoms.length > shown.length && (
+              <a className="link" href="#recovery">
+                {symptoms.length - shown.length} more
+              </a>
+            )}
+          </>
         ) : (
-          <ProgressSummary data={data} />
+          <small>No symptom ratings in the last 14 days</small>
+        )}
+        <small>
+          {checkIn.latest
+            ? "Last check-in " +
+              when(checkIn.latest).toLowerCase() +
+              (checkIn.streak > 1 ? ` · ${checkIn.streak} days in a row` : "")
+            : "No check-ins yet"}
+        </small>
+      </div>
+    </section>
+  );
+}
+
+function TrainingContext({ data }: { data: OverviewData["training"] }) {
+  const { previous, current, change } = data;
+  const rows = data.sports.filter((s) => s.current || s.previous);
+  const max = Math.max(
+    1,
+    ...rows.flatMap((s) => [s.current ?? 0, s.previous ?? 0]),
+  );
+  return (
+    <section className="panel training-context">
+      <div className="section-title">
+        <h2>Training · last 14 days</h2>
+        <a
+          className="link"
+          href={`#timeline?previous=${previous.from}&from=${current.from}&end=${current.to}`}
+        >
+          Explore timeline <ArrowRight />
+        </a>
+      </div>
+      <div className="volume-summary">
+        <strong>{duration(current.time)}</strong>
+        <span>
+          {change.delta == null
+            ? "Incomplete records · changes hidden"
+            : signed(change.delta) +
+              " vs " +
+              duration(previous.time) +
+              " before"}
+        </span>
+      </div>
+      {rows.length ? (
+        <>
+          {rows.map((s) => (
+            <div className="sport-time" key={s.sport}>
+              <span>{label(s.sport)}</span>
+              <div className="time-track" aria-hidden="true">
+                <span
+                  style={{
+                    width: (100 * (s.current ?? 0)) / max + "%",
+                    background: color(s.sport),
+                  }}
+                />
+                {s.previous != null && (
+                  <b
+                    style={{
+                      left: `calc(${(100 * s.previous) / max}% - 1px)`,
+                    }}
+                  />
+                )}
+              </div>
+              <span>{s.current === 0 ? "0m" : duration(s.current)}</span>
+              <span>{s.delta == null ? "—" : signed(s.delta)}</span>
+            </div>
+          ))}
+          <small>
+            Bars show {dateText(current.from)} – {dateText(current.to)}. Lines
+            mark the 14 days before.
+          </small>
+        </>
+      ) : (
+        <Blank>No timed sessions in the last 28 days.</Blank>
+      )}
+    </section>
+  );
+}
+
+function Changes({ events }: { events: OverviewData["changes"] }) {
+  if (!events.length) return null;
+  return (
+    <section className="panel">
+      <div className="section-title">
+        <h2>What changed</h2>
+        <a className="link" href="#timeline">
+          All changes <ArrowRight />
+        </a>
+      </div>
+      <div className="change-list">
+        {events.map((e) => (
+          <article key={e.link + e.title}>
+            <small>
+              {dateText(e.day)} – {dateText(e.end)}
+            </small>
+            <h3>{e.title}</h3>
+            {e.text.split(/(?<=\.) /).map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+            <a className="link" href={e.link}>
+              Explore comparison <ArrowRight />
+            </a>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function SportRow({ status }: { status: SportStatus }) {
+  const { sport, highlight: b, longest, sessions, last } = status;
+  return (
+    <a href={"#" + sport} className="sport-status">
+      <span className="sport-name">
+        <Sport sport={sport} />
+        {label(sport)}
+      </span>
+      <div>
+        {b ? (
+          <>
+            {description(b, sport)}
+            {sport !== "strength" && <small>{b.condition}</small>}
+          </>
+        ) : sessions ? (
+          "No comparable efforts yet"
+        ) : (
+          "No sessions in the last 12 weeks"
+        )}
+        {longest && (
+          <small>
+            Longest continuous freestyle {metres(longest.value)} of{" "}
+            {metres(goal)} · {dateText(longest.day)}
+          </small>
         )}
       </div>
-    </div>
+      <div className="sport-result">
+        {b ? (
+          <>
+            <ChangeLabel item={b} />
+            <small>{matchingDays(b)}</small>
+          </>
+        ) : (
+          last && (
+            <small>
+              Last session {dateText(last, { dateStyle: "medium" })}
+            </small>
+          )
+        )}
+      </div>
+      <ChevronRight size={16} />
+    </a>
   );
 }
 
-function ProgressSummary({ data }: { data: Progress }) {
-  const headline = featuredSport(sports, data);
-  const days = data.changes.trainingDays;
-
-  const b = headline?.item;
-  let finding = "";
-  if (b?.unit === "swim") {
-    finding = `Median pace was ${clock(b.current)} per 100 m across ${b.after} matching days in the last ${data.weeks.length / 2} weeks.`;
-  } else if (b) {
-    const steady = direction(b) === "steady";
-    finding = steady
-      ? "held steady (under 1% change)"
-      : b.unit === "pace"
-        ? "was " + changeLabel(b) + " per km"
-        : (b.delta! > 0 ? "rose by " : "fell by ") +
-          formatValue(Math.abs(b.delta!), b.unit);
-    finding += ` across ${b.before + b.after} matching days.`;
-  }
+function RecoveryAverages({
+  data,
+  days,
+}: {
+  data: Progress;
+  days: View["days"];
+}) {
   return (
-    <>
-      {b ? (
-        <a href={"#" + headline.sport}>
-          <strong>
-            {label(headline.sport)} · {description(b, headline.sport)}
-          </strong>{" "}
-          {b.unit === "swim" && "· "}
-          {finding}
-          <ChevronRight size={16} />
-        </a>
-      ) : (
-        <span>
-          {days.delta != null &&
-          data.previous.sessions + data.current.sessions > 0
-            ? "Training days went from " +
-              days.previous +
-              " to " +
-              days.current +
-              " across the two halves. "
-            : ""}
-          {data.previous.sessions + data.current.sessions
-            ? "Each half needs five matching days for swim pace or three for other measures."
-            : "No sessions recorded in this period. Try a longer range or check sync."}
-        </span>
-      )}
-    </>
-  );
-}
-
-function BySport({ data }: { data: Progress }) {
-  return (
-    <section className="panel sport-overview">
+    <section className="panel recovery-summary">
       <div className="section-title">
-        <h2>Performance and efficiency by sport</h2>
+        <h2>Recovery averages</h2>
       </div>
-      <div className="sport-line column-labels">
-        <span>Sport</span>
-        <span>Comparable effort</span>
-        <span>Trend</span>
-        <span>Latest</span>
-        <span>Last {data.weeks.length / 2} weeks</span>
+      <p>Last {data.weeks.length / 2} weeks · matched weekdays</p>
+      <div className="recovery-rows">
+        {readings.map(([key, name, Icon, ink, unit]) => {
+          const { current, pairs, delta } = data.recovery[key];
+          return (
+            <div key={key}>
+              <span>
+                <Icon color={ink} size={17} />
+                {name}
+              </span>
+              <Spark values={weeklyReadings(days, data.weeks, key)} ink={ink} />
+              <strong>{reading(key, unit, current)}</strong>
+              <small>
+                {delta == null
+                  ? pairs
+                    ? "Few pairs"
+                    : "No pairs"
+                  : delta === 0
+                    ? "Same"
+                    : (delta > 0 ? "+" : "−") +
+                      reading(key, unit, Math.abs(delta))}
+              </small>
+            </div>
+          );
+        })}
       </div>
-      {orderedSports(sports, data.priorities).map((s) => {
-        const b = primary(data.sports[s], data.highlights[s]),
-          latest = b?.series.at(-1);
-        const time = data.changes[s];
-        return (
-          <a key={s} href={"#" + s} className="sport-line">
-            <span className="sport-name">
-              <Sport sport={s} />
-              {label(s)}
-            </span>
-            <div className="sport-context">
-              {b ? (
-                <>
-                  {label(b.category)} · {description(b, s)}
-                  <small>
-                    {s === "strength"
-                      ? b.metric === "load"
-                        ? "Weight at fixed reps"
-                        : ""
-                      : b.condition}
-                  </small>
-                </>
-              ) : (
-                <small>
-                  {time.previous === 0 && time.current === 0
-                    ? "No sessions recorded"
-                    : need[s]}
-                </small>
-              )}
-            </div>
-            <div className="row-trend">
-              {b && <BenchmarkSpark data={data} item={b} ink={color(s)} />}
-            </div>
-            <div className="row-latest">
-              {b && latest ? (
-                <>
-                  {formatValue(latest.value, b.unit)}
-                  <small>
-                    {dateText(latest.day, {
-                      day: "numeric",
-                      month: "short",
-                      year: "2-digit",
-                    })}
-                  </small>
-                </>
-              ) : (
-                "—"
-              )}
-            </div>
-            <div className="sport-change">
-              {b ? (
-                <>
-                  <ChangeLabel item={b} />
-                  {b.unit === "swim" && b.delta != null && (
-                    <small>Earlier → recent median</small>
-                  )}
-                </>
-              ) : (
-                <span className="progress-change unknown">No benchmark</span>
-              )}
-              {b?.delta == null &&
-              time.delta != null &&
-              (time.current || time.previous) ? (
-                <small>
-                  Time {duration(time.previous)} → {duration(time.current)}
-                </small>
-              ) : null}
-            </div>
-            <ChevronRight size={16} />
-          </a>
-        );
-      })}
-      <ComparisonNote data={data} />
     </section>
+  );
+}
+
+// Supporting detail loads only when opened.
+function More({
+  name,
+  hint,
+  children,
+}: {
+  name: string;
+  hint: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      className="panel overview-more"
+      onToggle={(e) => {
+        if (e.target === e.currentTarget) setOpen(e.currentTarget.open);
+      }}
+    >
+      <summary>
+        {name} <span>{hint}</span>
+      </summary>
+      {open && children}
+    </details>
   );
 }
 
@@ -340,16 +412,38 @@ export default function Overview({
   change,
   ...view
 }: View & RangeProps & { status: Status }) {
-  const [revision, refresh] = useState(0);
+  const { activities, days, profile } = view;
+  const [revision, setRevision] = useState(0);
+  const [checkingIn, checkIn] = useState(false);
+  const refresh = () => setRevision((n) => n + 1);
+  const version = useMemo(
+    () => ({ activities, days, revision }),
+    [activities, days, revision],
+  );
+  const { data, error } = useLocalData<OverviewData>("overview", version);
+  const done = data?.recovery.checkIn.today;
+  const week = activities.filter(
+    (a) => a.start.slice(0, 10) >= monday(today()),
+  );
   return (
-    <div className="progress-workspace">
+    <div className="progress-workspace overview">
       <div className="pagehead">
-        <h1>Overview</h1>
+        <div>
+          <h1>Overview</h1>
+          <p>
+            {dateText(today(), {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            })}
+            {data && " · Comparisons end " + dateText(data.asOf)}
+          </p>
+        </div>
         <button
-          className="primary"
-          onClick={() => view.edit(create("workout"))}
+          className={data && !done ? "primary" : "secondary"}
+          onClick={() => checkIn(true)}
         >
-          <Plus /> Plan workout
+          <CalendarCheck /> {done ? "Edit check-in" : "Daily check-in"}
         </button>
       </div>
       {!status.configured && (
@@ -357,45 +451,79 @@ export default function Overview({
           Connect Garmin in Settings to start syncing <ArrowRight size={16} />
         </a>
       )}
-      <WeeklyOverview
-        activities={view.activities}
-        days={view.days}
-        profile={view.profile}
-      />
-      <div className="pagehead progress-heading">
-        <div>
-          <h2>Training progress</h2>
-          <p>{rangeLabel(weeks)}</p>
-        </div>
-        <ProgressRange weeks={weeks} change={change} />
-      </div>
-      <ProgressData
-        activities={view.activities}
-        weeks={weeks}
-        revision={revision}
+      {error ? (
+        <p role="alert">
+          {error}{" "}
+          <button className="link" onClick={refresh}>
+            Retry
+          </button>
+        </p>
+      ) : !data ? (
+        <p role="status" className="py-8">
+          Reading your latest training…
+        </p>
+      ) : (
+        <>
+          <Focus data={data} activities={activities} />
+          <div className="status-grid">
+            <RecoveryToday data={data.recovery} />
+            <TrainingContext data={data.training} />
+          </div>
+          <Changes events={data.changes} />
+          <section className="panel">
+            <div className="section-title">
+              <h2>Performance · last 12 weeks</h2>
+              <span>Recent six weeks vs the six before</span>
+            </div>
+            {data.performance.map((s) => (
+              <SportRow key={s.sport} status={s} />
+            ))}
+          </section>
+        </>
+      )}
+      <More
+        name="Weekly overview"
+        hint={
+          week.length
+            ? duration(sum(week.map((a) => a.duration))) + " this week so far"
+            : "No sessions yet this week"
+        }
       >
-        {(data) => {
-          const recovery = (
-            <RecoverySummary
-              data={data}
-              days={view.days}
-              refresh={() => refresh((n) => n + 1)}
-            />
-          );
-          return (
-            <>
-              <FocusSummary data={data} activities={view.activities} />
-              {!data.tracking && <BySport data={data} />}
-              <div className="progress-grid overview-grid">
-                {data.tracking && recovery}
-                <TrainingVolume data={data} />
-                {!data.tracking && recovery}
-              </div>
-              {data.tracking && <BySport data={data} />}
-            </>
-          );
-        }}
-      </ProgressData>
+        <WeeklyOverview activities={activities} days={days} profile={profile} />
+      </More>
+      <More name="Volume and recovery history" hint={rangeLabel(weeks)}>
+        <div className="progress-workspace">
+          <ProgressRange weeks={weeks} change={change} />
+          <ProgressData
+            activities={activities}
+            weeks={weeks}
+            revision={revision}
+          >
+            {(progress) => (
+              <>
+                <div className="progress-grid overview-grid">
+                  <TrainingVolume data={progress} />
+                  <RecoveryAverages data={progress} days={days} />
+                </div>
+                <ComparisonNote data={progress} />
+              </>
+            )}
+          </ProgressData>
+        </div>
+      </More>
+      {checkingIn && (
+        <DailyEditor
+          initialDay={today()}
+          close={() => {
+            checkIn(false);
+            refresh();
+          }}
+          saved={() => {
+            checkIn(false);
+            refresh();
+          }}
+        />
+      )}
     </div>
   );
 }

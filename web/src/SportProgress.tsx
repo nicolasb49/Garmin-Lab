@@ -12,7 +12,7 @@ import {
   metricName,
   paceUnit,
 } from "./progress";
-import { ChangeLabel, formatValue } from "./ProgressUI";
+import { ChangeLabel, formatValue, matchingDays } from "./ProgressUI";
 import { Reading, fullDay } from "./Reading";
 import { SeasonTrack } from "./SeasonTrack";
 import { useLocalData } from "./useRecovery";
@@ -88,7 +88,7 @@ function GroupChart({
             fmt(b.previous)
           : "Latest · " +
             dateText(b.series.at(-1)!.day, { dateStyle: "medium" })}{" "}
-        · Matching days {b.before} → {b.after}
+        · {matchingDays(b)}
       </div>
       <SeasonTrack
         view={view}

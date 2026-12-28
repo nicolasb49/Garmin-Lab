@@ -89,21 +89,21 @@ def test_priority_order_shared_and_evidence_settings_independent():
 
 
 def test_tracking_counts_only_rated_days_in_recent_half_without_notes():
-    today = date.today()
+    end = date.today() - timedelta(days=1)
     with db.connect() as conn:
         db.put(conn, "recovery_goals", ["Stay healthy"])
         for offset, level in [(0, 0), (0, 4), (13, 0), (14, 3)]:
             conn.execute(
                 """INSERT INTO observations(day,region,symptom,level,notes)
                    VALUES (?,1,4,?,'private note')""",
-                (str(today - timedelta(days=offset)), level),
+                (str(end - timedelta(days=offset)), level),
             )
         conn.execute(
-            "INSERT INTO check_ins(day,notes) VALUES(?,'private note')", (str(today),)
+            "INSERT INTO check_ins(day,notes) VALUES(?,'private note')", (str(end),)
         )
         conn.execute(
             "INSERT INTO rehab(day,kind,notes) VALUES(?,'exercise','private note')",
-            (str(today),),
+            (str(end),),
         )
     res = client.get("/api/progress?weeks=4")
     assert res.json()["tracking"] == {

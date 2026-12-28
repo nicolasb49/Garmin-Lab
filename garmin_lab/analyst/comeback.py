@@ -1,7 +1,5 @@
 """Compare one matched benchmark across disjoint dates around a recorded break."""
 
-from datetime import date
-
 from ..moments import DAY, key, link, performance, returns
 from ..progress import period_progress
 from ..trends import representative
@@ -9,7 +7,7 @@ from .evidence import effort, fact
 
 
 def comeback(conn, days, q):
-    end = min(q.end, date.today() - DAY)
+    end = q.end
     rows = list(
         conn.execute(
             "SELECT id,sport,start,distance FROM training_sessions WHERE start>=? AND start<? ORDER BY start,id",

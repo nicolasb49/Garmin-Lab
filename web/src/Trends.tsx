@@ -163,12 +163,13 @@ export function WeeklyTrends({
           available daily means. Garmin estimates may be missing.
         </p>
         <p>
-          Zone load is an Edwards-style estimate. Each active minute in a
-          configured zone earns its zone number in arbitrary units. Samples
-          below Z1, timer pauses and gaps over 10 seconds contribute nothing.
-          Missing HR lowers coverage. Heart rate can lag short intervals and is
-          a poor measure of strength work. Garmin load uses a separate scale.
-          Neither predicts readiness or injury.
+          HR zone load is calculated from heart rate zones (Edwards-style). Each
+          active minute in a configured zone earns its zone number in arbitrary
+          units. Samples below Z1, timer pauses and gaps over 10 seconds
+          contribute nothing. Missing HR lowers coverage. Heart rate can lag
+          short intervals and is a poor measure of strength work. Garmin load is
+          a Garmin estimate on a separate scale. Neither predicts readiness or
+          injury.
         </p>
       </details>
     </>

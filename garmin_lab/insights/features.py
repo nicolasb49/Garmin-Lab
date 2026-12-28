@@ -179,7 +179,8 @@ def recorded(snap, d, key):
             if s.stats.get("rpe") is not None
         ]
         return median(values) if values else None
-    return snap.daily.get(d, {}).get(key)
+    value = snap.daily.get(d, {}).get(key)
+    return value / 3600 if key == "sleep" and value is not None else value
 
 
 def prior(snap, q, target):

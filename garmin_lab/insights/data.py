@@ -184,8 +184,7 @@ def prepare(conn, start, end):
             for k in ("sleep", "steps", "hrv", "resting", "stress", "battery")
         ):
             snap.monitored.add(d)
-        if values.get("sleep") is not None:
-            values["sleep"] /= 3600
+        # Retain sleep in seconds so equal totals stay equal in paired means.
         snap.daily[d] = values
     for row in rows(
         "SELECT day,wellbeing,fatigue FROM check_ins WHERE day>=? AND day<?"

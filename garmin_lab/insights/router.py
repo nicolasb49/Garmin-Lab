@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi import Query as Param
 
 from .. import db, priorities
-from ..review import DEFAULT_WEEKS
+from ..review import DEFAULT_WEEKS, last_completed_day
 from .catalog import Query, Settings, describe
 from .data import DAY, prepare
 from .engine import evaluate, screen, summarize
@@ -19,7 +19,7 @@ _cache = {}
 
 
 def snapshot(end, weeks):
-    end = end or date.today() - DAY
+    end = end or last_completed_day()
     if end >= date.today() or end.year < 1990 or not 4 <= weeks <= 260:
         raise HTTPException(422, "Choose a completed date and 4–260 weeks.")
     start = end - timedelta(weeks=weeks) + DAY
@@ -52,7 +52,7 @@ def period(data, stamp):
         "start": data.start,
         "end": data.end,
         "revision": stamp,
-        "method": "1.1",
+        "method": "1.2",
         "recentFrom": data.split,
     }
 

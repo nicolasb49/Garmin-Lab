@@ -2,6 +2,7 @@
 
 from math import isfinite
 
+from ..review import RECOVERY, paired_recovery
 from ..trends import daily_trend
 from .catalog import DAILY, PERFORMANCE, TRAINING, measures
 from .features import match, recorded, timed_minutes
@@ -26,8 +27,16 @@ def observations(snap, order):
             "swim" if key.startswith("swim") else measure.unit,
             split,
         )
+        append(key, measure, topic, trend, condition)
+
+    def append(key, measure, topic, trend, condition=""):
         if trend["delta"] is None:
             return
+        if key == "sleep":
+            for k in ("previous", "current", "delta"):
+                trend[k] /= 3600
+            for k in ("earlierRange", "recentRange"):
+                trend[k] = [v / 3600 for v in trend[k]]
         items.append(
             {
                 "key": key,
@@ -52,7 +61,20 @@ def observations(snap, order):
             }
         )
 
+    stamps = [str(d) for d in dates]
+    half = (snap.split - snap.start).days
+    recovery = paired_recovery(
+        stamps[:half],
+        stamps[half:],
+        {str(d): snap.daily.get(d, {}) for d in dates},
+        ranges=True,
+    )
     for key in (*DAILY, *sorted(snap.symptoms)):
+        if key in RECOVERY:
+            trend = recovery[key]
+            trend["before"] = trend["after"] = trend["pairs"]
+            append(key, outcomes[key], "recovery", trend)
+            continue
         compare(
             key,
             outcomes[key],

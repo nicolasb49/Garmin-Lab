@@ -331,7 +331,7 @@ def test_mixed_sports_vs_one_sport_balanced_groups_and_timing():
                     {},
                 )
             )
-        snap.daily.setdefault(d, {})["sleep"] = float(rng.uniform(6, 9))
+        snap.daily.setdefault(d, {})["sleep"] = float(rng.uniform(6, 9)) * 3600
         snap.daily.setdefault(d + DAY, {})["hrv"] = float(55 + 8 * both + rng.normal())
     q = Query(x="mix", y="hrv", sport="cycling", partner="strength", lag=1)
     pairs = pair(snap, q)

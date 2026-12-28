@@ -147,6 +147,7 @@ test("pace is in seconds per 100 m and missing is distinct from unchanged", () =
   assert.equal(paceChange(0), "Unchanged");
   assert.equal(paceChange(-1.5), "1.5 s faster");
   assert.equal(paceChange(0.01), "<0.1 s slower");
+  assert.equal(paceChange(-0.001), "<0.1 s faster");
 });
 
 test("filters retain matching rest and stroke bands and prefer a covered goal distance", () => {

@@ -262,7 +262,7 @@ def test_analysis_endpoints_select_only_valid_period_and_sport():
         assert not c.get(url).json()["groups"]
         assert c.get(url + "&mode=invalid").status_code == 422
         with db.connect() as conn:
-            for i, days in enumerate([0, 31]):
+            for i, days in enumerate([0, 28, 31]):
                 conn.execute(
                     "INSERT INTO sources VALUES (?,'{}','{}','[]',NULL,'Imported',NULL)",
                     (i,),
@@ -278,6 +278,7 @@ def test_analysis_endpoints_select_only_valid_period_and_sport():
                 )
         data = c.get(url + "&mode=efficiency").json()
         assert data["total"] == 1 and len(data["halves"]) == 1
+        assert data["groups"][0]["points"][0]["id"] == "1"
         assert "samples" not in data["groups"][0]["points"][0]
 
 

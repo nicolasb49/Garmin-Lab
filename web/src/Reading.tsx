@@ -1,9 +1,15 @@
 import { Explain } from "./Explain";
 import { ArrowUpRight } from "lucide-react";
 import { dateText, duration, label, num, type View } from "./model";
-import { changeLabel, description, formatValue, Guidance } from "./ProgressUI";
 import {
-  direction,
+  changeLabel,
+  description,
+  difference,
+  formatValue,
+  Guidance,
+  matchingDays,
+} from "./ProgressUI";
+import {
   metricName,
   missingReason,
   relativeToEarlier,
@@ -39,7 +45,8 @@ export function headline(b: Benchmark, sport: string) {
       formatValue(b.current, b.unit)
     );
   }
-  if (direction(b) === "steady") return name + " held steady (under 1% change)";
+  if (b.delta === 0)
+    return name + " was unchanged at " + formatValue(b.current, b.unit);
   if (b.unit === "pace")
     return (
       "Your median pace was " +
@@ -52,7 +59,7 @@ export function headline(b: Benchmark, sport: string) {
   return (
     name +
     (b.delta > 0 ? " rose by " : " fell by ") +
-    formatValue(Math.abs(b.delta), b.unit)
+    difference(Math.abs(b.delta), b.unit)
   );
 }
 
@@ -111,6 +118,7 @@ export function Reading({
           ? headline(b, sport)
           : "No matching " + sport + " efforts in these periods"}
       </strong>
+      {b && b.delta != null && <p>{matchingDays(b)}</p>}
       {b &&
         position &&
         b.earlierRange &&
@@ -119,7 +127,7 @@ export function Reading({
           <p>
             The recent median was {position}
             {position === "faster" || position === "slower" ? " than" : ""} your
-            earlier typical range of{" "}
+            earlier middle-half range of{" "}
             {b.earlierRange.map((v) => formatValue(v, b.unit)).join(" – ")}.
           </p>
         )}

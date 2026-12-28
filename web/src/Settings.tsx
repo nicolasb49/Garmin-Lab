@@ -1,7 +1,14 @@
 import { LocalAI } from "./LocalAI";
 import { useState, type FormEvent } from "react";
 import { RefreshCw, Check } from "lucide-react";
-import { api, clock, type Profile, type Status, stamp } from "./model";
+import {
+  api,
+  clock,
+  dateText,
+  type Profile,
+  type Status,
+  stamp,
+} from "./model";
 import { TrackingOptions, usePriorities } from "./TrackingOptions";
 import { Metric } from "./components";
 
@@ -96,16 +103,32 @@ export function Settings({
             <h2>Training thresholds</h2>
             <div className="formgrid">
               <div className="grid gap-1 content-start">
-                <small>Cycling FTP · automatic</small>
+                <small>
+                  Cycling FTP ·{" "}
+                  {profile.cyclingFtp.ftpEstimate == null
+                    ? "automatic"
+                    : `95% of ${profile.cyclingFtp.windowDays}-day 20-min best`}
+                </small>
                 <a className="link justify-self-start" href="#cycling">
                   {profile.cyclingFtp.ftpEstimate == null
                     ? "View required rides"
                     : profile.cyclingFtp.ftpEstimate.toFixed(0) +
-                      " W · estimate"}
+                      " W · estimated"}
                 </a>
               </div>
               <div className="grid gap-1 content-start">
-                <small>Swim CSS · {profile.cssReference.source}</small>
+                <small>
+                  Swim CSS ·{" "}
+                  {profile.cssReference.source === "estimated"
+                    ? "estimated from hard efforts"
+                    : profile.cssReference.source}
+                  {profile.css != null && profile.cssReference.day
+                    ? " · " +
+                      dateText(profile.cssReference.day, {
+                        dateStyle: "medium",
+                      })
+                    : ""}
+                </small>
                 <a className="link justify-self-start" href="#swimming">
                   {profile.css == null
                     ? "Insufficient data · Manage CSS"

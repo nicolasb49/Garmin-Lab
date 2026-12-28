@@ -16,21 +16,22 @@ def client():
     return TestClient(app, base_url="http://127.0.0.1", headers={"X-Lab": "1"})
 
 
-def test_progress_windows_are_equal_and_include_today():
+def test_progress_windows_are_equal_and_default_to_completed_days():
     c = client()
-    today = date.today()
+    end = date.today() - timedelta(days=1)
     assert c.get("/api/progress?weeks=7").status_code == 422
     for weeks in (4, 12, 26, 52, 104):
         data = c.get(f"/api/progress?weeks={weeks}").json()
         assert len(data["weeks"]) == weeks
-        assert data["previous"]["from"] == str(today - timedelta(days=7 * weeks - 1))
-        assert data["current"]["from"] == str(
-            today - timedelta(days=7 * weeks // 2 - 1)
-        )
-        assert data["weeks"][-1]["to"] == str(today)
+        assert data["previous"]["from"] == str(end - timedelta(days=7 * weeks - 1))
+        assert data["current"]["from"] == str(end - timedelta(days=7 * weeks // 2 - 1))
+        assert data["weeks"][-1]["to"] == str(end)
         assert data["changes"]["time"]["delta"] is None
         assert not any(data["sports"].values())
         assert not data["records"]
+
+    explicit = c.get(f"/api/progress?end={date.today()}").json()
+    assert explicit["current"]["to"] == str(date.today())
 
 
 def test_recovery_pairing_and_coverage_scale_with_range():
@@ -156,7 +157,7 @@ def test_swim_pace_uses_five_dates_and_resists_an_assisted_or_easy_day(efficienc
 
 def test_swim_journal_exclusions_are_reversible_and_keep_training_volume():
     c = client()
-    today = date.today()
+    day = date.today() - timedelta(days=1)
     lengths = []
     for start, pace in [(0, 100), (120, 70), (210, 110)]:
         if start:
@@ -175,7 +176,7 @@ def test_swim_journal_exclusions_are_reversible_and_keep_training_volume():
             """INSERT INTO sessions VALUES
             ('pool',1,?,'swimming','Pool',320,300,?,'{}',NULL,?)""",
             (
-                str(today) + "T07:30:00",
+                str(day) + "T07:30:00",
                 db.encode(
                     {"poolLength": 25, "swimSource": "lengths", "activeTime": 280}
                 ),
@@ -204,7 +205,7 @@ def test_swim_journal_exclusions_are_reversible_and_keep_training_volume():
     [longest] = skipped["sports"]["swimming"]
     assert longest["metric"] == "endurance" and longest["current"] == 100
     with db.connect() as conn:
-        [session] = prepare(conn, today, today).sessions[today]
+        [session] = prepare(conn, day, day).sessions[day]
         assert not session.results and session.distance == 300
     assert c.get(choices).json() == available
     assert c.put(journal, json={}).is_success
@@ -259,7 +260,7 @@ def test_cycling_compares_watts_in_same_pulse_band_and_longest_session_links():
 def test_records_include_older_entries_and_exclude_warmups_and_plans():
     c = client()
     with db.connect() as conn:
-        for i, days in enumerate([60, 27, 24, 20, 14, 13, 9, 0]):
+        for i, days in enumerate([61, 28, 25, 21, 15, 14, 10, 1, 0]):
             start = str(date.today() - timedelta(days=days))
             key = f"manual-{i}"
             conn.execute(
@@ -283,7 +284,12 @@ def test_records_include_older_entries_and_exclude_warmups_and_plans():
     data = c.get("/api/progress?weeks=4").json()
     assert data["previous"]["sessions"] == 4 and data["current"]["sessions"] == 3
     assert data["records"]["Back squat"]["kg"]["value"] == 100
-    assert data["records"]["Pull up"]["bodyReps"]["reps"] == 8
+    record = data["records"]["Pull up"]["bodyReps"]
+    assert record["reps"] == 9 and record["day"] == str(date.today())
+    assert (
+        c.get("/api/comparison?sport=strength&weeks=4").json()["records"]
+        == data["records"]
+    )
     groups = data["sports"]["strength"]
     assert next(g for g in groups if g["metric"] == "bodyweight")["current"] == 7
     load = next(g for g in groups if g["metric"] == "load")
@@ -417,24 +423,23 @@ def test_partial_weeks_pair_weekdays_without_replacing_missing_readings():
 
 
 def test_progress_breaks_require_covered_days_and_end_at_any_session():
+    end = date.today() - timedelta(days=1)
     with db.connect() as conn:
         for i in (0, 1, 2, 4, 5, 6, 7, 8):
             conn.execute(
                 "INSERT INTO days VALUES(?, '{}')",
-                (str(date.today() - timedelta(days=i)),),
+                (str(end - timedelta(days=i)),),
             )
         conn.execute(
             "INSERT INTO manual_strength VALUES('gym',?,'Gym',1000)",
-            (str(date.today() - timedelta(days=6)),),
+            (str(end - timedelta(days=6)),),
         )
         conn.execute(
             "INSERT INTO strength_entries VALUES('gym',?)",
             (db.encode([{"name": "Squat", "sets": [{"reps": 5, "weight": 40}]}]),),
         )
     data = client().get("/api/progress?weeks=4").json()
-    assert data["breaks"] == [
-        {"from": str(date.today() - timedelta(days=2)), "to": str(date.today())}
-    ]
+    assert data["breaks"] == [{"from": str(end - timedelta(days=2)), "to": str(end)}]
 
 
 def test_more_work_can_coexist_with_less_strength_and_never_ranks_as_performance():
@@ -448,14 +453,14 @@ def test_more_work_can_coexist_with_less_strength_and_never_ranks_as_performance
         sessions.append(s)
     groups = trends(sessions, "3")
     result = representative(groups)
-    assert result["metric"] == "load" and result["direction"] == "worse"
+    assert result["metric"] == "load" and result["status"] == "decreased"
     assert result["category"] == "performance"
     work = [g for g in groups if g["category"] == "volume"]
     assert {g["metric"] for g in work} == {"sets", "reps", "volume"}
-    assert all(g["status"] == "increased" and g["direction"] == "neutral" for g in work)
+    assert all(g["status"] == "increased" and "direction" not in g for g in work)
     assert representative(work, include_sparse=True) is None
     detail = compare(sessions, split="3")["groups"]
-    assert all(g["direction"] == "neutral" for g in detail)
+    assert all("direction" not in g for g in detail)
 
 
 def test_volume_sums_same_day_while_comparable_lifts_use_medians():
@@ -475,24 +480,26 @@ def test_performance_efficiency_and_endurance_separate_missing_from_equal():
     for row in rows[3:]:
         row["distance"] *= 2
     groups = {g["category"]: g for g in trends(rows, "3")}
-    assert groups["endurance"]["direction"] == "neutral"
-    assert groups["performance"]["direction"] == "better"
-    assert groups["efficiency"]["direction"] == "better"
+    assert groups["endurance"]["status"] == "increased"
+    assert groups["performance"]["status"] == "decreased"
+    assert groups["efficiency"]["status"] == "decreased"
     rows = [endurance(str(i), "cycling") for i in range(6)]
     for g in trends(rows, "3", separated=True):
         assert g["status"] == "unchanged" and g["percent"] == 0
-        assert g["direction"] == (
-            "neutral" if g["category"] == "endurance" else "steady"
-        )
+        assert "direction" not in g
         assert g["series"][3]["rolling"] is None
-    assert all(g["direction"] == "unknown" for g in trends(rows, "4"))
+    assert all(
+        g["status"] == "insufficient" and "direction" not in g
+        for g in trends(rows, "4")
+    )
 
 
 def test_volume_only_never_fills_a_performance_card_or_analyst_answer():
     c = client()
+    end = date.today() - timedelta(days=1)
     with db.connect() as conn:
         for i in (0, 1, 2, 14, 15, 16):
-            start = str(date.today() - timedelta(days=i))
+            start = str(end - timedelta(days=i))
             conn.execute(
                 "INSERT INTO manual_strength VALUES(?,?,?,?)",
                 (str(i), start, "Gym", 1800),
@@ -515,8 +522,8 @@ def test_volume_only_never_fills_a_performance_card_or_analyst_answer():
             json={
                 "topic": "performance",
                 "sport": "strength",
-                "end": str(date.today()),
-                "start": str(date.today() - timedelta(days=13)),
+                "end": str(end),
+                "start": str(end - timedelta(days=13)),
                 "benchmark": benchmark,
             },
         )
@@ -555,7 +562,7 @@ def test_highlight_and_zone_totals_match_review_and_comparison():
         f"/api/timeline?sport=strength&start={end - timedelta(days=41)}&end={end}"
     ).json()
     summary = data["highlights"]["strength"]
-    assert summary["direction"] == "steady"
+    assert "direction" not in summary
     assert summary["status"] == "increased" and summary["percent"] == 0.5
     assert "series" not in summary
     assert data["current"]["zones"][3] == 1740

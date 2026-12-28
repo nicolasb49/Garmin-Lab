@@ -11,6 +11,7 @@ from pydantic import Field, ValidationError
 from ..insights.catalog import Query
 from ..moments import DAY
 from ..planning import Input
+from ..review import last_completed_day
 from . import runtime
 from .evidence import Focus, Sport, default_days, evidence
 from .language import EN_DAYS as DAYS
@@ -214,7 +215,7 @@ def route(message, prefs):
 
 def calendar_range(text, today):
     """Anchor month names and relative ranges to the real last completed date."""
-    yesterday = today - DAY
+    yesterday = last_completed_day(today)
     dates = re.findall(r"\b\d{4}-\d{2}-\d{2}\b", text)
     if len(dates) == 2:
         return tuple(date.fromisoformat(d) for d in dates)
@@ -276,7 +277,7 @@ def resolve(message, plan):
         sport = prev.sport
     if message.sport is not None:
         sport = message.sport
-    end = date.today() - DAY
+    end = last_completed_day()
     length = {"week": 7, "month": 28, "quarter": 84, "year": 364}.get(
         plan.period,
         default_days(task),

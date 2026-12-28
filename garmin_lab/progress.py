@@ -159,7 +159,6 @@ def period_progress(conn, days, previous, start, end, sports):
                     "current",
                     "delta",
                     "percent",
-                    "direction",
                     "status",
                 )
             }
@@ -169,7 +168,7 @@ def period_progress(conn, days, previous, start, end, sports):
     return summary
 
 
-def progress(conn, days, end, weeks):
+def progress(conn, days, end, weeks, *, records_end=None):
     previous, start = periods(end, weeks)
     summary = period_progress(conn, days, previous, start, end, SPORTS)
     # Keep no-session dates only if the day has coverage. Missing data breaks a gap.
@@ -201,6 +200,6 @@ def progress(conn, days, end, weeks):
             ).fetchone()
         )
     summary["records"] = strength.records(
-        match.selected_sessions(conn, "strength", date.min, end)
+        match.selected_sessions(conn, "strength", date.min, records_end or end)
     )
     return summary

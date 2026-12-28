@@ -25,7 +25,6 @@ export type Observation = {
 export type Highlight = Change & {
   category: "performance" | "efficiency" | "endurance" | "volume";
   status: "insufficient" | "unchanged" | "increased" | "decreased";
-  direction: "better" | "worse" | "steady" | "neutral" | "unknown";
   metric: string;
   event: string;
   condition: string;
@@ -116,12 +115,6 @@ export type RangeProps = { weeks: string; change: (weeks: string) => void };
 export const paceUnit = (unit: string) => unit === "pace" || unit === "swim";
 export const workload = (metric: string) =>
   ["endurance", "sets", "reps", "volume"].includes(metric);
-export function direction(b: Benchmark) {
-  if (b.percent == null) return "unknown";
-  if (b.unit === "swim" || workload(b.metric)) return "neutral";
-  return b.direction;
-}
-
 export function metricName(sport: string, metric: string) {
   if (metric === "efficiency")
     return sport === "swimming"
@@ -200,7 +193,7 @@ export function featuredSport(sports: string[], data: Progress) {
   )[0];
 }
 
-export function missingReason(b: Benchmark) {
+export function missingReason(b: Highlight) {
   if (!b.after) return "No recent match";
   if (!b.before) return "No earlier match";
   if (b.before < b.window && b.after < b.window) return "Too few matching days";

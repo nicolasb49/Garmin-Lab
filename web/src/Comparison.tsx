@@ -21,6 +21,7 @@ import {
   originLabel,
 } from "./model";
 import { axis, grid, tooltip, Blank, Metric } from "./components";
+import { matchingDays } from "./ProgressUI";
 
 type Effort = {
   day: string;
@@ -48,6 +49,8 @@ type Group = {
   sessions: number;
   latest: number;
   change: number | null;
+  before: number;
+  after: number;
   best: number;
 };
 type Half = {
@@ -638,7 +641,7 @@ export default function Comparison(props: Props) {
               hint={
                 g.change == null
                   ? `Needs ${g.window} days per half`
-                  : "Recent vs earlier half"
+                  : matchingDays(g)
               }
             />
             <Metric

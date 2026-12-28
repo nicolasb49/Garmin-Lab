@@ -124,12 +124,10 @@ def effort_text(d, de, insufficient, lead):
     pace = unit in ("pace", "swim")
     early, recent = d["previous"], d["current"]
     old, new = formatted(early, unit, de), formatted(recent, unit, de)
-    # Compare displayed precision to avoid reporting a change between identical displayed values.
-    delta = (
-        round(recent) - round(early)
-        if pace
-        else round(round(recent, 1) - round(early, 1), 1)
-    )
+    delta = recent - early
+    comparison = f"{old} → {new}"
+    if delta and old == new:
+        comparison = f"beide gerundet {new}" if de else f"both round to {new}"
     if not delta:
         change = "gleich" if de else "unchanged"
     else:
@@ -140,7 +138,10 @@ def effort_text(d, de, insufficient, lead):
             "estimated": "kg",
             "volume": "kg·reps",
         }.get(unit, unit)
-        change = f"{number(abs(delta), de)} {suffix} {direction(delta, de, pace)}"
+        amount = number(abs(delta), de)
+        if amount == "0":
+            amount = "<0,1" if de else "<0.1"
+        change = f"{amount} {suffix} {direction(delta, de, pace)}"
     context = ""
     if d["metric"] == "efficiency" and d["sport"] in ("running", "cycling"):
         context = " bei ähnlichem Puls" if de else " at a similar heart rate"
@@ -194,14 +195,13 @@ def effort_text(d, de, insufficient, lead):
         )
         if de:
             if pace and delta:
-                text = f"{when} warst du{context} im Median {change} als vor der Pause ({old} → {new})."
+                text = f"{when} warst du{context} im Median {change} als vor der Pause ({comparison})."
             else:
-                text = f"{when} war {label[0].lower() + label[1:]}{context} im Median {change} gegenüber der Zeit vor der Pause ({old} → {new})."
+                text = f"{when} war {label[0].lower() + label[1:]}{context} im Median {change} gegenüber der Zeit vor der Pause ({comparison})."
         else:
-            text = f"{when}, {sentence[0].lower() + sentence[1:]} compared with before the break ({old} → {new})."
+            text = f"{when}, {sentence[0].lower() + sentence[1:]} compared with before the break ({comparison})."
         if "first" in d:
-            precision = 0 if pace else 1
-            start = round(d["first"], precision) - round(early, precision)
+            start = d["first"] - early
             if abs(delta) < abs(start) and delta * start >= 0:
                 text += (
                     " Damit bist du deinem früheren Wert wieder näher gekommen."
@@ -217,16 +217,24 @@ def effort_text(d, de, insufficient, lead):
                 else f"Your median {english if not pace else sport + ' pace'}{context} was {new} in both six-week periods."
             )
         return (
-            f"{sentence} im Vergleich der letzten sechs mit den sechs Wochen davor ({old} → {new})."
+            f"{sentence} im Vergleich der letzten sechs mit den sechs Wochen davor ({comparison})."
             if de
-            else f"{sentence} over the last six weeks versus the preceding six ({old} → {new})."
+            else f"{sentence} over the last six weeks versus the preceding six ({comparison})."
         )
     if not lead:
-        return f"{sentence} ({old} → {new})."
+        return f"{sentence} ({comparison})."
+    if delta and old == new:
+        sentence += f" ({comparison})"
+    else:
+        sentence += (
+            f". Der Median lag vorher bei {old} und zuletzt bei {new}"
+            if de
+            else f". The median went from {old} to {new}"
+        )
     return (
-        f"{sentence}. Der Median lag vorher bei {old} und zuletzt bei {new}. Für den Vergleich passen {a} Trainingstage aus dem früheren und {b} aus dem aktuellen Zeitraum."
+        f"{sentence}. Für den Vergleich passen {a} Trainingstage aus dem früheren und {b} aus dem aktuellen Zeitraum."
         if de
-        else f"{sentence}. The median went from {old} to {new}. This compares {a} earlier and {b} recent training days under similar conditions."
+        else f"{sentence}. This compares {a} earlier and {b} recent training days under similar conditions."
     )
 
 

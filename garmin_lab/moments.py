@@ -129,11 +129,11 @@ def changes(old, new, recovery):
             )
 
 
-def discover(conn, days, start, end):
+def discover(conn, days, start, end, *, latest=None, with_evidence=False):
     rows = list(rows_for(conn, start - 366 * DAY, end))
     events = []
 
-    def add(title, text, sport, old, first, last, lanes, g=None, scope="all"):
+    def add(title, text, sport, old, first, last, lanes, g=None, scope="all", pairs=0):
         events.append(
             {
                 "title": title,
@@ -146,6 +146,8 @@ def discover(conn, days, start, end):
                 "link": link(sport, old, first, last, lanes, g, scope),
             }
         )
+        if with_evidence:
+            events[-1]["matchedDays"] = min(g["before"], g["after"]) if g else pairs
 
     found = list(returns(rows, days, start, end))
     for sport, past, day, gap, between in found[::-1][:8]:
@@ -184,7 +186,11 @@ def discover(conn, days, start, end):
     last = end
     while last - 13 * DAY >= start:
         old, first = last - 27 * DAY, last - 13 * DAY
-        block = compare_periods(rows, days, old, first, last)
+        block = (
+            latest
+            if last == end and latest
+            else compare_periods(rows, days, old, first, last)
+        )
         for k in ("previous", "current"):
             p = block[k]
             p["covered"] = all(
@@ -199,6 +205,12 @@ def discover(conn, days, start, end):
                 continue
             seen.add(title)
             sport = title.split()[0].lower()
+            reading = block["recovery"].get(lanes[0])
+            pairs = (
+                reading["pairs"]
+                if reading
+                else min(block[k]["trainingDays"] for k in ("previous", "current"))
+            )
             add(
                 title,
                 text,
@@ -209,6 +221,7 @@ def discover(conn, days, start, end):
                 lanes,
                 None,
                 "sport" if sport in SPORTS else "all",
+                pairs=pairs,
             )
             if title.endswith("share changed"):
                 events[-1]["share"] = {

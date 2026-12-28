@@ -1,0 +1,218 @@
+.overview .pagehead p {
+  color: var(--muted);
+}
+.overview .progress-focus {
+  align-items: start;
+  padding: 18px 20px;
+}
+.overview .progress-focus > svg {
+  margin-top: 2px;
+}
+.overview .progress-focus h2 {
+  color: #143762;
+  font-size: 17px;
+  line-height: 1.4;
+  max-width: 80ch;
+}
+.overview .progress-focus p {
+  color: inherit;
+  font-size: 13px;
+  margin-top: 5px;
+}
+.status-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.overview .panel .section-title {
+  margin-bottom: 14px;
+}
+.today-readings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.today-readings span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 510;
+}
+.today-readings strong {
+  display: block;
+  font-size: clamp(20px, 1.9vw, 26px);
+  letter-spacing: -0.035em;
+  line-height: 1.4;
+}
+.symptom-status {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.symptom-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 112px 62px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  padding: 5px 0;
+}
+.symptom-row > :last-child {
+  text-align: right;
+  font-weight: 600;
+}
+.symptom-days {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 2px;
+  height: 24px;
+  align-items: end;
+}
+.symptom-days i {
+  width: auto;
+  height: 100%;
+  border-radius: 2px;
+  min-height: 2px;
+  background: #c14c68;
+}
+/* An unrated date keeps an empty slot, distinct from the flat line of a zero. */
+.symptom-days i.unrated {
+  height: 2px;
+  background: none;
+}
+.symptom-days i.zero {
+  height: 2px;
+  background: #9aa8bc;
+}
+.sport-time {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 62px 76px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  padding: 7px 0;
+}
+.sport-time > :nth-child(n + 3) {
+  text-align: right;
+  white-space: nowrap;
+}
+.time-track {
+  position: relative;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--bg);
+}
+.time-track span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+}
+.time-track b {
+  position: absolute;
+  inset-block: -3px;
+  width: 2px;
+  background: var(--bright);
+}
+.training-context .volume-summary {
+  margin-bottom: 10px;
+}
+.change-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 20px var(--gap);
+}
+.change-list p {
+  margin-top: 4px;
+}
+.change-list .link {
+  margin-top: 10px;
+}
+.sport-status {
+  display: grid;
+  grid-template-columns: 138px minmax(0, 1fr) minmax(170px, auto) 16px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  padding: 13px 0;
+}
+.sport-status + .sport-status {
+  border-top: 1px solid var(--line);
+}
+.sport-status > svg {
+  color: #94a3b8;
+}
+.sport-status > .sport-result {
+  text-align: right;
+}
+.sport-status .progress-change {
+  justify-content: end;
+}
+.overview-more {
+  margin: 0;
+  border-top: 1px solid var(--line);
+  padding-block: 18px;
+}
+.overview-more > summary span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 450;
+  margin-left: 6px;
+}
+.overview-more :is(h2, h3, strong) {
+  color: var(--bright);
+}
+.overview-more > .progress-workspace {
+  margin-top: 4px;
+}
+/* The weekly panel already sits inside a panel here. */
+.overview-more > .weekly-summary {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+@media (max-width: 960px) {
+  .status-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .overview .progress-focus {
+    padding: 14px;
+  }
+  .overview .progress-focus h2 {
+    font-size: 15px;
+  }
+  .today-readings {
+    gap: 8px;
+  }
+  .today-readings svg {
+    display: none;
+  }
+  .sport-time {
+    grid-template-columns: 74px minmax(0, 1fr) 56px 66px;
+    gap: 8px;
+  }
+  .symptom-row {
+    grid-template-columns: minmax(0, 1fr) 84px 52px;
+    gap: 8px;
+  }
+  .sport-status {
+    grid-template-columns: minmax(0, 1fr) 16px;
+    gap: 6px 12px;
+  }
+  .sport-status > div {
+    grid-column: 1/3;
+  }
+  .sport-status > svg {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .sport-status > .sport-result {
+    text-align: left;
+  }
+  .sport-status .progress-change {
+    justify-content: start;
+  }
+}

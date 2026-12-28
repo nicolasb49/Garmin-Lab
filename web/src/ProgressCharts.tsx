@@ -101,27 +101,6 @@ export function Spark({
   );
 }
 
-export function BenchmarkSpark({
-  item: b,
-  data,
-  ink,
-}: {
-  item: Benchmark;
-  data: Progress;
-  ink: string;
-}) {
-  const from = stamp(data.previous.from),
-    span = stamp(data.current.to) - from;
-  return (
-    <Spark
-      values={b.series.map((p) => (b.unit === "swim" ? p.rolling : p.value))}
-      dates={b.series.map((p) => (stamp(p.day) - from) / span)}
-      ink={ink}
-      reverse={paceUnit(b.unit)}
-    />
-  );
-}
-
 export function TrainingVolume({
   data,
   sport,

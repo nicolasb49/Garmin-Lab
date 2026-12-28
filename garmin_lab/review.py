@@ -1,11 +1,16 @@
 """Descriptive comparisons over two equal blocks of local calendar days."""
 
 from datetime import date, timedelta
-from statistics import mean, median
+from math import ceil, isfinite
+from statistics import mean, median, quantiles
 
 DEFAULT_WEEKS = 12
 SPORTS = ("swimming", "cycling", "running", "strength")
 RECOVERY = ("sleep", "hrv", "resting")
+
+
+def last_completed_day(today=None):
+    return (today or date.today()) - timedelta(days=1)
 
 
 def difference(current, previous, usable=True):
@@ -39,6 +44,44 @@ def periods(end, weeks):
 def review(sessions, days, end, weeks=DEFAULT_WEEKS):
     previous, start = periods(end, weeks)
     return compare_periods(sessions, days, previous, start, end)
+
+
+def paired_recovery(older, newer, by_day, *, ranges=False):
+    # Pair first Monday with first Monday, etc. For partial weeks, never
+    # substitute another weekday or shift a pair to fill a missing reading.
+    earlier_dates = {
+        (i // 7, date.fromisoformat(d).weekday()): d for i, d in enumerate(older)
+    }
+    paired_dates = [
+        (d, earlier_dates.get((i // 7, date.fromisoformat(d).weekday())))
+        for i, d in enumerate(newer)
+    ]
+    minimum = ceil(0.75 * max(len(older), len(newer)))
+    recovery = {}
+    for key in RECOVERY:
+        pairs = [
+            (by_day.get(day, {}).get(key), by_day.get(prev, {}).get(key))
+            for day, prev in paired_dates
+        ]
+        matched = [
+            (a, b)
+            for a, b in pairs
+            if a is not None and b is not None and isfinite(a) and isfinite(b)
+        ]
+        current = mean(a for a, _ in matched) if matched else None
+        previous = mean(b for _, b in matched) if matched else None
+        recovery[key] = {
+            **difference(current, previous, len(matched) >= minimum),
+            "pairs": len(matched),
+        }
+        if ranges and len(matched) >= minimum:
+            recent, earlier = zip(*matched)
+            recovery[key].update(
+                window=minimum,
+                earlierRange=quantiles(earlier, method="inclusive")[::2],
+                recentRange=quantiles(recent, method="inclusive")[::2],
+            )
+    return recovery
 
 
 def compare_periods(sessions, days, previous, start, end):
@@ -113,29 +156,6 @@ def compare_periods(sessions, days, previous, start, end):
                 sport_time(old, sport),
                 complete and all(sport not in p["untimedSports"] for p in (old, new)),
             )
-    # Pair first Monday with first Monday, etc. For partial weeks, never
-    # substitute another weekday or shift a pair to fill a missing reading.
-    earlier = {
-        (i // 7, date.fromisoformat(d).weekday()): d
-        for i, d in enumerate(calendar[:half])
-    }
-    paired_dates = [
-        (d, earlier.get((i // 7, date.fromisoformat(d).weekday())))
-        for i, d in enumerate(calendar[half:])
-    ]
-    recovery = {}
-    for key in RECOVERY:
-        pairs = [
-            (by_day.get(day, {}).get(key), by_day.get(prev, {}).get(key))
-            for day, prev in paired_dates
-        ]
-        matched = [(a, b) for a, b in pairs if a is not None and b is not None]
-        current = mean(a for a, _ in matched) if matched else None
-        previous = mean(b for _, b in matched) if matched else None
-        recovery[key] = {
-            **difference(current, previous, len(matched) >= half * 0.75),
-            "pairs": len(matched),
-        }
     heat = []
     for d, rows in daily.items():
         seconds = sum(s["duration"] for s in rows if (s.get("duration") or 0) > 0)
@@ -150,7 +170,7 @@ def compare_periods(sessions, days, previous, start, end):
         "previous": old,
         "current": new,
         "changes": changes,
-        "recovery": recovery,
+        "recovery": paired_recovery(calendar[:half], calendar[half:], by_day),
         "weeks": [
             totals(block[i : i + 7])
             for block in (calendar[:half], calendar[half:])

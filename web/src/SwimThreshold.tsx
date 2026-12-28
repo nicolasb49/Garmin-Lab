@@ -1,6 +1,13 @@
 import { useState, type FormEvent } from "react";
-import { api, clock, label, type Profile, type SwimChoice } from "./model";
+import { api, clock, dateText, type Profile, type SwimChoice } from "./model";
 import { useLocalData } from "./useRecovery";
+
+const sourceLabel: Record<Profile["cssReference"]["source"], string> = {
+  tested: "Tested",
+  estimated: "Estimated from hard efforts",
+  manual: "Manual",
+  insufficient: "Insufficient data",
+};
 
 type Choices = {
   options: SwimChoice[];
@@ -240,8 +247,18 @@ function Controls({
 export function SwimThreshold({ profile, reload }: Props) {
   const [opened, setOpened] = useState(false);
   const { data, error } = useLocalData<Choices>(opened ? "css" : null, profile);
+  const ref = profile.cssReference;
   return (
     <div className="swim-threshold">
+      <div className="volume-summary mt-4">
+        <strong>{ref.pace == null ? "—" : clock(ref.pace) + " /100 m"}</strong>
+        <span>
+          {sourceLabel[ref.source]}
+          {ref.pace != null && ref.day
+            ? " · " + dateText(ref.day, { dateStyle: "medium" })
+            : ""}
+        </span>
+      </div>
       <details onToggle={(e) => setOpened(e.currentTarget.open)}>
         <summary>Manage CSS and eligibility</summary>
         {profile.cssReference.expires && (
@@ -269,7 +286,7 @@ export function SwimThreshold({ profile, reload }: Props) {
           {[...profile.cssHistory].reverse().map((entry, i) => (
             <div key={i} className="py-2">
               <b>
-                {entry.day} · {label(entry.source)} ·{" "}
+                {entry.day} · {sourceLabel[entry.source]} ·{" "}
                 {entry.pace == null ? "—" : clock(entry.pace) + " /100 m"}
               </b>
               <small>

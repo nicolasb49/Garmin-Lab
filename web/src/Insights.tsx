@@ -89,8 +89,11 @@ function observation(row: Observation) {
         <span>{observationChange(row)}</span>
       </summary>
       <p>
-        {row.source}. {row.match && "First matching session per date. "}At least{" "}
-        {row.window} recorded days per window.
+        {row.source}.{" "}
+        {["sleep", "hrv", "resting"].includes(row.key)
+          ? `Mean over matched weekdays, at least ${row.window} pairs.`
+          : `Median on recorded days, at least ${row.window} per window.`}
+        {row.match && " First matching session per date."}
       </p>
       <p>
         Earlier · {row.before} days · middle 50%{" "}
@@ -125,7 +128,7 @@ function Observations({ data }: { data: Overview }) {
       {rows.length ? (
         <>
           <div className="observation-head">
-            <span>Median on recorded days</span>
+            <span>Measure</span>
             <span>Earlier</span>
             <span>Recent</span>
             <span>Change</span>

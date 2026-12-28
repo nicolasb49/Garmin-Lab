@@ -1,4 +1,4 @@
-"""One definition of a comparable day, period change and display direction."""
+"""One definition of a comparable day, period change and numeric status."""
 
 from collections import defaultdict
 from statistics import median, quantiles
@@ -17,27 +17,14 @@ def category(metric):
 
 
 def interpretation(metric, unit, change):
-    """A stable display band is distinct from equality and from missing data."""
-    delta, pct = change["delta"], change["percent"]
-    kind = category(metric)
+    delta = change["delta"]
     if delta is None:
         status = "insufficient"
     elif delta == 0:
         status = "unchanged"
     else:
         status = "increased" if delta > 0 else "decreased"
-    if delta is None:
-        direction = "unknown"
-    elif kind in ("endurance", "volume") or unit == "swim":
-        direction = "neutral"
-    elif pct is not None and abs(pct) < 1:
-        direction = "steady"
-    elif pct is None:
-        direction = "unknown"
-    else:
-        better = delta < 0 if unit in ("time", "pace") else delta > 0
-        direction = "better" if better else "worse"
-    return {"category": kind, "status": status, "direction": direction}
+    return {"category": category(metric), "status": status}
 
 
 def daily_trend(rows, metric, unit, split, *, separated=False):

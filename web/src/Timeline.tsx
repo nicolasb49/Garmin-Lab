@@ -29,7 +29,12 @@ import {
   metricName,
   paceUnit,
 } from "./progress";
-import { ProgressRange, description, formatValue } from "./ProgressUI";
+import {
+  ProgressRange,
+  completedDay,
+  description,
+  formatValue,
+} from "./ProgressUI";
 import { Reading, fullDay, spanLabel } from "./Reading";
 import {
   type History,
@@ -679,7 +684,7 @@ export default function Timeline({
   }
   const [chosen, choose] = useState<State>();
   const [revision, refresh] = useState(0);
-  const through = end || today();
+  const through = end || completedDay();
   const start = offset(through, 1 - 7 * Number(weeks));
   const { data, error } = useLocalData<Progress>(
     "progress?weeks=" + weeks + "&end=" + through,
@@ -730,9 +735,10 @@ export default function Timeline({
                 setEnd("");
               }}
             >
-              Latest
+              Latest complete day
             </button>
           )}
+          {through === today() && <small>Today is still in progress.</small>}
         </div>
       </div>
       {error || history.error ? (

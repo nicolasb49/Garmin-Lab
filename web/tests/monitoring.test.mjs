@@ -9,6 +9,7 @@ import {
   recoveryDays,
   recoveryTrend,
   pair,
+  recoveryNames,
   source,
 } from "../src/monitoring.ts";
 import { plus } from "../src/model.ts";
@@ -84,6 +85,14 @@ test("exposure uses existing load, includes manual time once and leaves unsample
   assert.equal(strength.get(first)[key], 0);
   assert.equal(all.get(first).garminLoad, 81);
   assert.equal(source("load"), "Calculated from HR zones");
+  assert.equal(source("battery"), "Garmin estimate");
+  assert.equal(source("garminLoad"), "Garmin estimate");
+  assert.equal(source("hrv"), "Garmin recording");
+  assert.equal(source("resting"), "Garmin recording");
+  assert.equal(source("sleep"), "Garmin recording");
+  assert.equal(recoveryNames.load, "HR zone load · calculated · AU");
+  assert.equal(recoveryNames.garminLoad, "Garmin load · estimated");
+  assert.equal(recoveryNames.battery, "Body Battery · Garmin estimate");
   assert.equal(recoveryTrend(strength, dates, "load", false)[0].load, null);
   assert.equal(recoveryTrend(all, dates, "load", false)[2].load, 0);
   assert.deepEqual(

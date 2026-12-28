@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  direction,
   missingReason,
   primary,
   orderedSports,
@@ -55,11 +54,7 @@ test("goals prioritise eligible sports without manufacturing a trend", () => {
   assert.equal(featuredSport(["strength"], data), undefined);
 });
 
-test("swim pace stays descriptive even at similar stroke counts", () => {
-  assert.equal(direction(swim), "neutral");
-  assert.equal(direction(effort), "neutral");
-  assert.equal(direction({ ...effort, percent: 0.6 }), "neutral");
-  assert.equal(direction(missing), "unknown");
+test("missing comparisons say which period lacks matching days", () => {
   assert.equal(missingReason(missing), "No recent match");
   assert.equal(
     missingReason({ ...missing, before: 4, after: 9 }),
@@ -67,18 +62,12 @@ test("swim pace stays descriptive even at similar stroke counts", () => {
   );
 });
 
-test("use the server direction and never rate missing data, endurance or volume", () => {
-  const better = { ...swim, unit: "pace", direction: "better" };
-  assert.equal(direction(better), "better");
-  assert.equal(direction({ ...better, percent: null, delta: null }), "unknown");
-  assert.equal(direction({ ...better, direction: "steady" }), "steady");
-  for (const metric of ["endurance", "sets", "reps", "volume"]) {
-    const work = { ...better, metric, percent: 80 };
-    assert.equal(direction(work), "neutral");
-    assert.equal(primary([work]), undefined);
-  }
-  assert.equal(primary([better], null), undefined);
-  assert.equal(primary([longer, better], { ...better }), better);
+test("endurance and volume never stand in for a performance comparison", () => {
+  const run = { ...swim, unit: "pace" };
+  for (const metric of ["endurance", "sets", "reps", "volume"])
+    assert.equal(primary([{ ...run, metric, percent: 80 }]), undefined);
+  assert.equal(primary([run], null), undefined);
+  assert.equal(primary([longer, run], { ...run }), run);
 });
 
 test("swimming defaults to pool pace regardless of the direction of change", () => {

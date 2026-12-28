@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { clock, color, dateText, label, num, type View } from "./model";
 import { Blank, Metric } from "./components";
 import { Spark, TrainingVolume } from "./ProgressCharts";
+import { matchingDays } from "./ProgressUI";
 import { timelineLink, type Benchmark } from "./progress";
 import { useLocalData } from "./useRecovery";
 import { SwimThreshold } from "./SwimThreshold";
@@ -46,6 +47,7 @@ function Card({
   value,
   hint,
   change,
+  days,
   values,
   reverse,
   choose,
@@ -54,6 +56,7 @@ function Card({
   value: string;
   hint: string;
   change: string;
+  days?: string;
   values: (number | null)[];
   reverse?: boolean;
   choose: () => void;
@@ -65,6 +68,7 @@ function Card({
         <small>{change}</small>
         <Spark ink={ink} reverse={reverse} values={values} />
       </div>
+      {days && <small>{days}</small>}
     </button>
   );
 }
@@ -141,7 +145,10 @@ function Distances({
                     <td data-field="Recent typical pace" title={g?.condition}>
                       {swimPace(typical(g))}
                     </td>
-                    <td data-field="Trend">{paceChange(g?.delta)}</td>
+                    <td data-field="Trend">
+                      {paceChange(g?.delta)}
+                      {g?.delta != null && <small>{matchingDays(g)}</small>}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -316,6 +323,9 @@ function Endurance({
                   {group.event} · {group.condition}
                 </small>
               )}
+              {item?.previous != null && item.current != null && (
+                <small>{matchingDays(item)}</small>
+              )}
             </span>
             <span>{fmt(item?.previous ?? null)}</span>
             <b>{fmt(item?.current ?? null)}</b>
@@ -427,7 +437,10 @@ export default function SwimmingProgress({
             hint={
               ref.pace == null
                 ? ref.quality
-                : label(ref.source) + " · " + ref.quality
+                : label(ref.source) +
+                  " · " +
+                  ref.quality +
+                  (ref.day ? " · " + full(ref.day) : "")
             }
             change={paceChange(css.at(-1)?.delta)}
             values={css.flatMap((p) =>
@@ -451,6 +464,7 @@ export default function SwimmingProgress({
                 : "No matching sets"
             }
             change={paceChange(group?.delta)}
+            days={group?.delta != null ? matchingDays(group) : undefined}
             values={group?.series.map((p) => p.value) ?? []}
             reverse
             choose={() => show("Pace")}
@@ -468,6 +482,7 @@ export default function SwimmingProgress({
                 ? "Median " + signedDistance(run.delta).toLowerCase()
                 : "—"
             }
+            days={run?.delta != null ? matchingDays(run) : undefined}
             values={run?.series.map((p) => p.value) ?? []}
             choose={() => show("Endurance")}
           />

@@ -1,5 +1,5 @@
 import { useCallback, useState, type FormEvent } from "react";
-import { CalendarCheck, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import { Modal } from "./components";
 import { api, today } from "./model";
 import {
@@ -206,38 +206,6 @@ export function DailyEditor({
     <Modal close={dismiss}>
       <CheckInForm editor={editor} close={dismiss} />
     </Modal>
-  );
-}
-
-export function QuickCheckIn({ refresh }: { refresh: () => void }) {
-  const [open, setOpen] = useState(false),
-    [saved, setSaved] = useState(false);
-  return (
-    <div className="quick-check">
-      <button className="link" onClick={() => setOpen(true)}>
-        <CalendarCheck />
-        Daily check-in
-      </button>
-      {saved && (
-        <small role="status">
-          <Check size={14} /> Saved locally
-        </small>
-      )}
-      {open && (
-        <DailyEditor
-          initialDay={today()}
-          close={() => {
-            setOpen(false);
-            refresh();
-          }}
-          saved={() => {
-            setOpen(false);
-            setSaved(true);
-            refresh();
-          }}
-        />
-      )}
-    </div>
   );
 }
 

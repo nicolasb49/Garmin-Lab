@@ -3,6 +3,7 @@
 from datetime import date, datetime
 
 import numpy as np
+import pytest
 from fastapi.testclient import TestClient
 
 from garmin_lab import db
@@ -84,7 +85,11 @@ def test_observations_without_associations_and_no_history_leakage():
     anchor = date(2025, 2, 14)
     with db.connect() as c:
         for i in (-1, 0, 1, 2, 41, 42, 43, 83, 84):
-            metrics = {"hrv": 42, "sleep": 3600 * (7 if i < 42 else 8)}
+            metrics = {
+                "hrv": 42,
+                "sleep": 3600 * (7 if i < 42 else 8),
+                "score": 80 if i < 42 else 90,
+            }
             if i < 43:
                 metrics["resting"] = 60
             c.execute(
@@ -94,11 +99,53 @@ def test_observations_without_associations_and_no_history_leakage():
     data = client.get(url + "?end=" + str(anchor + 83 * DAY)).json()
     assert not data["emerging"] and not data["supported"]
     assert data["recordedDays"] == 7
-    sleep, hrv = data["observations"]
-    assert (sleep["previous"], sleep["current"], sleep["delta"]) == (7, 8, 1)
-    assert (sleep["before"], sleep["after"]) == (4, 3)
-    assert hrv["delta"] == 0 and hrv["key"] == "hrv"
-    assert all("effect" not in o for o in data["observations"])
+    (score,) = data["observations"]
+    assert score["key"] == "score"
+    assert (score["previous"], score["current"], score["delta"]) == (80, 90, 10)
+    assert (score["before"], score["after"]) == (4, 3)
+    assert "effect" not in score
+
+
+@pytest.mark.parametrize("pairs", [31, 32])
+def test_review_and_insights_use_the_same_pairs_means_and_minimum(pairs):
+    end = date.today() - DAY
+    with db.connect() as c:
+        for i in range(84):
+            day = end - (83 - i) * DAY
+            j = i % 42
+            # Outliers move the mean. Large unpaired readings must not move it.
+            if i < 42:
+                metrics = {"sleep": 25200, "hrv": 42, "resting": 60}
+                if j >= pairs:
+                    metrics = {"sleep": 36000, "hrv": 120, "resting": 90}
+            elif j < pairs:
+                metrics = {
+                    "sleep": 28800 + (3600 if j == 0 else 0),
+                    "hrv": 42,
+                    "resting": 50 if j == 0 else 60,
+                }
+            else:
+                metrics = {}
+            c.execute("INSERT INTO days VALUES(?,?)", (str(day), db.encode(metrics)))
+    review = client.get("/api/review").json()["recovery"]
+    assert client.get("/api/progress").json()["recovery"] == review
+    assert all(row["pairs"] == pairs for row in review.values())
+    observed = {o["key"]: o for o in client.get(url).json()["observations"]}
+    if pairs == 31:
+        assert not observed
+        assert all(row["delta"] is None for row in review.values())
+        return
+    assert observed.keys() == review.keys()
+    for key, row in observed.items():
+        assert row["before"] == row["after"] == row["window"] == pairs
+        for field in ("previous", "current", "delta"):
+            scale = 3600 if key == "sleep" else 1
+            assert row[field] * scale == pytest.approx(review[key][field])
+    assert observed["sleep"]["earlierRange"] == [7, 7]
+    assert observed["sleep"]["recentRange"] == [8, 8]
+    assert observed["sleep"]["delta"] == 1 + 1 / pairs
+    assert observed["hrv"]["delta"] == 0
+    assert observed["resting"]["delta"] == -10 / pairs
 
 
 def test_one_sided_data_cannot_pass_even_with_many_observations():
@@ -107,7 +154,7 @@ def test_one_sided_data_cannot_pass_even_with_many_observations():
     rng = np.random.default_rng(2)
     for i in range(84):
         x = rng.uniform(6, 9)
-        snap.daily[start + i * DAY] = {"sleep": x, "hrv": x * 10 + rng.normal()}
+        snap.daily[start + i * DAY] = {"sleep": x * 3600, "hrv": x * 10 + rng.normal()}
     report = evaluate(
         snap,
         Query(x="sleep", y="hrv"),
@@ -126,7 +173,7 @@ def test_uneven_calendar_coverage_is_exploratory():
     rng = np.random.default_rng(8)
     for i in [*range(0, 84, 5), *range(84, 168)]:
         x = rng.uniform(6, 9)
-        snap.daily[start + i * DAY] = {"sleep": x, "hrv": x * 10 + rng.normal()}
+        snap.daily[start + i * DAY] = {"sleep": x * 3600, "hrv": x * 10 + rng.normal()}
     report = evaluate(
         snap, Query(x="sleep", y="hrv"), Settings(), topic="recovery", family=20
     )
@@ -173,3 +220,23 @@ def test_symptom_observations_keep_explicit_zero_and_ignore_unrated_dates():
     assert rating["topic"] == "symptoms"
     assert rating["after"] == rating["before"] == 3
     assert rating["previous"] == 2 and rating["current"] == 0 and rating["delta"] == -2
+
+
+def test_equal_sleep_means_stay_equal_when_converted_to_hours():
+    with db.connect() as c:
+        for i in range(84):
+            seconds = 22019 if i < 42 else (22018 if i % 2 else 22020)
+            c.execute(
+                "INSERT INTO days VALUES(?,?)",
+                (
+                    str(date.today() - (84 - i) * DAY),
+                    db.encode({"sleep": seconds}),
+                ),
+            )
+    (sleep,) = client.get(url).json()["observations"]
+    assert sleep["previous"] == sleep["current"] == 22019 / 3600
+    assert (
+        sleep["delta"]
+        == client.get("/api/review").json()["recovery"]["sleep"]["delta"]
+        == 0
+    )

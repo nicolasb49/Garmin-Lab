@@ -60,7 +60,7 @@ def interval_group(event, condition, points, split):
     }
 
 
-def swimming_progress(conn, days, end, weeks):
+def swimming_progress(conn, days, end, weeks, *, records_end=None):
     """Read each swim once for records, retaining detailed efforts only within range."""
     start, recent = periods(end, weeks)
     split = str(recent)
@@ -68,9 +68,9 @@ def swimming_progress(conn, days, end, weeks):
     groups, runs = defaultdict(list), defaultdict(list)
     records, sessions = {}, []
     longest = None
-    for s in selected_sessions(conn, "swimming", date.min, end):
+    for s in selected_sessions(conn, "swimming", date.min, records_end or end):
         day = s["start"][:10]
-        in_range = day >= str(start)
+        in_range = str(start) <= day <= str(end)
         identity = {"day": day, "id": s["id"]}
         for event, condition, _, p in swim_efforts(s, details=True):
             key = p["stroke"], p["distance"]

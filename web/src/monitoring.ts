@@ -69,13 +69,13 @@ export const recoveryNames: Record<string, string> = {
   score: "Sleep quality · Garmin score",
   hrv: "Overnight HRV · ms",
   resting: "Resting HR · bpm",
-  battery: "Body Battery",
+  battery: "Body Battery · Garmin estimate",
   weight: "Bodyweight · kg",
   wellbeing: "Physical wellbeing · 1–5",
   fatigue: "Fatigue · 1–5",
   duration: "Training time",
-  load: "HR zone load · AU",
-  garminLoad: "Garmin load",
+  load: "HR zone load · calculated · AU",
+  garminLoad: "Garmin load · estimated",
 };
 export function source(key: string) {
   if (key.startsWith("symptom-") || ["wellbeing", "fatigue"].includes(key))
