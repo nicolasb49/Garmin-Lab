@@ -193,8 +193,14 @@ def test_today_counts_for_records_and_longest_but_not_comparisons():
     assert data["intervals"][0]["current"] == 100
     records = client.get("/api/progress/records?sport=swimming").json()
     assert {r["id"] for r in records} == {"2-0"}
-    sports = client.get("/api/overview").json()["performance"]
-    swim_status = next(s for s in sports if s["sport"] == "swimming")
+    progress = client.get("/api/overview").json()["progress"]
+    swim_status = next(
+        s
+        for group in progress
+        for s in group["evidence"]
+        if s.get("sport") == "swimming"
+    )
+    assert swim_status["target"] == data["target"] == 1000
     assert swim_status["sessions"] == 1 and swim_status["last"] == str(date.today())
     assert swim_status["longest"] == {
         "id": "2-0",

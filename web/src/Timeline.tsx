@@ -43,6 +43,7 @@ import {
   pairName,
   interventions,
 } from "./monitoring";
+import { AskLink } from "./Navigation";
 import { useLocalData, useRecovery } from "./useRecovery";
 import { DailyEditor, ExistingRehab } from "./RecoveryForms";
 import {
@@ -739,6 +740,7 @@ export default function Timeline({
             </button>
           )}
           {through === today() && <small>Today is still in progress.</small>}
+          <AskLink start={start} end={through} />
         </div>
       </div>
       {error || history.error ? (

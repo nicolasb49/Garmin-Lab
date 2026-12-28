@@ -15,6 +15,7 @@ import {
 import { ChangeLabel, formatValue, matchingDays } from "./ProgressUI";
 import { Reading, fullDay } from "./Reading";
 import { SeasonTrack } from "./SeasonTrack";
+import { incompleteReason, incompleteWorkouts } from "./strength";
 import { useLocalData } from "./useRecovery";
 import { ThresholdPower } from "./ThresholdPower";
 import { PerformanceChart, TrainingVolume } from "./ProgressCharts";
@@ -211,19 +212,18 @@ function Records({
 }
 
 function MissingSets({ view }: { view: View }) {
-  const pending = view.activities.filter((a) => a.needsSets);
+  const pending = incompleteWorkouts(view.activities);
   if (!pending.length) return null;
   return (
     <section className="panel missing-sets">
       <details>
         <summary>
-          Sets not logged · {pending.length}{" "}
+          Workouts to complete · {pending.length}{" "}
           {pending.length === 1 ? "workout" : "workouts"} · All time
         </summary>
         <p>
-          These Garmin recordings have one incomplete set. They count towards
-          time and frequency. Add exercises to the original workout to include
-          sets, reps and volume.
+          These Garmin recordings are missing set details or exercise names.
+          Named sets with reps make exercise comparisons possible.
         </p>
         <div className="set-queue">
           {pending.map((a) => (
@@ -234,7 +234,7 @@ function MissingSets({ view }: { view: View }) {
                   {a.start.slice(11, 16)}
                 </b>
                 <small>
-                  {a.name} · {duration(a.duration)}
+                  {a.name} · {duration(a.duration)} · {incompleteReason(a)}
                 </small>
               </button>
               <button

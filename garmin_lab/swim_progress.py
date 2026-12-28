@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import date
 from statistics import median
 
+from . import priorities
 from .comparison import selected_sessions, stroke_band, swim_efforts
 from .metrics import rows_for
 from .review import periods, review
@@ -123,6 +124,7 @@ def swimming_progress(conn, days, end, weeks, *, records_end=None):
         ),
         "records": list(records.values()),
         "longest": longest,
+        "target": priorities.measures(conn)["swimDistance"],
         "endurance": sorted(
             endurance, key=lambda g: g["longest"]["value"], reverse=True
         ),

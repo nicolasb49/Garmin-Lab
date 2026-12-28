@@ -14,7 +14,6 @@ import {
 import { axis, Blank, grid, Metric, tooltip } from "./components";
 import { clock, color, dateText, label, num } from "./model";
 import {
-  goal,
   metres,
   swimPace,
   type Interval,
@@ -125,14 +124,14 @@ export function DevelopmentChart({
               stroke="#92a4bc"
               strokeDasharray="4 4"
             />
-            {endurance && (
+            {endurance && data.target != null && (
               <ReferenceLine
-                y={goal}
+                y={data.target}
                 ifOverflow="extendDomain"
                 stroke={ink}
                 strokeDasharray="5 5"
                 label={{
-                  value: "1,000 m goal",
+                  value: metres(data.target) + " goal",
                   position: "insideTopRight",
                   fontSize: 12,
                   fill: ink,

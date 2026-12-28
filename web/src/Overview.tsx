@@ -4,7 +4,6 @@ import {
   ArrowRight,
   CalendarCheck,
   ChartNoAxesCombined,
-  ChevronRight,
   HeartPulse,
   Moon,
 } from "lucide-react";
@@ -20,7 +19,7 @@ import {
   sum,
   today,
 } from "./model";
-import { Blank, Sport } from "./components";
+import { Blank } from "./components";
 import { DailyEditor } from "./RecoveryForms";
 import { Spark, TrainingVolume } from "./ProgressCharts";
 import {
@@ -34,12 +33,13 @@ import {
 } from "./ProgressUI";
 import {
   type OverviewData,
-  type SportStatus,
+  footballSummary,
+  leadEvidence,
   symptomSummary,
   trainingSummary,
 } from "./overviewData";
 import { type Progress, type RangeProps, weeklyReadings } from "./progress";
-import { goal, metres } from "./swimData";
+import { Priorities } from "./Priorities";
 import { useLocalData } from "./useRecovery";
 import { WeeklyOverview } from "./WeeklySummary";
 import "./overview.css";
@@ -58,38 +58,18 @@ const signed = (seconds: number) =>
     ? "Same"
     : (seconds > 0 ? "+" : "−") + duration(Math.abs(seconds));
 
-function Focus({
-  data,
-  activities,
-}: {
-  data: OverviewData;
-  activities: View["activities"];
-}) {
+function Focus({ data }: { data: OverviewData }) {
   const focus = data.priorities[0];
-  const area = focus?.area;
-  const sport = data.performance.find(
-    (s) =>
-      s.highlight?.delta != null &&
-      (s.sport === area ||
-        (area === "endurance" && ["cycling", "running"].includes(s.sport))),
-  );
+  const lead = leadEvidence(data.progress);
   let context: ReactNode;
-  if (area === "health" || area === "symptoms")
+  if (lead?.kind === "symptoms")
     context = symptomSummary(data.recovery.symptoms);
-  else if (area === "football") {
-    const { from, to } = data.training.current;
-    const n = activities.filter(
-      (a) =>
-        /football|soccer/i.test(a.sport) &&
-        a.start.slice(0, 10) >= from &&
-        a.start.slice(0, 10) <= to,
-    ).length;
-    context = `${n} football ${n === 1 ? "session" : "sessions"} in the last 14 days.`;
-  } else if (sport) {
-    const b = sport.highlight!;
+  else if (lead?.kind === "football") context = footballSummary(lead);
+  else if (lead?.kind === "sport" && lead.highlight?.delta != null) {
+    const b = lead.highlight;
     context = (
       <>
-        {label(sport.sport)} · {description(b, sport.sport)} ·{" "}
+        {label(lead.sport)} · {description(b, lead.sport)} ·{" "}
         <ChangeLabel item={b} /> {matchingDays(b)}
       </>
     );
@@ -293,51 +273,6 @@ function Changes({ events }: { events: OverviewData["changes"] }) {
   );
 }
 
-function SportRow({ status }: { status: SportStatus }) {
-  const { sport, highlight: b, longest, sessions, last } = status;
-  return (
-    <a href={"#" + sport} className="sport-status">
-      <span className="sport-name">
-        <Sport sport={sport} />
-        {label(sport)}
-      </span>
-      <div>
-        {b ? (
-          <>
-            {description(b, sport)}
-            {sport !== "strength" && <small>{b.condition}</small>}
-          </>
-        ) : sessions ? (
-          "No comparable efforts yet"
-        ) : (
-          "No sessions in the last 12 weeks"
-        )}
-        {longest && (
-          <small>
-            Longest continuous freestyle {metres(longest.value)} of{" "}
-            {metres(goal)} · {dateText(longest.day)}
-          </small>
-        )}
-      </div>
-      <div className="sport-result">
-        {b ? (
-          <>
-            <ChangeLabel item={b} />
-            <small>{matchingDays(b)}</small>
-          </>
-        ) : (
-          last && (
-            <small>
-              Last session {dateText(last, { dateStyle: "medium" })}
-            </small>
-          )
-        )}
-      </div>
-      <ChevronRight size={16} />
-    </a>
-  );
-}
-
 function RecoveryAverages({
   data,
   days,
@@ -464,21 +399,17 @@ export default function Overview({
         </p>
       ) : (
         <>
-          <Focus data={data} activities={activities} />
+          <Focus data={data} />
           <div className="status-grid">
             <RecoveryToday data={data.recovery} />
             <TrainingContext data={data.training} />
           </div>
           <Changes events={data.changes} />
-          <section className="panel">
-            <div className="section-title">
-              <h2>Performance · last 12 weeks</h2>
-              <span>Recent six weeks vs the six before</span>
-            </div>
-            {data.performance.map((s) => (
-              <SportRow key={s.sport} status={s} />
-            ))}
-          </section>
+          <Priorities
+            progress={data.progress}
+            activities={activities}
+            open={view.open}
+          />
         </>
       )}
       <More

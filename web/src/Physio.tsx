@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, CalendarDays, ChevronDown, Download } from "lucide-react";
+import { CalendarDays, ChevronDown, Download } from "lucide-react";
 import { today, type View } from "./model";
 import { useLocalData } from "./useRecovery";
 import "./physio.css";
@@ -446,12 +446,6 @@ export default function Physio({
   const { data, error } = useLocalData<Report>(path, activities);
   return (
     <div className="physio" lang="de">
-      <a
-        className="link back"
-        href={end === today() ? "#check-in" : "#check-in?end=" + end}
-      >
-        <ArrowLeft /> Daily check-in
-      </a>
       <div className="pagehead">
         <h1>Physio-Bericht</h1>
         {data && (

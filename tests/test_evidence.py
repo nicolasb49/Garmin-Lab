@@ -121,3 +121,19 @@ def test_default_periods_match_insights_and_keep_weekly_summary_separate():
     assert comparison.start == comparison.end - timedelta(days=41)
     assert weekly.start == weekly.end - timedelta(days=6)
     assert weekly.previous == weekly.end - timedelta(days=13)
+
+
+def test_goal_facts_use_only_selected_targets():
+    with db.connect() as c:
+        db.put(c, "recovery_goals", ["Swim", "Strength"])
+        db.put(
+            c,
+            "goal_measures",
+            {"swimDistance": 1500, "strengthExercise": "Bench press"},
+        )
+    facts = evidence(Focus(topic="goals"))["facts"]
+    assert "1500 m" in facts[0]["text"] and "Bench press" in facts[1]["text"]
+    with db.connect() as c:
+        db.put(c, "goal_measures", {"swimDistance": None, "strengthExercise": None})
+    facts = evidence(Focus(topic="goals"))["facts"]
+    assert "target" not in facts[0]["text"] and "exercise" not in facts[1]["text"]

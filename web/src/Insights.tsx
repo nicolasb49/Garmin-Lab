@@ -1,3 +1,4 @@
+import { AskLink } from "./Navigation";
 import { useMemo, useState, type FormEvent } from "react";
 import { ChevronDown, ArrowRight } from "lucide-react";
 import {
@@ -614,6 +615,7 @@ export default function Insights({
               Open timeline <ArrowRight />
             </a>
           )}
+          {data && <AskLink start={data.start} end={data.end} />}
           <label>
             Period
             <select

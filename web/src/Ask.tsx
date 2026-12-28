@@ -8,6 +8,7 @@ import {
 import { today, sports, sportName } from "./model";
 import { Answer } from "./Answer";
 import { useConversation } from "./Conversation";
+import { askScope } from "./routes";
 const headings: Record<string, string> = {
   before: "What preceded your strongest efforts",
   sessions: "Matching sessions",
@@ -50,12 +51,13 @@ const questions = [
   ["Session history", "What happened before my strongest swims?"],
   ["Strength", "How does lower-body strength training relate to running pace?"],
 ];
-export default function Ask() {
+export default function Ask({ query }: { query?: string }) {
+  const scope = askScope(query);
   const { turns, working, context, draft, write, reset, send } =
     useConversation();
-  const [sport, choose] = useState("auto"),
-    [start, from] = useState(""),
-    [end, through] = useState("");
+  const [sport, choose] = useState(scope.sport ?? "auto"),
+    [start, from] = useState(scope.start ?? ""),
+    [end, through] = useState(scope.end ?? "");
   const form = useRef<HTMLFormElement>(null);
   const latest = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -196,7 +198,7 @@ export default function Ask() {
           }}
         />
         <div className="ask-tools">
-          <details>
+          <details open={!!(scope.sport || scope.start || scope.end)}>
             <summary>
               <SlidersHorizontal size={15} /> Refine dates and sport
             </summary>

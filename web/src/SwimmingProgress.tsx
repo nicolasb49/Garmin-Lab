@@ -13,7 +13,6 @@ import {
   intervalSelection,
   type IntervalChoice,
   distanceRows,
-  goal,
   metres,
   paceChange,
   swimPace,
@@ -111,7 +110,7 @@ function Distances({
                   <tr
                     key={distance}
                     className={
-                      distance === goal && stroke === "freestyle"
+                      distance === data.target && stroke === "freestyle"
                         ? "swim-target"
                         : ""
                     }
@@ -124,7 +123,7 @@ function Distances({
                       ) : (
                         metres(distance)
                       )}
-                      {distance === goal && stroke === "freestyle" && (
+                      {distance === data.target && stroke === "freestyle" && (
                         <small>Goal</small>
                       )}
                     </td>
@@ -266,6 +265,7 @@ function Endurance({
   open: (ids: string[]) => void;
 }) {
   const best = data.longest;
+  const { target } = data;
   const rows: [
     string,
     Supporting | null | undefined,
@@ -284,7 +284,8 @@ function Endurance({
         <span>{run?.condition}</span>
       </div>
       <div className="volume-summary">
-        <strong>{metres(best?.value)}</strong> of 1,000 m continuous
+        <strong>{metres(best?.value)}</strong>{" "}
+        {target != null && "of " + metres(target) + " "}continuous
         {best && (
           <button className="link" onClick={() => open([best.id])}>
             All-time longest · {full(best.day)}{" "}
@@ -294,16 +295,19 @@ function Endurance({
       </div>
       {best && (
         <>
-          <progress
-            max={goal}
-            value={Math.min(best.value, goal)}
-            aria-label="Continuous freestyle goal"
-          />
+          {target != null && (
+            <progress
+              max={target}
+              value={Math.min(best.value, target)}
+              aria-label="Continuous freestyle goal"
+            />
+          )}
           <small>
-            {best.value >= goal
-              ? "Goal reached"
-              : metres(goal - best.value) + " to go"}{" "}
-            · {clock(best.duration)} uninterrupted freestyle
+            {target != null &&
+              (best.value >= target
+                ? "Target reached · "
+                : metres(target - best.value) + " to go · ")}
+            {clock(best.duration)} uninterrupted freestyle
           </small>
         </>
       )}
@@ -343,8 +347,8 @@ function Endurance({
         <summary>How endurance is measured</summary>
         <p>
           Distance and time use each day’s longest single freestyle efforts
-          independently. The goal uses all recorded pool lengths and dates.
-          Separate sets never add up to a continuous swim.
+          independently. The all-time longest uses all recorded pool lengths and
+          dates. Separate sets never add up to a continuous swim.
         </p>
         <p>
           Rest ratio includes pauses as a share of elapsed time. Session
@@ -425,9 +429,13 @@ export default function SwimmingProgress({
         <div className="section-title">
           <h2>Performance summary</h2>
           <span>
-            {data.longest &&
-              "All-time best " + metres(data.longest.value) + " · "}
-            Goal 1,000 m continuous freestyle
+            {[
+              data.longest && "All-time best " + metres(data.longest.value),
+              data.target != null &&
+                "Goal " + metres(data.target) + " continuous freestyle",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         </div>
         <div className="swim-cards">

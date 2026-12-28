@@ -580,12 +580,6 @@ export default function Bricks({
           </div>
         </div>
         <div className="brick-actions">
-          <a className="link" href="#cycling">
-            Cycling
-          </a>
-          <a className="link" href="#running">
-            Running
-          </a>
           <button
             className="primary"
             disabled={!data?.options.length || busy}

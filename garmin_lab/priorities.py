@@ -1,6 +1,9 @@
 """One ordered list of training goals shared by the dashboard and Insights."""
 
+from datetime import date
+
 from . import db
+from .comparison import selected_sessions, strength_efforts
 
 DEFAULT_GOALS = [
     "Reduce existing symptoms and return to injury-free training",
@@ -65,6 +68,23 @@ def default_focus(goal):
 
 def goals(conn):
     return db.get(conn, "recovery_goals", DEFAULT_GOALS)
+
+
+def measures(conn):
+    return db.get(
+        conn, "goal_measures", {"swimDistance": 1000, "strengthExercise": None}
+    )
+
+
+def exercises(conn):
+    return sorted(
+        {
+            name
+            for session in selected_sessions(conn, "strength", date.min, date.today())
+            for name, *_ in strength_efforts(session, efficiency=True)
+            if name
+        }
+    )
 
 
 def resolve(names, overrides):

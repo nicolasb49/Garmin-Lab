@@ -145,3 +145,74 @@ def test_area_suggestions_and_combined_goals():
         "football",
         "swimming",
     ]
+
+
+def test_measures_follow_weighted_working_sets_and_survive_an_omitted_update():
+    editor = client.get(EDITOR).json()
+    assert editor["measures"] == {"swimDistance": 1000, "strengthExercise": None}
+    assert editor["exercises"] == []
+    prefs = client.get(PREFS).json()
+    assert "measures" not in prefs and "exercises" not in prefs
+    workout = {
+        "name": "Workout",
+        "start": str(date.today() - timedelta(days=1)) + "T10:00",
+        "duration": 1200,
+        "exercises": [
+            {"name": name, "sets": [{"reps": 5, **item}]}
+            for name, item in [
+                ("Squat", {"weight": 60}),
+                ("BENCH_PRESS", {"weight": 30}),
+                ("Bench press", {"weight": 40}),
+                ("Pull up", {"bodyweight": True}),
+                ("Curl", {"warmup": True, "weight": 10}),
+                ("Row", {}),
+            ]
+        ],
+    }
+    sid = client.post("/api/strength", json=workout).json()["id"]
+    assert client.get(EDITOR).json()["exercises"] == ["Bench press", "Squat"]
+    chosen = {"swimDistance": 20000, "strengthExercise": "Bench press"}
+    assert client.put(PREFS, json={**prefs, "measures": chosen}).is_success
+    assert client.put(PREFS, json=prefs).is_success
+    assert client.get(EDITOR).json()["measures"] == chosen
+    assert client.get("/api/progress/swimming").json()["target"] == 20000
+    assert client.delete("/api/strength/" + sid).is_success
+    assert client.get(EDITOR).json()["exercises"] == []
+    chosen["swimDistance"] = 50
+    assert client.put(PREFS, json={**prefs, "measures": chosen}).is_success
+    assert client.get(EDITOR).json()["measures"] == chosen
+    cleared = {"swimDistance": None, "strengthExercise": None}
+    assert client.put(PREFS, json={**prefs, "measures": cleared}).is_success
+    assert client.get(EDITOR).json()["measures"] == cleared
+    assert client.get("/api/progress/swimming").json()["target"] is None
+    groups = client.get("/api/overview").json()["progress"]
+    assert (
+        next(g for g in groups if g["area"] == "swimming")["evidence"][0]["target"]
+        is None
+    )
+
+
+@pytest.mark.parametrize(
+    "distance, exercise",
+    [
+        (49, None),
+        (20001, None),
+        (100.5, None),
+        ("100", None),
+        (True, None),
+        (100, "Unrecorded"),
+        (100, ""),
+    ],
+)
+def test_bad_measures_reject_the_whole_preference_edit(distance, exercise):
+    prefs = client.get(PREFS).json()
+    measures = {"swimDistance": distance, "strengthExercise": exercise}
+    assert (
+        client.put(PREFS, json={**prefs, "goals": [], "measures": measures}).status_code
+        == 422
+    )
+    assert client.get(PREFS).json() == prefs
+    assert client.get(EDITOR).json()["measures"] == {
+        "swimDistance": 1000,
+        "strengthExercise": None,
+    }

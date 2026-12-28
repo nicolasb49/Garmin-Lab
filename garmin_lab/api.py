@@ -187,6 +187,13 @@ def swimming_development(weeks: Literal["4", "12", "26", "52", "104"] = "12"):
         )
 
 
+@app.get("/api/progress/return")
+def sport_return(sport: Literal["running", "cycling", "swimming", "strength"]):
+    with db.connect() as conn:
+        conn.execute("BEGIN")
+        return moments.sport_return(conn, days(conn), sport, last_completed_day())
+
+
 @app.get("/api/progress/records")
 def benchmark_records(sport: Literal["running", "cycling", "swimming", "strength"]):
     with db.connect() as conn:

@@ -9,6 +9,7 @@ from pydantic import Field, StrictBool
 from . import db, physio, priorities
 from .physio_pdf import render_pdf
 from .planning import Input
+from .strength import exercise_key
 
 router = APIRouter(prefix="/api/recovery")
 Identifier = Annotated[int, Field(strict=True, gt=0)]
@@ -22,6 +23,11 @@ class Label(Input):
     active: StrictBool = True
 
 
+class GoalMeasures(Input):
+    swimDistance: int | None = Field(strict=True, ge=50, le=20000)
+    strengthExercise: str | None = Field(min_length=1)
+
+
 class Preferences(Input):
     # Allow a full legacy list of 30 goals plus the previous 200-character season focus.
     goals: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
@@ -29,6 +35,7 @@ class Preferences(Input):
     )
     focus: dict[str, str] | None = Field(default=None, max_length=31)
     labels: list[Label] = Field(max_length=200)
+    measures: GoalMeasures | None = None
 
 
 class Observation(Input):
@@ -83,6 +90,8 @@ def get_preferences(editor: bool = False):
         if editor:
             result.update(
                 topics=priorities.FOCUS,
+                measures=priorities.measures(conn),
+                exercises=priorities.exercises(conn),
                 focus=db.get(conn, "insight_settings", {}).get("focus", {}),
                 suggestions=priorities.resolve(result["goals"], {}),
             )
@@ -114,6 +123,15 @@ def set_preferences(data: Preferences):
             for g, k in overrides.items()
         ):
             raise HTTPException(422, "Choose an analysis area for a current goal.")
+        if data.measures is not None:
+            measures = data.measures.model_dump()
+            if exercise := measures["strengthExercise"]:
+                name = exercise_key(exercise).capitalize()
+                stored = priorities.measures(conn)["strengthExercise"]
+                if name != stored and name not in priorities.exercises(conn):
+                    raise HTTPException(422, "Choose a recorded strength exercise.")
+                measures["strengthExercise"] = name
+            db.put(conn, "goal_measures", measures)
         # Give existing IDs temporary names so two labels can safely swap names.
         conn.execute("UPDATE recovery_labels SET name=printf('%064d',id)")
         for item in data.labels:

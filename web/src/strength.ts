@@ -51,6 +51,23 @@ export const matchingRecordings = (activities: Activity[], day: string) =>
       a.start.startsWith(day),
   );
 
+export function incompleteWorkouts(activities: Activity[]) {
+  return activities
+    .filter((a) => a.needsSets || (a.unnamedSets ?? 0) > 0)
+    .sort((a, b) => b.start.localeCompare(a.start) || b.id.localeCompare(a.id));
+}
+
+export function incompleteReason(
+  activity: Pick<Activity, "needsSets" | "unnamedSets" | "sets">,
+) {
+  if (activity.needsSets) return "Sets not logged";
+  const unnamed = activity.unnamedSets ?? 0;
+  if (!unnamed) return "";
+  if (activity.sets != null && activity.sets >= unnamed)
+    return `${unnamed} of ${activity.sets} sets without an exercise name`;
+  return `${unnamed} ${unnamed === 1 ? "set" : "sets"} without an exercise name`;
+}
+
 export function exerciseNames(library?: Library) {
   const names = new Map<string, string>();
   for (const workout of [

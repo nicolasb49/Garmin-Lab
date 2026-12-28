@@ -2,15 +2,17 @@
 
 import json
 from collections import Counter
+from dataclasses import dataclass
 from datetime import date, timedelta
 from urllib.parse import urlencode
 
 from .metrics import rows_for
 from .progress import period_progress
-from .review import SPORTS, compare_periods
+from .review import DEFAULT_WEEKS, SPORTS, compare_periods, periods
 from .trends import representative
 
 DAY = timedelta(days=1)
+RETURN_LANES = ["performance", "time", "high", "sleep"]
 
 
 def key(g):
@@ -83,6 +85,109 @@ def returns(rows, days, start, end):
         yield sport, past, day, gap, between
 
 
+@dataclass
+class ReturnWindows:
+    baseline: date
+    first_end: date
+    latest: date
+    initial: dict | None
+    current: dict | None
+    has_recent: bool
+
+
+def return_windows(conn, days, sport, past, day, end, benchmark=None):
+    """Prefer a benchmark shared by all three windows, then the first comparison."""
+    length = min(21, (end - day).days + 1)
+    baseline = past - (length - 1) * DAY
+    first_end = day + (length - 1) * DAY
+    latest = end - (length - 1) * DAY
+
+    def groups(start, stop):
+        return period_progress(conn, days, baseline, start, stop, (sport,))["sports"][
+            sport
+        ]
+
+    early = groups(day, first_end)
+    recent = groups(latest, end) if latest > first_end else []
+    by_key = {tuple(key(g)): g for g in recent}
+    eligible = [g for g in early if not benchmark or tuple(key(g)) == benchmark]
+    common = [
+        g for g in eligible if by_key.get(tuple(key(g)), {}).get("delta") is not None
+    ]
+    initial = representative(common) or representative(eligible)
+    current = (
+        by_key.get(tuple(key(initial)))
+        if initial
+        else representative(
+            [g for g in recent if not benchmark or tuple(key(g)) == benchmark]
+        )
+    )
+    return ReturnWindows(baseline, first_end, latest, initial, current, bool(recent))
+
+
+def latest_return(conn, days, start, end, sport, *, at_start=False):
+    rows = list(
+        conn.execute(
+            "SELECT id,sport,start,distance FROM training_sessions WHERE start>=? AND start<? ORDER BY start,id",
+            (str(start - 366 * DAY), str(end + DAY)),
+        )
+    )
+    matches = [
+        r
+        for r in returns(rows, days, start, end)
+        if (not sport or r[0] == sport) and (not at_start or r[2] == start)
+    ]
+    return rows, matches[-1] if matches else None
+
+
+def sport_return(conn, days, sport, end):
+    start, _ = periods(end, DEFAULT_WEEKS)
+    _, match = latest_return(conn, days, start, end, sport)
+    if not match:
+        return None
+    _, past, day, _, _ = match
+    windows = return_windows(conn, days, sport, past, day, end)
+    return return_summary(match, windows, end)
+
+
+def return_summary(match, windows, end):
+    sport, past, day, gap, _ = match
+    initial, current = windows.initial, windows.current
+    group = initial or current
+
+    def window(first, last, g, field, count):
+        if g and g["delta"] is not None:
+            return {
+                "from": str(first),
+                "to": str(last),
+                "value": g[field],
+                "days": g[count],
+            }
+
+    return {
+        "sport": sport,
+        "last": str(past),
+        "day": str(day),
+        "gap": gap,
+        "link": link(
+            sport,
+            windows.baseline,
+            day,
+            windows.first_end,
+            RETURN_LANES,
+            initial,
+            "sport",
+        ),
+        **{
+            k: group[k] if group else None
+            for k in ("metric", "event", "condition", "unit")
+        },
+        "before": window(windows.baseline, past, group, "previous", "before"),
+        "first": window(day, windows.first_end, initial, "current", "after"),
+        "recent": window(windows.latest, end, current, "current", "after"),
+    }
+
+
 def changes(old, new, recovery):
     a, b = old["time"], new["time"]
     if (
@@ -129,7 +234,7 @@ def changes(old, new, recovery):
             )
 
 
-def discover(conn, days, start, end, *, latest=None, with_evidence=False):
+def discover(conn, days, start, end, *, latest=None, return_details=None):
     rows = list(rows_for(conn, start - 366 * DAY, end))
     events = []
 
@@ -146,16 +251,22 @@ def discover(conn, days, start, end, *, latest=None, with_evidence=False):
                 "link": link(sport, old, first, last, lanes, g, scope),
             }
         )
-        if with_evidence:
+        if return_details is not None:
             events[-1]["matchedDays"] = min(g["before"], g["after"]) if g else pairs
 
     found = list(returns(rows, days, start, end))
-    for sport, past, day, gap, between in found[::-1][:8]:
-        length = min(21, (end - day).days + 1)
-        old = past - (length - 1) * DAY
-        last = day + (length - 1) * DAY
-        block = period_progress(conn, days, old, day, last, (sport,))
-        g = representative(block["sports"][sport])
+    for i, match in enumerate(reversed(found)):
+        sport, past, day, gap, between = match
+        # Overview also needs each sport's latest return beyond Timeline's eight events.
+        include = return_details is not None and sport not in return_details
+        if i >= 8 and not include:
+            continue
+        windows = return_windows(conn, days, sport, past, day, end)
+        if include:
+            return_details[sport] = return_summary(match, windows, end)
+        if i >= 8:
+            continue
+        old, last, g = windows.baseline, windows.first_end, windows.initial
         text = f"{gap} days without a recorded {sport} session. "
         if between:
             text += (
@@ -177,7 +288,7 @@ def discover(conn, days, start, end, *, latest=None, with_evidence=False):
             old,
             day,
             last,
-            ["performance", "time", "high", "sleep"],
+            RETURN_LANES,
             g,
             "sport",
         )

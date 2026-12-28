@@ -5,12 +5,15 @@ import { api } from "./model";
 import { Modal } from "./components";
 import type { Preferences, Category } from "./monitoring";
 import { useRecovery } from "./useRecovery";
+import type { GoalMeasures } from "./overviewData";
 
 type Props = { close: () => void; saved?: (data: Preferences) => void };
 type Options = Preferences & {
   focus: Record<string, string>;
   suggestions: Record<string, string>;
   topics: Record<string, string>;
+  measures: GoalMeasures;
+  exercises: string[];
 };
 export function usePriorities(version = 0) {
   return useRecovery<Options>("preferences?editor=true", version);
@@ -44,10 +47,23 @@ function OptionsForm({ initial, close, saved }: Props & { initial: Options }) {
   const [labels, setLabels] = useState<
     (Omit<Category, "id"> & { id?: number })[]
   >(initial.labels);
+  const stored = initial.measures;
+  const originalDistance = String(stored.swimDistance ?? ""),
+    originalExercise = stored.strengthExercise ?? "";
+  const [distance, setDistance] = useState(originalDistance),
+    [exercise, setExercise] = useState(originalExercise);
+  const exercises =
+    originalExercise && !initial.exercises.includes(originalExercise)
+      ? [originalExercise, ...initial.exercises]
+      : initial.exercises;
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   function dismiss() {
-    const changed = goals !== original || labels !== initial.labels;
+    const changed =
+      goals !== original ||
+      labels !== initial.labels ||
+      distance !== originalDistance ||
+      exercise !== originalExercise;
     if (!busy && (!changed || confirm("Discard changes to tracking options?")))
       close();
   }
@@ -69,6 +85,10 @@ function OptionsForm({ initial, close, saved }: Props & { initial: Options }) {
             .map(({ goal, area }) => [goal.trim(), area]),
         ),
         labels,
+        measures: {
+          swimDistance: distance ? Number(distance) : null,
+          strengthExercise: exercise || null,
+        },
       });
       saved?.(result);
       close();
@@ -176,6 +196,38 @@ function OptionsForm({ initial, close, saved }: Props & { initial: Options }) {
             <Plus />
             Add priority
           </button>
+        </div>
+        <div>
+          <h3>Optional measures</h3>
+          <small>
+            These only choose what is shown. They don’t score a goal.
+          </small>
+          <label>
+            Continuous freestyle distance (m)
+            <input
+              type="number"
+              min={50}
+              max={20000}
+              step={1}
+              placeholder="No target"
+              value={distance}
+              onChange={(e) => setDistance(e.target.value)}
+            />
+          </label>
+          <label>
+            Strength exercise to follow
+            <select
+              value={exercise}
+              onChange={(e) => setExercise(e.target.value)}
+            >
+              <option value="">Automatic · best covered</option>
+              {exercises.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
         <small>
           Renaming updates the label throughout your history. Switch off Active

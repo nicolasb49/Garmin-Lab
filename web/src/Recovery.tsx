@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarCheck, FileText, Plus, SlidersHorizontal } from "lucide-react";
+import { CalendarCheck, Plus, SlidersHorizontal } from "lucide-react";
 import {
   type View,
   dateText,
@@ -9,7 +9,8 @@ import {
   duration,
   num,
 } from "./model";
-import { BackToOverview, Blank } from "./components";
+import { Blank } from "./components";
+import { AskLink } from "./Navigation";
 import { defaultWeeks } from "./progress";
 import { Period } from "./Trends";
 import { type History, type Rehab } from "./monitoring";
@@ -48,7 +49,6 @@ export function RecoveryHistory({
   const priority = history?.preferences.goals[0];
   return (
     <>
-      <BackToOverview />
       <div className="pagehead recovery-head">
         <div>
           <h1>Recovery</h1>
@@ -63,12 +63,7 @@ export function RecoveryHistory({
           <a className="link" href={"#timeline?end=" + end}>
             Open timeline
           </a>
-          <a
-            className="secondary"
-            href={through ? "#physio?end=" + end : "#physio"}
-          >
-            <FileText /> Physio-Bericht
-          </a>
+          <AskLink start={start} end={end} />
           <button
             className="secondary"
             onClick={() =>

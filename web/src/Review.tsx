@@ -15,7 +15,7 @@ import {
   sports,
   type View,
 } from "./model";
-import { Blank, BackToOverview } from "./components";
+import { Blank } from "./components";
 import { type Priority, orderedSports } from "./progress";
 
 const VolumeChart = lazy(() => import("./VolumeChart"));
@@ -124,7 +124,6 @@ export function Review({
   const chart = weeks.map((w) => ({ day: w.from, ...w.sports }));
   return (
     <>
-      <BackToOverview />
       <div className="pagehead">
         <div>
           <h1>Training review</h1>

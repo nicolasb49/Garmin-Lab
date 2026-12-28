@@ -99,6 +99,7 @@ export type Activity = {
   power20Offset?: number;
   noPower?: boolean;
   needsSets?: boolean;
+  unnamedSets?: number;
   np?: number;
   calories?: number;
   trainingEffect?: number;

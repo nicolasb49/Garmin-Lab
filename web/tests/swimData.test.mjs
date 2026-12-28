@@ -4,7 +4,6 @@ import {
   cssSeries,
   intervalSelection,
   distanceRows,
-  goal,
   paceChange,
   swimPace,
   typical,
@@ -118,6 +117,7 @@ test("table uses selected conditions, same stroke and exact records through 3800
   };
   const selected = { ...free, condition: "25 m pool · Opening set", after: 4 };
   const data = {
+    target: 1000,
     intervals: [free, selected],
     records: [
       { ...free, distance: 3800 },
@@ -128,7 +128,7 @@ test("table uses selected conditions, same stroke and exact records through 3800
   const rows = distanceRows(data, "freestyle", selected);
   assert.deepEqual(
     rows.map((r) => r.distance),
-    [100, goal, 3800],
+    [100, 1000, 3800],
   );
   assert.equal(rows[0].group, selected);
   assert.equal(rows[1].record, undefined);
@@ -139,6 +139,12 @@ test("table uses selected conditions, same stroke and exact records through 3800
     distanceRows(data, "butterfly").map((r) => r.distance),
     [50],
   );
+  const distances = (target) =>
+    distanceRows({ ...data, target }, "freestyle").map((r) => r.distance);
+  assert.deepEqual(distances(null), [100, 3800]);
+  assert.deepEqual(distances(1200), [100, 1200, 3800]);
+  assert.deepEqual(distances(5000), [100, 3800, 5000]);
+  assert.deepEqual(distances(3800), [100, 3800]);
 });
 test("pace is in seconds per 100 m and missing is distinct from unchanged", () => {
   assert.equal(swimPace(119.9), "2:00 /100 m");
@@ -165,6 +171,7 @@ test("filters retain matching rest and stroke bands and prefer a covered goal di
     efficiency: [{ band: "A" }, { band: "B" }],
   };
   const data = {
+    target: 1000,
     intervals: [shorter, { ...base, distance: 1000 }, longer],
     records: [],
   };
@@ -174,7 +181,16 @@ test("filters retain matching rest and stroke bands and prefer a covered goal di
     condition: "Short rest",
     band: "B",
   };
-  assert.equal(intervalSelection(data, {}).distance, goal);
+  assert.equal(intervalSelection(data, {}).distance, 1000);
+  assert.equal(intervalSelection({ ...data, target: null }, {}).distance, 100);
+  const other = { ...base, distance: 1200 };
+  assert.equal(
+    intervalSelection(
+      { ...data, target: 1200, intervals: [shorter, other] },
+      {},
+    ).distance,
+    1200,
+  );
   const selected = intervalSelection(data, choice);
   assert.deepEqual(selected.distances, [100, 1000]);
   assert.equal(selected.group, longer);

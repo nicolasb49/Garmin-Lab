@@ -1,20 +1,8 @@
 import { clock, num, type Activity, type CSSReference } from "./model.ts";
 import { volumeSeries, type Benchmark, type VolumeData } from "./progress.ts";
 
-export const goal = 1000;
 export const standards = [
-  50,
-  100,
-  200,
-  400,
-  750,
-  800,
-  goal,
-  1500,
-  1900,
-  2000,
-  3000,
-  3800,
+  50, 100, 200, 400, 750, 800, 1000, 1500, 1900, 2000, 3000, 3800,
 ];
 export type SetPoint = {
   day: string;
@@ -54,6 +42,8 @@ export type SwimData = VolumeData & {
   intervals: Interval[];
   records: (SetPoint & { condition: string })[];
   longest: Continuous | null;
+  // Personal continuous freestyle target in metres. Null for none.
+  target: number | null;
   endurance: (Benchmark & {
     pool: number;
     longest: Continuous;
@@ -127,10 +117,15 @@ export function distanceRows(
 ) {
   const groups = data.intervals.filter((g) => g.stroke === stroke);
   const records = data.records.filter((r) => r.stroke === stroke);
-  return standards
+  const target = stroke === "freestyle" ? data.target : null;
+  const distances =
+    target == null || standards.includes(target)
+      ? standards
+      : [...standards, target].sort((a, b) => a - b);
+  return distances
     .filter(
       (d) =>
-        (d === goal && stroke === "freestyle") ||
+        d === target ||
         records.some((r) => r.distance === d) ||
         groups.some((g) => g.distance === d),
     )
@@ -174,8 +169,8 @@ export function intervalSelection(data: SwimData, choice: IntervalChoice) {
   const distance =
     choice.distance && distances.includes(choice.distance)
       ? choice.distance
-      : (groups.find((g) => g.distance === goal && g.delta != null)?.distance ??
-        groups[0]?.distance);
+      : (groups.find((g) => g.distance === data.target && g.delta != null)
+          ?.distance ?? groups[0]?.distance);
   const options = groups.filter((g) => g.distance === distance);
   const group =
     options.find((g) => g.condition === choice.condition) ?? options[0];

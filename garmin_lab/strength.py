@@ -65,6 +65,9 @@ def summary(local, laps, stats):
         sets = working_sets(recorded_exercises(recorded))
         if not sets:
             return
+        unnamed = sum(1 for s in sets if not exercise_key(s["exercise"]))
+        if unnamed:
+            stats["unnamedSets"] = unnamed
         stats.setdefault("sets", len(sets))
         if stats["sets"] != len(sets):
             return

@@ -7,7 +7,7 @@ from . import moments, priorities
 from .comparison import selected_sessions
 from .metrics import rows_for
 from .moments import DAY
-from .progress import period_progress
+from .progress import highlight, period_progress
 from .review import (
     DEFAULT_WEEKS,
     RECOVERY,
@@ -154,7 +154,7 @@ def changes(events, goals, end):
             event["end"],
         )
 
-    # Training already covers total time and sport shares. The performance rows
+    # Training already covers total time and sport shares. The sport highlights
     # cover matched efforts, where a second window would show conflicting medians.
     eligible = [
         e
@@ -168,26 +168,67 @@ def changes(events, goals, end):
     ]
 
 
-def performance(conn, days, goals, today, first, split, end):
-    summary = period_progress(conn, days, first, split, end, SPORTS)
+def symptom_evidence(conn, today):
+    levels = dict(
+        conn.execute(
+            "SELECT day, MAX(level) FROM observations WHERE day<=? GROUP BY day",
+            (str(today),),
+        )
+    )
+    exposures = []
+    for row in conn.execute(
+        """SELECT id,substr(start,1,10) AS day,sport,distance,duration
+           FROM training_sessions WHERE start<? AND
+           (sport='running' OR sport LIKE '%football%' OR sport LIKE '%soccer%')
+           ORDER BY start DESC,id DESC LIMIT 3""",
+        (str(today + DAY),),
+    ):
+        day = row["day"]
+        following = str(date.fromisoformat(day) + DAY)
+        exposures.append(
+            dict(row, sameDay=levels.get(day), nextDay=levels.get(following))
+        )
+    return {
+        "kind": "symptoms",
+        "ratedDays": sum(d >= str(today - 13 * DAY) for d in levels),
+        "exposures": exposures,
+    }
+
+
+def sport_evidence(conn, today, summary, returns):
     counts = {
         sport: (sessions, last)
         for sport, sessions, last in conn.execute(
-            """SELECT sport, count(*) FILTER (WHERE start>=? AND start<?), substr(max(start),1,10)
-               FROM training_sessions WHERE start<? GROUP BY sport""",
-            (str(first), str(today), str(today + DAY)),
+            """SELECT CASE WHEN sport LIKE '%football%' OR sport LIKE '%soccer%'
+                           THEN 'football' ELSE sport END AS area,
+                      count(*) FILTER (WHERE start>=? AND start<?), substr(max(start),1,10)
+               FROM training_sessions WHERE start<? GROUP BY area""",
+            (summary["previous"]["from"], str(today), str(today + DAY)),
         )
     }
-    result = []
-    for sport in sorted(SPORTS, key=lambda s: rank(goals, s)):
+    measures = priorities.measures(conn)
+    sessions, last = counts.get("football", (0, None))
+    result = {"football": {"kind": "football", "sessions": sessions, "last": last}}
+    for sport in SPORTS:
         sessions, last = counts.get(sport, (0, None))
         item = {
+            "kind": "sport",
             "sport": sport,
             "sessions": sessions,
             "last": last,
             "highlight": summary["highlights"][sport],
+            "return": returns.get(sport),
         }
+        if sport == "strength":
+            item["exercise"] = exercise = measures["strengthExercise"]
+            if exercise:
+                item["highlight"] = highlight(
+                    g
+                    for g in summary["sports"][sport]
+                    if g["metric"] == "load" and g["event"] == exercise
+                )
         if sport == "swimming":
+            item["target"] = measures["swimDistance"]
             item["longest"] = max(
                 (
                     {"id": s["id"], "day": s["start"][:10], "value": lap["distance"]}
@@ -197,7 +238,30 @@ def performance(conn, days, goals, today, first, split, end):
                 key=lambda p: p["value"],
                 default=None,
             )
-        result.append(item)
+        result[sport] = item
+    return result
+
+
+def goal_progress(conn, goals, today, summary, returns):
+    remaining = sport_evidence(conn, today, summary, returns)
+    areas = {}
+    for goal in goals:
+        areas.setdefault(goal["area"], []).append(goal["goal"])
+    if "health" in areas or "symptoms" in areas:
+        remaining["symptoms"] = symptom_evidence(conn, today)
+    remaining["recovery"] = {"kind": "recovery", "readings": summary["recovery"]}
+    result = []
+    for area, names in areas.items():
+        topics = priorities.COMBINED.get(area, (area,))
+        evidence = [remaining.pop(topic) for topic in topics if topic in remaining]
+        result.append({"area": area, "goals": names, "evidence": evidence})
+    other = [
+        remaining[s]
+        for s in (*SPORTS, "football")
+        if s in remaining and remaining[s]["last"]
+    ]
+    if other:
+        result.append({"area": "other", "goals": [], "evidence": other})
     return result
 
 
@@ -207,7 +271,11 @@ def overview(conn, days, today):
     old, recent = periods(end, 4)
     goals = priorities.current(conn)
     block = compare_periods(rows_for(conn, old, end), days, old, recent, end)
-    events = moments.discover(conn, days, first, end, latest=block, with_evidence=True)
+    summary = period_progress(conn, days, first, split, end, SPORTS)
+    returns = {}
+    events = moments.discover(
+        conn, days, first, end, latest=block, return_details=returns
+    )
     return {
         "asOf": str(end),
         "priorities": goals,
@@ -218,5 +286,5 @@ def overview(conn, days, today):
             "symptoms": symptoms(conn, today),
         },
         "changes": changes(events, goals, end),
-        "performance": performance(conn, days, goals, today, first, split, end),
+        "progress": goal_progress(conn, goals, today, summary, returns),
     }

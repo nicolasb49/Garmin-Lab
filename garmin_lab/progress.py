@@ -119,6 +119,32 @@ def trends(sessions, split, *, separated=False):
     return sorted(result, key=coverage, reverse=True)
 
 
+def highlight(groups):
+    item = representative(groups, include_sparse=True)
+    return (
+        {
+            k: item[k]
+            for k in (
+                "category",
+                "metric",
+                "event",
+                "condition",
+                "unit",
+                "before",
+                "after",
+                "window",
+                "previous",
+                "current",
+                "delta",
+                "percent",
+                "status",
+            )
+        }
+        if item
+        else None
+    )
+
+
 def period_progress(conn, days, previous, start, end, sports):
     """Read only the two periods, including when a season separates them."""
     earlier_end = previous + (end - start)
@@ -140,31 +166,9 @@ def period_progress(conn, days, previous, start, end, sports):
         for sport in sports
     }
     # Frontends can render a concise card without copying series or ranking effects.
-    summary["highlights"] = {}
-    for sport, groups in summary["sports"].items():
-        item = representative(groups, include_sparse=True)
-        summary["highlights"][sport] = (
-            {
-                k: item[k]
-                for k in (
-                    "category",
-                    "metric",
-                    "event",
-                    "condition",
-                    "unit",
-                    "before",
-                    "after",
-                    "window",
-                    "previous",
-                    "current",
-                    "delta",
-                    "percent",
-                    "status",
-                )
-            }
-            if item
-            else None
-        )
+    summary["highlights"] = {
+        sport: highlight(groups) for sport, groups in summary["sports"].items()
+    }
     return summary
 
 

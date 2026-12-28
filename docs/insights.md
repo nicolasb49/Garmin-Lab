@@ -13,6 +13,7 @@ Garmin Lab treats one athlete’s history as a series of observations. A finding
 
 - **Explore this question** copies the comparison into the manual form. Changing the filters changes which observations qualify. Repeated searches, including changing the date range until something looks interesting, raise the risk of chance patterns. A separate period can help check whether a pattern recurs.
 - **Evidence & goals** shares one list with Settings and Recovery. The first priority sets the [season focus](../README.md#season-focus). Automatic suggestions use English and German keywords. Manual area selections follow goals through renaming and reordering. The combined health area puts symptoms before recovery. Cycling and running can be prioritised separately or together. Additional areas follow in the default order. Changing the list preserves the evidence requirements.
+- The optional continuous freestyle target and selected strength exercise affect the goal comparisons shown in Overview. Insights still screens the same questions with the same coverage rules. The latest three runs and football sessions in Overview show individual same-day and next-day ratings. These few dates alone cannot establish an association.
 - **Explore** starts with the question with the most paired dates in the first available area. This is a starting point for investigation, even when the evidence is insufficient for a finding. Your own question and filters take precedence.
 
 ## Which questions get checked

@@ -440,6 +440,7 @@ def training_facts(conn, days, q):
         scope="sport" if sport and not q.all_sports else "all",
     )
     if q.topic in ("goals", "weekly", "overview"):
+        targets = priorities.measures(conn)
         for goal in priorities.current(conn)[: 3 if q.topic == "goals" else 1]:
             area = goal["area"]
             relevant = priorities.COMBINED.get(area, (area,))
@@ -453,7 +454,7 @@ def training_facts(conn, days, q):
                 count = sum(
                     r["sport"] in relevant
                     or area == "football"
-                    and r["sport"] == "soccer"
+                    and ("soccer" in r["sport"] or "football" in r["sport"])
                     for r in latest
                 )
                 body = (
@@ -461,6 +462,12 @@ def training_facts(conn, days, q):
                     if area != "general"
                     else "No sport mapping for this goal."
                 )
+                if area == "swimming" and targets["swimDistance"] is not None:
+                    body += (
+                        f" Continuous freestyle target: {targets['swimDistance']} m."
+                    )
+                if area == "strength" and targets["strengthExercise"]:
+                    body += f" Selected exercise: {targets['strengthExercise']}."
             yield fact(
                 "Priority · " + goal["goal"],
                 body,

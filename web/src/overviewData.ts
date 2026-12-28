@@ -1,4 +1,4 @@
-import { duration, label } from "./model.ts";
+import { dateText, duration, label } from "./model.ts";
 import type { Change, Highlight, Period, Priority } from "./progress";
 
 // The response of GET /api/overview. Everything the first screen needs, computed once
@@ -32,14 +32,83 @@ export type Moment = {
   link: string;
   sport: string;
 };
-export type SportStatus = {
+type Window = { from: string; to: string; value: number; days: number };
+// The latest return to a sport after at least 14 days without a recorded session.
+// All values use one matched benchmark. Null windows mean too few matching days.
+export type SportReturn = {
+  sport: string;
+  // Last session before the break and first one after it.
+  last: string;
+  day: string;
+  gap: number;
+  link: string;
+  metric: string | null;
+  event: string | null;
+  condition: string | null;
+  unit: string | null;
+  before: Window | null;
+  first: Window | null;
+  // The latest weeks, once they no longer overlap the first ones.
+  recent: Window | null;
+};
+
+// Recorded measurements that relate to a goal. None of them scores the goal.
+export type SymptomEvidence = {
+  kind: "symptoms";
+  // Dates with a rating in the 14 days through today.
+  ratedDays: number;
+  // Latest runs and football sessions, newest first, at most three. Levels are the
+  // highest rating on that date and the next one. Null means unrated or still to come.
+  exposures: {
+    id: string;
+    day: string;
+    sport: string;
+    distance: number | null;
+    duration: number | null;
+    sameDay: number | null;
+    nextDay: number | null;
+  }[];
+};
+export type RecoveryEvidence = {
+  kind: "recovery";
+  // Recent against earlier six weeks, as in Training review.
+  readings: Record<"sleep" | "hrv" | "resting", Change & { pairs: number }>;
+};
+export type SportEvidence = {
+  kind: "sport";
   sport: string;
   // Sessions in the 12 completed weeks. The last recorded date has no such limit.
   sessions: number;
   last: string | null;
   highlight: Highlight | null;
-  // All-time longest continuous freestyle set, swimming only.
+  return: SportReturn | null;
+  // Strength only: the exercise chosen in Settings, or null for the best covered one.
+  exercise?: string | null;
+  // Swimming only. The all-time longest continuous freestyle set and the optional target.
   longest?: { value: number; day: string; id: string } | null;
+  target?: number | null;
+};
+export type FootballEvidence = {
+  kind: "football";
+  sessions: number;
+  last: string | null;
+};
+export type Evidence =
+  SymptomEvidence | RecoveryEvidence | SportEvidence | FootballEvidence;
+export type GoalProgress = {
+  // Goals sharing one analysis area appear together, in priority order. Empty for
+  // recorded sports without a goal, which come last.
+  goals: string[];
+  area: string;
+  // Empty for a goal without a linked measurement.
+  evidence: Evidence[];
+};
+// Optional settings stored with the priorities.
+export type GoalMeasures = {
+  // Continuous freestyle target in metres. Null for none.
+  swimDistance: number | null;
+  // Exercise name to follow in Strength. Null picks the best covered one.
+  strengthExercise: string | null;
 };
 export type OverviewData = {
   // Last completed local day. Every comparison below ends here.
@@ -61,7 +130,7 @@ export type OverviewData = {
   };
   // At most two Timeline events. Empty when nothing qualifies.
   changes: Moment[];
-  performance: SportStatus[];
+  progress: GoalProgress[];
 };
 
 const list = (names: string[]) =>
@@ -115,5 +184,34 @@ export function symptomSummary(symptoms: SymptomStatus[]) {
   return (
     `Symptoms rated on ${n} of the last 14 days.` +
     (n < 14 ? " That is too little history to show a trend." : "")
+  );
+}
+
+export function footballSummary({
+  sessions,
+  last,
+}: Pick<FootballEvidence, "sessions" | "last">) {
+  if (!last) return "No football sessions recorded.";
+  return (
+    (sessions
+      ? sessions + " football " + (sessions === 1 ? "session" : "sessions")
+      : "No football sessions") +
+    " in the last 12 weeks · last on " +
+    dateText(last, { dateStyle: "medium" })
+  );
+}
+
+// An unrated date is not a zero, and tomorrow has not happened yet.
+export function ratingLabel(level: number | null, pending = false) {
+  if (level != null) return level + "/10";
+  return pending ? "Still to come" : "Not rated";
+}
+
+// The first measurement linked to the top priority that has something to say.
+export function leadEvidence(progress: GoalProgress[]) {
+  const evidence = progress[0]?.goals.length ? progress[0].evidence : [];
+  return (
+    evidence.find((e) => e.kind !== "sport" || e.highlight?.delta != null) ??
+    evidence[0]
   );
 }

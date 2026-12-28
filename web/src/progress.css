@@ -498,9 +498,27 @@
   padding-top: 16px;
 }
 
-.brick-shortcut {
-  justify-self: start;
-  background: #eaf2ff;
-  padding: 8px 13px;
-  border-radius: 8px;
+.return-to-sport .section-title p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.return-to-sport .section-title {
+  margin-bottom: 12px;
+}
+.return-phases {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 12px 0;
+}
+.return-phases > div > * {
+  display: block;
+}
+.return-phases span {
+  color: var(--dim);
+  font-size: 13px;
+}
+.return-phases strong {
+  font-size: clamp(17px, 1.8vw, 23px);
+  line-height: 1.5;
 }

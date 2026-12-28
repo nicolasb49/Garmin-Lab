@@ -21,10 +21,13 @@ import { WeeklyTrends } from "./Trends";
 import { type RangeProps } from "./progress";
 import {
   ComparisonNote,
+  completedDay,
   ProgressData,
   ProgressRange,
   rangeLabel,
 } from "./ProgressUI";
+import { AskLink } from "./Navigation";
+import { ReturnToSport } from "./ReturnToSport";
 import { SportProgress, type Selection } from "./SportProgress";
 
 const SwimmingProgress = lazy(() => import("./SwimmingProgress"));
@@ -110,6 +113,11 @@ export default function SportPage({
         </div>
         <ProgressRange weeks={weeks} change={change} />
         <div className="actions">
+          <AskLink
+            sport={sport}
+            start={plus(completedDay(), 1 - 7 * Number(weeks))}
+            end={completedDay()}
+          />
           <button
             className={sport === "strength" ? "secondary" : "primary"}
             onClick={() => view.edit({ ...create("workout"), sport })}
@@ -143,10 +151,8 @@ export default function SportPage({
           Weekly stats
         </a>
       </nav>
-      {(sport === "cycling" || sport === "running") && (
-        <a className="link brick-shortcut" href="#bricks">
-          Bike → run · Brick analysis
-        </a>
+      {!weekly && !compare && (
+        <ReturnToSport sport={sport} activities={view.activities} />
       )}
       {weekly ? (
         <section className="panel analysis">

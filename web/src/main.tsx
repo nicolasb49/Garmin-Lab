@@ -3,21 +3,6 @@ import { EvidenceContext } from "./Answer";
 import { defaultWeeks } from "./progress";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  RefreshCw,
-  AlertCircle,
-  Settings as Cog,
-  LayoutDashboard,
-  CalendarDays,
-  FileText,
-  HeartPulse,
-  ChartNoAxesCombined,
-  ChartGantt,
-  MessageCircle,
-  Activity as Pulse,
-  CloudCheck,
-  Cloud,
-} from "lucide-react";
 import "@fontsource-variable/inter";
 import "./style.css";
 import {
@@ -28,14 +13,13 @@ import {
   type Log,
   today,
   sports,
-  sportName,
-  stamp,
 } from "./model";
+import { Navigation, PerformanceHome, SectionTabs } from "./Navigation";
+import { parseRoute } from "./routes";
 
 import { Training, Builder } from "./Training";
 import { Activities, Details } from "./Activities";
 
-import { SportIcon } from "./components";
 import { Review } from "./Review";
 import { RecoveryHistory } from "./Recovery";
 import { CheckInPage } from "./CheckInPage";
@@ -55,142 +39,10 @@ const Insights = lazy(() => import("./Insights"));
 const Timeline = lazy(() => import("./Timeline"));
 const Bricks = lazy(() => import("./Bricks"));
 const Physio = lazy(() => import("./Physio"));
-const navigation = [
-  ["overview", "Overview", LayoutDashboard],
-  ["timeline", "Timeline", ChartGantt],
-  ["insights", "Insights", ChartNoAxesCombined],
-  ["ask", "Ask", MessageCircle],
-  ["activities", "Activities", Pulse],
-  ["training", "Calendar", CalendarDays],
-  ["check-in", "Daily check-in", HeartPulse],
-  ["physio", "Physio-Bericht", FileText],
-] as const;
-function readRoute() {
-  const [path, query] = location.hash.slice(1).split("?");
-  const [route, tab] = path.toLowerCase().split("/");
-  // Keep old Performance and Symptoms bookmarks working.
-  const name =
-    route === "performance"
-      ? "review"
-      : route === "symptoms"
-        ? "check-in"
-        : route;
-  const page = [
-    ...navigation.map(([id]) => id),
-    ...sports,
-    "review",
-    "bricks",
-    "recovery",
-    "settings",
-  ].includes(name)
-    ? name
-    : "overview";
-  const params = new URLSearchParams(query);
-  const end = params.get("end") ?? "";
-  const through =
-    /^\d{4}-\d{2}-\d{2}$/.test(end) &&
-    end >= "1990-01-01" &&
-    end <= today() &&
-    Number.isFinite(Date.parse(end))
-      ? end
-      : "";
-  return { page, tab, query, group: params.get("group"), through };
-}
-function Navigation({ page, status }: { page: string; status?: Status }) {
-  const current = ["review", "recovery"].includes(page) ? "overview" : page;
-  const SyncIcon = status?.running
-    ? RefreshCw
-    : status?.issues.length
-      ? AlertCircle
-      : status?.success
-        ? CloudCheck
-        : Cloud;
-  return (
-    <header className="sidebar">
-      <a href="#overview" className="brand">
-        <svg viewBox="0 0 42 32" width={34} height={28} aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M1 28 16 4h8L9 28zm12 0L28 4l13 24H30l-4-7h4l-2.6-5L20 28z"
-          />
-        </svg>
-        Garmin Lab
-      </a>
-      <nav className="primary-nav" aria-label="Workspace">
-        {navigation.map(([id, name, Icon]) => (
-          <a
-            key={id}
-            href={"#" + id}
-            aria-current={current === id ? "page" : undefined}
-          >
-            <Icon />
-            {name}
-          </a>
-        ))}
-      </nav>
-      <nav className="sport-nav" aria-label="Sports">
-        <span className="eyebrow">Sports</span>
-        {sports.map((sport) => (
-          <a
-            key={sport}
-            href={"#" + sport}
-            aria-label={sportName(sport)}
-            aria-current={current === sport ? "page" : undefined}
-          >
-            <SportIcon sport={sport} />
-            {sport === "strength" ? "Strength" : sportName(sport)}
-          </a>
-        ))}
-      </nav>
-      <nav className="preferences" aria-label="Preferences">
-        <a
-          href="#settings"
-          aria-label="Settings"
-          aria-current={page === "settings" ? "page" : undefined}
-        >
-          <Cog />
-          <span>Settings</span>
-        </a>
-      </nav>
-      {status && (
-        <a
-          className="connection"
-          href="#settings"
-          aria-label="Garmin sync details"
-          title={status.phase || stamp(status.success)}
-        >
-          <SyncIcon
-            className={
-              status.running
-                ? "animate-spin"
-                : status.issues.length
-                  ? "warning"
-                  : status.success
-                    ? "connected"
-                    : ""
-            }
-          />
-          <span>
-            <b>Garmin Connect</b>
-            <small>
-              {status.running
-                ? "Syncing…"
-                : status.issues.length
-                  ? "Sync issues"
-                  : !status.configured
-                    ? "Connect account"
-                    : status.success
-                      ? "Synced " + stamp(status.success)
-                      : "Ready to sync"}
-            </small>
-          </span>
-        </a>
-      )}
-    </header>
-  );
-}
 function App() {
-  const [{ page, tab, group, through, query }, setPage] = useState(readRoute),
+  const [{ page, tab, group, through, query }, setPage] = useState(() =>
+      parseRoute(location.hash),
+    ),
     [log, setLog] = useState<Log>(),
     [status, setStatus] = useState<Status>(),
     [err, setErr] = useState("");
@@ -232,7 +84,7 @@ function App() {
       last = "",
       date = today();
     function navigate() {
-      setPage(readRoute());
+      setPage(parseRoute(location.hash));
       window.scrollTo(0, 0);
       edit(undefined);
       logStrength(undefined);
@@ -272,6 +124,7 @@ function App() {
       <Navigation page={page} status={status} />
       <main>
         <div className="shell">
+          <SectionTabs page={page} through={through} />
           {err && (
             <div role="alert" className="notice">
               {err}
@@ -324,7 +177,8 @@ function App() {
                     <Review key={through} {...view} through={through} />
                   )}
                   {page === "bricks" && <Bricks {...view} reload={reload} />}
-                  {page === "ask" && <Ask />}
+                  {page === "performance" && <PerformanceHome />}
+                  {page === "ask" && <Ask key={query} query={query} />}
                   {page === "timeline" && (
                     <Timeline
                       key={[tab, query].join("/")}

@@ -149,7 +149,10 @@ export function ChangeLabel({ item }: { item: Highlight }) {
   );
 }
 
-export function description(b: Highlight, sport: string) {
+export function description(
+  b: Pick<Highlight, "metric" | "event" | "condition">,
+  sport: string,
+) {
   if (sport === "strength") return b.event + " · " + b.condition;
   if (b.metric === "efficiency" && sport !== "swimming")
     return (sport === "running" ? "Pace" : "Power") + " at " + b.event;

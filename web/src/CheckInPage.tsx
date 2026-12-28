@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, FileText } from "lucide-react";
+import { FileText } from "lucide-react";
 import { plus, today } from "./model";
 import type { History } from "./monitoring";
 import { useRecovery } from "./useRecovery";
@@ -18,7 +18,7 @@ export function CheckInPage({ initialDay }: { initialDay: string }) {
     revision,
   );
 
-  // The sidebar and the links beside the heading both leave this editor.
+  // The sidebar, the section tabs and the report link leave this editor.
   useEffect(() => {
     if (!dirty && !busy) return;
     function guard(event: MouseEvent) {
@@ -45,9 +45,6 @@ export function CheckInPage({ initialDay }: { initialDay: string }) {
       <div className="pagehead">
         <h1>Daily check-in</h1>
         <div className="actions flex-wrap">
-          <a className="link" href="#recovery">
-            Recovery trends <ArrowRight />
-          </a>
           <a
             className="secondary"
             href={editor.day === now ? "#physio" : "#physio?end=" + editor.day}

@@ -9,7 +9,6 @@ import {
   ChevronLeft,
   X,
   Plus,
-  ArrowLeft,
   Layers,
 } from "lucide-react";
 import {
@@ -354,12 +353,3 @@ export const tooltip = {
   },
   cursor: { fill: "#236ae00a", stroke: "#a0aec0" },
 };
-
-export function BackToOverview() {
-  return (
-    <a className="link back" href="#overview">
-      <ArrowLeft />
-      Overview
-    </a>
-  );
-}
