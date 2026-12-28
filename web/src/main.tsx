@@ -15,7 +15,8 @@ import {
   sports,
 } from "./model";
 import { Navigation, PerformanceHome, SectionTabs } from "./Navigation";
-import { parseRoute } from "./routes";
+import { useRecorded } from "./recordUse";
+import { featureOf, parseRoute } from "./routes";
 
 import { Training, Builder } from "./Training";
 import { Activities, Details } from "./Activities";
@@ -46,6 +47,7 @@ function App() {
     [log, setLog] = useState<Log>(),
     [status, setStatus] = useState<Status>(),
     [err, setErr] = useState("");
+  useRecorded(featureOf({ page, tab }));
   const [weeks, change] = useState(String(defaultWeeks));
   const [editor, logStrength] = useState<EditorRequest>();
   const [plan, edit] = useState<Plan>(),

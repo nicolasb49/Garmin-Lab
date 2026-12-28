@@ -11,7 +11,7 @@ from garmin_lab.api import app
 from garmin_lab.insights import router
 from garmin_lab.insights.catalog import Query, Settings
 from garmin_lab.insights.data import DAY, Session, Snapshot, prepare
-from garmin_lab.insights.engine import summarize
+from garmin_lab.insights.engine import screen, stage, summarize
 from garmin_lab.insights.features import Pairs, pair, recorded
 from garmin_lab.insights.stats import analyze
 
@@ -52,6 +52,38 @@ def test_known_effect_and_multiple_search_penalty():
     )
     assert auto["interval"][1] > manual["interval"][1]
     assert auto == regression(x, y, family=20)
+
+
+def test_automatic_questions_have_decisions_and_stable_keys():
+    snap = Snapshot(start, start + 83 * DAY)
+    snap.sports.add("soccer")
+    snap.exercises["squat"] = 1
+    for region in range(1, 4):
+        key = f"symptom:{region}:4"
+        snap.symptoms[key] = f"Region {region} · Pain"
+        snap.daily.setdefault(start, {})[key] = 0
+    questions = screen(snap, Settings())
+    assert len({q["key"] for q in questions}) == len(questions) == 34
+    assert all(q["decision"].strip() for q in questions)
+    assert all("physio" in q["decision"] for q in questions if q["topic"] == "symptoms")
+    assert {q["stage"] for q in questions} == {"none", "waiting"}
+    snap.sports.clear()
+    snap.symptoms["symptom:2:4"] = "Renamed · Pain"
+    moved = screen(snap, Settings(minimum=30))
+    assert [q["key"] for q in moved] == [
+        q["key"] for q in questions if q["topic"] != "football"
+    ]
+
+
+def test_inconclusive_requires_an_estimate_and_ignores_reason_text():
+    rng = np.random.default_rng(102)
+    x, y = rng.normal(size=(2, 160))
+    result = regression(x, y)
+    assert "interval" in result
+    result["reason"] = "Changed wording"
+    assert stage(result) == "inconclusive"
+    assert stage(regression(x[:20], y[:20])) == "waiting"
+    assert stage(regression(x[:30], y[:30])) == "waiting"
 
 
 def test_no_claim_for_sparsity_noise_leverage_or_reversed_halves():

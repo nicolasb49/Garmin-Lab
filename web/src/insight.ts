@@ -1,4 +1,5 @@
 import { clock, duration, num } from "./model.ts";
+import type { Stage } from "./usefulnessData";
 type Measure = {
   name: string;
   unit: string;
@@ -54,6 +55,11 @@ export type Question = {
   impact?: number;
   medians?: number[];
   standardized?: number;
+  // Automatic questions only.
+  key?: string;
+  decision?: string;
+  stage?: Stage;
+  hidden?: boolean;
   family: number;
   manual: boolean;
   minimum: number;
@@ -192,7 +198,7 @@ export function groupedQuestions(data: Overview) {
     emerging: data.emerging.map((i) => data.questions[i]),
     supported: data.supported.map((i) => data.questions[i]),
     withheld: data.questions
-      .filter((q) => q.status === "insufficient")
+      .filter((q) => q.status === "insufficient" && !q.hidden)
       .sort(
         (a, b) =>
           b.n - a.n ||

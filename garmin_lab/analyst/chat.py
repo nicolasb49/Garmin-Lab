@@ -1,6 +1,7 @@
 """Translate a question into allowlisted read-only operations, then explain the returned facts."""
 
 import calendar
+import json
 import re
 from datetime import date
 from typing import Literal
@@ -8,10 +9,14 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import Field, ValidationError
 
+from .. import db, priorities, usefulness
 from ..insights.catalog import Query
-from ..moments import DAY
+from ..moments import DAY, key
 from ..planning import Input
+from ..progress import period_progress
 from ..review import last_completed_day
+from ..strength import exercise_key
+from ..trends import representative
 from . import runtime
 from .evidence import Focus, Sport, default_days, evidence
 from .language import EN_DAYS as DAYS
@@ -95,9 +100,27 @@ RELATIONS = {
 }
 
 
-def fallback(question, follow):
-    s = cues(question)
-    sport = next(
+# Say so instead of answering a neighbouring question. Each entry names the view that helps.
+ADVICE = re.compile(
+    r"\b(?:should|shall|will) i\b|\btomorrow\b|\bnext week\b|\bpredict"
+    r"|\bsoll(?:te)? ich\b|\bdarf ich\b|\bwerde ich\b|\bnächste woche\b"
+    r"|(?<!heute )(?<!am )(?<!jeden )\bmorgen\b"
+)
+RECORD = re.compile(
+    r"\blongest\b|\bfarthest\b|\bfurthest\b|\brecords?\b|\bpersonal best"
+    r"|\blängst|\bweitest|\brekord|\bbestzeit"
+)
+DISTANCE = re.compile(
+    r"\bhow far\b|\bdistance\b|\bkilomet|\bkm\b|\bwie weit\b|\bdistanz\b"
+)
+CURRENT = re.compile(
+    r"\bthis week\b|\btoday\b|\bthis morning\b|\blast night\b"
+    r"|\bdiese[r]? woche\b|\bheute\b|\bletzte nacht\b"
+)
+
+
+def sport_in(text):
+    return next(
         (
             k
             for k, p in [
@@ -106,10 +129,87 @@ def fallback(question, follow):
                 ("swimming", "swim"),
                 ("strength", "strength|lift"),
             ]
-            if re.search(p, s)
+            if re.search(p, text)
         ),
         "",
     )
+
+
+def elsewhere(question):
+    """Point to the view that answers a question none of the comparisons cover."""
+    s = question.lower()
+    sport = sport_in(cues(question))
+    if ADVICE.search(s):
+        return (
+            "I can only describe what you recorded, not what to do next. Recovery shows your latest symptoms and readings.",
+            "Ich kann nur beschreiben, was du aufgezeichnet hast, und keine Empfehlung geben. Unter Recovery findest du deine letzten Beschwerden und Messwerte.",
+            "#recovery",
+        )
+    if re.search(r"%|\bbefore\b|\bvor\b", s):
+        return None
+    if RECORD.search(s):
+        return (
+            "Ask compares periods and doesn’t look up records. Longest distances and personal records are under Performance.",
+            "Ask vergleicht Zeiträume und schlägt keine Rekorde nach. Längste Distanzen und Bestwerte findest du unter Performance.",
+            "#" + (sport or "performance"),
+        )
+    if DISTANCE.search(s):
+        return (
+            "Ask compares training time and performance, not distance totals. Weekly distances are under Weekly stats.",
+            "Ask vergleicht Trainingszeit und Leistung, aber keine Distanzsummen. Wochendistanzen findest du unter Weekly stats.",
+            "#" + sport + "/trends" if sport else "#overview",
+        )
+    if CURRENT.search(s):
+        return (
+            "Ask compares completed periods. Today’s readings and the current week are on Overview.",
+            "Ask vergleicht abgeschlossene Zeiträume. Heutige Messwerte und die laufende Woche findest du auf Overview.",
+            "#overview",
+        )
+    return None
+
+
+def named_exercise(question, names):
+    """The recorded exercise sharing the longest run of at least two words with the question."""
+    text = " " + " ".join(re.findall(r"\w+", exercise_key(question))) + " "
+    found = []
+    for name in names:
+        words = re.findall(r"\w+", exercise_key(name))
+        runs = [
+            j - i
+            for i in range(len(words))
+            for j in range(i + 1, len(words) + 1)
+            if (j - i > 1 or len(words) == 1)
+            and " " + " ".join(words[i:j]) + " " in text
+        ]
+        if runs:
+            # Prefer the closest name when several share the same words.
+            found.append((-max(runs), len(words), name))
+    best = min(found)[0] if found else 0
+    return [name for size, _, name in sorted(found) if size == best]
+
+
+def exercise_benchmark(conn, focus, names):
+    """The best covered fixed-rep comparison among the matching exercises."""
+    days = [
+        {"day": r["day"], **json.loads(r["metrics"])}
+        for r in conn.execute("SELECT day,metrics FROM days")
+    ]
+    block = period_progress(
+        conn, days, focus.previous, focus.start, focus.end, ("strength",)
+    )
+    return representative(
+        [
+            g
+            for g in block["sports"]["strength"]
+            if g["metric"] == "load" and g["event"] in names
+        ],
+        include_sparse=True,
+    )
+
+
+def fallback(question, follow):
+    s = cues(question)
+    sport = sport_in(s)
     task = next(
         (
             k
@@ -120,12 +220,15 @@ def fallback(question, follow):
                 ),
                 ("return", "return|break|resum"),
                 ("goals", r"priorit|\bgoals?\b"),
-                ("symptoms", "symptom|discomfort"),
+                ("symptoms", r"symptom|discomfort|\bpain|\bache|\bsore|\bhurt|\btight"),
                 ("ftp", "ftp"),
                 ("before", "preced|before|strongest|best sessions?|" + "|".join(DAYS)),
                 ("insight", "relationship|pattern|associat"),
                 ("recovery", "sleep|recovery|hrv|resting"),
-                ("training", "volume|distribution|time|hours"),
+                (
+                    "training",
+                    r"volume|distribution|time|hours|how often|how much|how many|wie oft|wie viel",
+                ),
                 ("sessions", "sessions|workouts"),
                 ("performance", "pace|improv|progress|power"),
                 (
@@ -232,6 +335,12 @@ def calendar_range(text, today):
     if "last month" in text:
         last = today.replace(day=1) - DAY
         return last.replace(day=1), last
+    for phrase, first in (
+        (r"\b(?:this month|dies\w+ monat)\b", yesterday.replace(day=1)),
+        (r"\b(?:this year|dies\w+ jahr)\b", yesterday.replace(month=1, day=1)),
+    ):
+        if re.search(phrase, text):
+            return first, yesterday
     months = []
     for i, name in enumerate(calendar.month_name):
         if not i:
@@ -340,8 +449,55 @@ def resolve(message, plan):
     )
 
 
+SUGGESTIONS = [
+    ("Performance", "How has my running changed since returning from a break?"),
+    ("Swimming", "How has my swimming pace changed?"),
+    ("Training mix", "How does my training align with my priorities?"),
+    (
+        "Recovery",
+        "How did sleep and overnight HRV change in the last four weeks?",
+    ),
+    ("Session history", "What happened before my strongest swims?"),
+    ("Triathlon", "How do I run after 90 minutes of cycling at 80% FTP?"),
+    ("Strength", "How does lower-body strength training relate to running pace?"),
+    ("Cycling", "How has my cycling power changed?"),
+    ("Running", "How has my running pace changed?"),
+    ("Session history", "What happened before my strongest runs?"),
+]
+
+
+@router.get("/suggestions")
+def suggestions():
+    """Offer only questions whose main comparison the current log can answer."""
+    found = []
+    for label, question in SUGGESTIONS:
+        focus = resolve(Message(question=question), fallback(question, None))
+        facts = evidence(focus)["facts"]
+        if facts[0]["level"] != "insufficient":
+            found.append({"label": label, "question": question})
+    return found[:6]
+
+
+def outcome(result):
+    if "clarify" in result:
+        return "unmatched"
+    lead = result["answer"]["paragraphs"][0]["source"]
+    level = next(f["level"] for f in result["facts"] if f["id"] == lead)
+    return "insufficient" if level == "insufficient" else "answered"
+
+
 @router.post("/ask")
 def ask(message: Message):
+    try:
+        result = respond(message)
+    except HTTPException:
+        usefulness.asked("failed")
+        raise
+    usefulness.asked(outcome(result))
+    return result
+
+
+def respond(message: Message):
     prefs = runtime.preferences()
     lang = language(
         message.question,
@@ -349,9 +505,28 @@ def ask(message: Message):
         if message.history
         else prefs.language,
     )
+    if pointer := elsewhere(message.question):
+        return {"clarify": pointer[lang == "de"], "link": pointer[2]}
     plan, offline = route(message, prefs)
+    names = []
+    if plan.task not in ("insight", "bricks", "before", "sessions", "symptoms"):
+        with db.connect() as conn:
+            names = named_exercise(message.question, priorities.exercises(conn))
+    if names:
+        plan = plan.model_copy(update={"task": "performance", "sport": "strength"})
     try:
         focus = resolve(message, plan)
+        if names:
+            with db.connect() as conn:
+                group = exercise_benchmark(conn, focus, names)
+            if not group:
+                return {
+                    "clarify": f"Zu {names[0]} finde ich in diesem Zeitraum keine Sätze mit Gewicht und Wiederholungen."
+                    if lang == "de"
+                    else f"I found no sets with weight and reps for {names[0]} in this period.",
+                    "link": "#strength",
+                }
+            focus = focus.model_copy(update={"benchmark": tuple(key(group))})
     except (ValueError, OverflowError) as exc:
         raise HTTPException(
             422,

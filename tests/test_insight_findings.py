@@ -6,8 +6,9 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from garmin_lab import db
+from garmin_lab import db, usefulness
 from garmin_lab.api import app
+from garmin_lab.insights import router
 from garmin_lab.insights.catalog import Query, Settings
 from garmin_lab.insights.data import DAY, Session, Snapshot
 from garmin_lab.insights.engine import evaluate
@@ -62,6 +63,7 @@ def test_default_screen_ranked_tiers_and_manual_limits():
     for key, status in [("supported", "consistent"), ("emerging", "exploratory")]:
         for i in data[key]:
             q = data["questions"][i]
+            assert q["stage"] == key and not q["hidden"]
             assert q["status"] == status and q["family"] == len(data["questions"])
             assert bool(q["cautions"]) == (status == "exploratory")
             assert q["interval"][0] * q["interval"][1] > 0
@@ -79,6 +81,49 @@ def test_default_screen_ranked_tiers_and_manual_limits():
         manual["effect"] == selected["effect"]
         and manual["recentFrom"] == data["recentFrom"]
     )
+
+
+def test_hiding_keeps_the_family_and_intervals_and_both_caches(monkeypatch):
+    with db.connect() as c:
+        recorded_example(c, date.today() - DAY)
+    review = "/api/usefulness"
+    original = client.get(url).json()
+    before = client.get(review).json()
+    assert before["history"][-1]["reported"] == len(
+        original["supported"] + original["emerging"]
+    )
+    hidden = [original["supported"][0], original["emerging"][0]]
+
+    def miss(*args):
+        pytest.fail("Hiding or reviewing usefulness evicted a cached screen")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(router, "prepare", miss)
+        patch.setattr(router, "screen", miss)
+        patch.setattr(usefulness, "prepare", miss)
+        for i in hidden:
+            key = original["questions"][i]["key"]
+            assert client.put(
+                review + "/hidden", json={"key": key, "hidden": True}
+            ).is_success
+            detail = client.get(
+                f"{url}/questions/{i}?revision={original['revision']}"
+            ).json()
+            assert detail["hidden"]
+        current = client.get(url).json()
+        after = client.get(review).json()
+    assert after["history"] == before["history"]
+    assert all(after["questions"][i]["hidden"] for i in hidden)
+    assert not set(hidden).intersection(
+        current["top"] + current["supported"] + current["emerging"]
+    )
+    assert current["revision"] == original["revision"]
+    # Force a fresh fit with the preferences in place.
+    client.get(url + "?weeks=4")
+    fresh = client.get(url).json()
+    assert fresh == current
+    for i, q in enumerate(original["questions"]):
+        assert fresh["questions"][i] == {**q, "hidden": i in hidden}
 
 
 def test_observations_without_associations_and_no_history_leakage():

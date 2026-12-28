@@ -115,6 +115,15 @@ def init():
             id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL,
             kind TEXT NOT NULL, minutes INTEGER, notes TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS rehab_day ON rehab(day);
+        CREATE TABLE IF NOT EXISTS opened_days(
+            feature TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY(feature,day));
+        CREATE TABLE IF NOT EXISTS ask_outcomes(
+            day TEXT NOT NULL, outcome TEXT NOT NULL, count INTEGER NOT NULL,
+            PRIMARY KEY(day,outcome));
+        CREATE TABLE IF NOT EXISTS feedback(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, key TEXT NOT NULL,
+            day TEXT NOT NULL, title TEXT NOT NULL, outcome TEXT NOT NULL, note TEXT NOT NULL,
+            UNIQUE(source,key,day));
         CREATE TABLE IF NOT EXISTS insight_revision(
             id INTEGER PRIMARY KEY CHECK(id=1), stamp TEXT NOT NULL);
         INSERT OR IGNORE INTO insight_revision VALUES(1,hex(randomblob(16)));

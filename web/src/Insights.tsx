@@ -10,6 +10,8 @@ import {
   dateText,
   type View,
 } from "./model";
+import { FeedbackRow } from "./FeedbackRow";
+import { UsefulnessReview } from "./Usefulness";
 import { TrackingOptions } from "./TrackingOptions";
 import { useLocalData } from "./useRecovery";
 import {
@@ -41,7 +43,17 @@ function Loaded({
   range,
   source,
   explore,
-}: Context & Investigate & { q: Question }) {
+  refresh,
+}: Context & Investigate & { q: Question; refresh: () => void }) {
+  const [failed, fail] = useState("");
+  async function hide() {
+    try {
+      await api("usefulness/hidden", "PUT", { key: q.key, hidden: true });
+      refresh();
+    } catch (e) {
+      fail((e as Error).message);
+    }
+  }
   const { data: result, error } = useLocalData<Result>(
     `insights/questions/${q.index}?${range}&revision=${data.revision}`,
   );
@@ -52,9 +64,25 @@ function Loaded({
       ) : (
         <p role="status">{error || "Loading observations…"}</p>
       )}
-      <button className="link" onClick={() => explore(q.query)}>
-        Explore this question <ArrowRight />
-      </button>
+      {q.decision && (
+        <p>
+          <b>Could help decide</b> · {q.decision}
+        </p>
+      )}
+      <div className="question-actions">
+        <button className="link" onClick={() => explore(q.query)}>
+          Explore this question <ArrowRight />
+        </button>
+        {q.key && (
+          <button className="link" onClick={hide}>
+            Stop showing this
+          </button>
+        )}
+      </div>
+      {failed && <p role="alert">{failed}</p>}
+      {q.key && q.status !== "insufficient" && (
+        <FeedbackRow source="insight" keyName={q.key} title={q.title} />
+      )}
     </>
   );
 }
@@ -153,7 +181,7 @@ function Observations({ data }: { data: Overview }) {
   );
 }
 
-function Findings(props: Context & Investigate) {
+function Findings(props: Context & Investigate & { refresh: () => void }) {
   const { data } = props;
   const [opened, show] = useState<number>();
   const { emerging, supported, withheld } = groupedQuestions(data);
@@ -559,6 +587,7 @@ const tabs = [
   ["", "Findings"],
   ["explore", "Explore"],
   ["settings", "Evidence & goals"],
+  ["usefulness", "Usefulness"],
 ];
 export default function Insights({
   tab,
@@ -602,46 +631,48 @@ export default function Insights({
           <h1>Insights</h1>
           <p>Associations in your log cannot establish cause and effect.</p>
         </div>
-        <div className="review-range">
-          {data && (
-            <a
-              className="link"
-              href={
-                weeks > 104
-                  ? "#timeline?end=" + data.end
-                  : `#timeline?previous=${data.start}&from=${data.recentFrom}&end=${data.end}`
-              }
-            >
-              Open timeline <ArrowRight />
-            </a>
-          )}
-          {data && <AskLink start={data.start} end={data.end} />}
-          <label>
-            Period
-            <select
-              value={weeks}
-              onChange={(e) => period(Number(e.target.value))}
-            >
-              {[8, 12, 26, 52, 104, 156, 260].map((n) => (
-                <option key={n} value={n}>
-                  {n} weeks
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Through
-            <input
-              type="date"
-              min="1990-01-01"
-              max={yesterday}
-              value={through || yesterday}
-              onChange={(e) => {
-                if (e.target.validity.valid) end(e.target.value);
-              }}
-            />
-          </label>
-        </div>
+        {selected !== "usefulness" && (
+          <div className="review-range">
+            {data && (
+              <a
+                className="link"
+                href={
+                  weeks > 104
+                    ? "#timeline?end=" + data.end
+                    : `#timeline?previous=${data.start}&from=${data.recentFrom}&end=${data.end}`
+                }
+              >
+                Open timeline <ArrowRight />
+              </a>
+            )}
+            {data && <AskLink start={data.start} end={data.end} />}
+            <label>
+              Period
+              <select
+                value={weeks}
+                onChange={(e) => period(Number(e.target.value))}
+              >
+                {[8, 12, 26, 52, 104, 156, 260].map((n) => (
+                  <option key={n} value={n}>
+                    {n} weeks
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Through
+              <input
+                type="date"
+                min="1990-01-01"
+                max={yesterday}
+                value={through || yesterday}
+                onChange={(e) => {
+                  if (e.target.validity.valid) end(e.target.value);
+                }}
+              />
+            </label>
+          </div>
+        )}
       </div>
       <nav className="analysis-nav" aria-label="Insights">
         {tabs.map(([id, text]) => (
@@ -669,10 +700,12 @@ export default function Insights({
               input={input ?? initialQuery(data)}
               update={update}
             />
+          ) : selected === "usefulness" ? (
+            <UsefulnessReview refresh={() => reload((v) => v + 1)} />
           ) : selected === "settings" ? (
             <Preferences data={data} refresh={refresh} />
           ) : (
-            <Findings {...context} explore={explore} />
+            <Findings {...context} explore={explore} refresh={refresh} />
           )}
         </div>
       ) : (

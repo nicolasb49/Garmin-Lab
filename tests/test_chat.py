@@ -3,6 +3,7 @@ from datetime import date, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
+from garmin_lab import priorities, usefulness
 from garmin_lab.analyst import chat, runtime
 from garmin_lab.analyst.evidence import Focus, previous_days
 from garmin_lab.api import app
@@ -166,3 +167,115 @@ def test_last_week_followup_keeps_the_benchmark_and_sport():
     assert result.topic == prev.topic and result.sport == prev.sport
     assert result.benchmark == prev.benchmark
     assert result.end.weekday() == 6 and (result.end - result.start).days == 6
+
+
+@pytest.mark.parametrize(
+    "question,link",
+    [
+        ("Should I run tomorrow?", "#recovery"),
+        ("Soll ich morgen laufen?", "#recovery"),
+        ("What is my longest swim?", "#swimming"),
+        ("Was ist mein Rekord?", "#performance"),
+        ("How many km did I run?", "#running/trends"),
+        ("How much did I train this week?", "#overview"),
+        ("Wie habe ich heute morgen geschlafen?", "#overview"),
+    ],
+)
+def test_questions_outside_the_comparisons_point_to_a_view(monkeypatch, question, link):
+    monkeypatch.setattr(
+        runtime, "generate", lambda *a: pytest.fail("Decided without a model")
+    )
+    answer = chat.ask(chat.Message(question=question))
+    assert answer["clarify"] and answer["link"] == link
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What happened before my longest runs?",
+        "How is my return to running?",
+        "How do I run after 90 minutes of cycling at 80% FTP?",
+        "Wie habe ich am Morgen trainiert?",
+        "How did sleep change in the last four weeks?",
+    ],
+)
+def test_supported_questions_are_not_redirected(question):
+    assert chat.elsewhere(question) is None
+
+
+def test_symptom_and_frequency_questions_do_not_become_performance():
+    for text, task in (
+        ("Did my calf pain get worse after running?", "symptoms"),
+        ("How often did I swim?", "training"),
+        ("Wie oft war ich schwimmen?", "training"),
+    ):
+        assert chat.fallback(text, None).task == task
+
+
+def test_this_month_and_year_end_on_the_last_completed_day():
+    today = date(2026, 12, 22)
+    assert chat.calendar_range("this month", today) == (
+        date(2026, 12, 1),
+        date(2026, 12, 21),
+    )
+    assert chat.calendar_range("dieses jahr", today)[0] == date(2026, 1, 1)
+
+
+def test_named_exercise_needs_two_shared_words():
+    names = [
+        "Leg press",
+        "Parallel grip pull up",
+        "Weighted leg extensions",
+        "Weighted leg extensions unilateral",
+    ]
+    find = chat.named_exercise
+    assert find("Has my leg_press improved?", names) == ["Leg press"]
+    assert find("Is my pull up better?", names) == ["Parallel grip pull up"]
+    assert find("How are my leg extensions?", names)[0] == "Weighted leg extensions"
+    assert not find("Are my legs weighted?", names)
+    assert not find("How is my running pace?", names)
+
+
+def test_named_exercise_never_falls_back_to_another_sport(monkeypatch):
+    runtime.save(runtime.Preferences(enabled=False))
+    monkeypatch.setattr(priorities, "exercises", lambda conn: ["Leg press"])
+    ask = lambda: chat.ask(chat.Message(question="Has my leg press improved?"))
+    result = ask()
+    assert "Leg press" in result["clarify"] and result["link"] == "#strength"
+    group = {
+        "metric": "load",
+        "event": "Leg press",
+        "condition": "12 reps",
+        "unit": "kg",
+    }
+    monkeypatch.setattr(chat, "exercise_benchmark", lambda *a: group)
+    focus = ask()["focus"]
+    assert focus["sport"] == "strength"
+    assert list(focus["benchmark"]) == ["load", "Leg press", "12 reps", "kg"]
+
+
+def test_suggestions_leave_out_questions_without_evidence(monkeypatch):
+    def evidence(focus):
+        enough = focus.topic in ("recovery", "before")
+        return {"facts": [{"level": "observed" if enough else "insufficient"}]}
+
+    monkeypatch.setattr(chat, "evidence", evidence)
+    rows = client.get("/api/analyst/suggestions").json()
+    assert {r["label"] for r in rows} == {"Recovery", "Session history"}
+    monkeypatch.setattr(
+        chat, "evidence", lambda f: {"facts": [{"level": "insufficient"}]}
+    )
+    assert client.get("/api/analyst/suggestions").json() == []
+
+
+def test_ask_outcomes_are_counted_without_the_question(monkeypatch):
+    runtime.save(runtime.Preferences(enabled=False))
+    counted = []
+    monkeypatch.setattr(usefulness, "asked", counted.append)
+    for text in ("How old is the moon?", "Does lifting affect running pace?"):
+        chat.ask(chat.Message(question=text))
+    client.post(
+        "/api/analyst/ask",
+        json={"question": "running pace", "start": "2026-02-01", "end": "2026-01-01"},
+    )
+    assert counted == ["unmatched", "insufficient", "failed"]

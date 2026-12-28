@@ -33,18 +33,28 @@ def snapshot(end, weeks):
             data = prepare(conn, start, end)
             _cache.clear()
             _cache.update(key=key, data=data)
-        return _cache["data"], stamp, settings, goals
+        hidden = db.get(conn, "hidden_questions", [])
+        return _cache["data"], stamp, settings, goals, hidden
 
 
-def screened(data, settings):
+def cached_question(stamp, key):
+    """A question may be on screen for a period other than the latest 12 weeks."""
+    with _lock:
+        return _cache.get("key", ())[:2] == (db.DATABASE, stamp) and any(
+            r["key"] == key for r in _cache.get("results", [])
+        )
+
+
+def screened(data, settings, hidden):
     key = (settings.minimum, settings.coverage)
     with _lock:
         if _cache.get("data") is data and _cache.get("thresholds") == key:
-            return _cache["results"]
-        results = screen(data, settings)
-        if _cache.get("data") is data:
-            _cache.update(thresholds=key, results=results)
-        return results
+            results = _cache["results"]
+        else:
+            results = screen(data, settings)
+            if _cache.get("data") is data:
+                _cache.update(thresholds=key, results=results)
+        return [{**r, "hidden": r["key"] in hidden} for r in results]
 
 
 def period(data, stamp):
@@ -59,12 +69,12 @@ def period(data, stamp):
 
 @router.get("")
 def overview(weeks: int = DEFAULT_WEEKS, end: date | None = None):
-    data, stamp, settings, goals = snapshot(end, weeks)
+    data, stamp, settings, goals, hidden = snapshot(end, weeks)
     focus = priorities.resolve(goals, settings.focus)
     order = priorities.topic_order(focus)
     return {
         **period(data, stamp),
-        **summarize(screened(data, settings), order),
+        **summarize(screened(data, settings, hidden), order),
         "observations": observations(data, order),
         "recordedDays": sum(
             bool(data.daily.get(d) or data.sessions.get(d)) for d in data.dates()
@@ -84,12 +94,12 @@ def question(
     weeks: int = DEFAULT_WEEKS,
     end: date | None = None,
 ):
-    data, stamp, settings, _ = snapshot(end, weeks)
+    data, stamp, settings, _, hidden = snapshot(end, weeks)
     if revision != stamp:
         raise HTTPException(
             409, "The log changed. Refresh Insights to use the latest data."
         )
-    results = screened(data, settings)
+    results = screened(data, settings, hidden)
     if not 0 <= index < len(results):
         raise HTTPException(404, "Unknown comparison.")
     return {**period(data, stamp), **results[index]}
@@ -97,7 +107,7 @@ def question(
 
 @router.post("/explore")
 def explore(query: Query, weeks: int = DEFAULT_WEEKS, end: date | None = None):
-    data, stamp, settings, _ = snapshot(end, weeks)
+    data, stamp, settings, _, _ = snapshot(end, weeks)
     try:
         return {**period(data, stamp), **evaluate(data, query, settings)}
     except ValueError as exc:

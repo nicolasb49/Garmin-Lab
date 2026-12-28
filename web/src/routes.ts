@@ -84,6 +84,17 @@ export function firstSport(priorities: Priority[]) {
   return orderedSports(sports, priorities)[0];
 }
 
+// The name under which an opened view is counted. Settings and redirects are not.
+export function featureOf({ page, tab }: { page: string; tab?: string }) {
+  if (page === "insights" && tab === "explore") return "insights/explore";
+  if (
+    ["settings", "performance"].includes(page) ||
+    (page === "insights" && tab)
+  )
+    return undefined;
+  return page;
+}
+
 export type AskScope = { sport?: string; start?: string; end?: string };
 export function askLink({ sport, start, end }: AskScope) {
   const params = new URLSearchParams();

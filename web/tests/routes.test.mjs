@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   askLink,
   askScope,
+  featureOf,
   firstSport,
   parseRoute,
   sectionOf,
@@ -66,4 +67,14 @@ test("Ask receives the dates and sport of the analysis it came from", () => {
     askScope("sport=chess&start=2026-02-01&end=2026-01-01"),
     none,
   );
+});
+
+test("only views with content of their own are counted", () => {
+  const f = (hash) => featureOf(parseRoute(hash));
+  assert.equal(f("#swimming/progress"), "swimming");
+  assert.equal(f("#insights"), "insights");
+  assert.equal(f("#insights/explore"), "insights/explore");
+  assert.equal(f("#insights/usefulness"), undefined);
+  assert.equal(f("#performance"), undefined);
+  assert.equal(f("#settings"), undefined);
 });

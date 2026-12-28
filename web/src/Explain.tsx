@@ -3,6 +3,7 @@ import { Sparkles } from "lucide-react";
 import { api } from "./model";
 import { Modal } from "./components";
 import { type Report, type Focus, Answer } from "./Answer";
+import { recordUse } from "./recordUse";
 
 export function Explain({
   focus,
@@ -23,6 +24,7 @@ export function Explain({
   async function open() {
     const id = ++generation.current;
     show(true);
+    recordUse("explain");
     fail("");
     set(undefined);
     try {
@@ -48,7 +50,7 @@ export function Explain({
           {error ? (
             <p role="alert">{error}</p>
           ) : result ? (
-            <Answer report={result} />
+            <Answer report={result} source="explain" />
           ) : (
             <p role="status">
               Reading the selected measurements with your local analyst…

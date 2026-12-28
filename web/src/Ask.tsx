@@ -5,10 +5,12 @@ import {
   MessageCircle,
   SlidersHorizontal,
 } from "lucide-react";
-import { today, sports, sportName } from "./model";
+import { api, today, sports, sportName } from "./model";
+import { unanswered } from "./feedback";
 import { Answer } from "./Answer";
 import { useConversation } from "./Conversation";
 import { askScope } from "./routes";
+import { useLocalData } from "./useRecovery";
 const headings: Record<string, string> = {
   before: "What preceded your strongest efforts",
   sessions: "Matching sessions",
@@ -40,17 +42,26 @@ const german: Record<string, string> = {
   volume: "Umfang",
   symptoms: "Beschwerden",
 };
-const questions = [
-  ["Performance", "How has my running changed since returning from a break?"],
-  ["Training mix", "How does my training align with my priorities?"],
-  [
-    "Recovery",
-    "How did sleep and overnight HRV change in the last four weeks?",
-  ],
-  ["Triathlon", "How do I run after 90 minutes of cycling at 80% FTP?"],
-  ["Session history", "What happened before my strongest swims?"],
-  ["Strength", "How does lower-body strength training relate to running pace?"],
-];
+// Unanswered questions are the reason to add an analysis. Keep one only on request.
+function KeepQuestion({ question }: { question: string }) {
+  const [state, set] = useState("");
+  async function keep() {
+    try {
+      await api("usefulness/feedback", "POST", unanswered(question));
+      set("Kept under Insights → Usefulness.");
+    } catch (e) {
+      set((e as Error).message);
+    }
+  }
+  return state ? (
+    <span role="status">{state}</span>
+  ) : (
+    <button className="link" onClick={keep}>
+      Keep this question
+    </button>
+  );
+}
+
 export default function Ask({ query }: { query?: string }) {
   const scope = askScope(query);
   const { turns, working, context, draft, write, reset, send } =
@@ -58,6 +69,10 @@ export default function Ask({ query }: { query?: string }) {
   const [sport, choose] = useState(scope.sport ?? "auto"),
     [start, from] = useState(scope.start ?? ""),
     [end, through] = useState(scope.end ?? "");
+  // Suggestions without enough evidence are left out by the server.
+  const { data: questions } = useLocalData<
+    { label: string; question: string }[]
+  >(turns.length ? null : "analyst/suggestions");
   const form = useRef<HTMLFormElement>(null);
   const latest = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -93,12 +108,12 @@ export default function Ask({ query }: { query?: string }) {
           )}
         </div>
       </div>
-      {!turns.length && (
+      {!turns.length && !!questions?.length && (
         <section className="panel ask-prompts">
-          <h2>Start with a question</h2>
+          <h2>Questions your log can answer now</h2>
           <div>
-            {questions.map(([label, text]) => (
-              <button key={label} onClick={() => fill(text)}>
+            {questions.map(({ label, question: text }) => (
+              <button key={text} onClick={() => fill(text)}>
                 <small>
                   {label}
                   <ArrowUpRight size={15} />
@@ -121,12 +136,20 @@ export default function Ask({ query }: { query?: string }) {
           </h3>
           <div className="panel">
             {t.error ? (
-              <p role="alert">
-                {t.error}{" "}
-                <button className="link" onClick={() => fill(t.question)}>
-                  Edit question
-                </button>
-              </p>
+              <>
+                <p role={t.unmatched ? "status" : "alert"}>{t.error}</p>
+                <div className="ask-options">
+                  {t.link && (
+                    <a className="link" href={t.link}>
+                      Open the view
+                    </a>
+                  )}
+                  <button className="link" onClick={() => fill(t.question)}>
+                    Edit question
+                  </button>
+                  {t.unmatched && <KeepQuestion question={t.question} />}
+                </div>
+              </>
             ) : t.answer ? (
               <>
                 <strong>
@@ -147,7 +170,16 @@ export default function Ask({ query }: { query?: string }) {
                         .filter(Boolean)
                         .join(" · ")}
                 </strong>
-                <Answer report={t.answer} ask={fill} />
+                <Answer
+                  report={t.answer}
+                  ask={fill}
+                  source={
+                    t.question === "Selected analysis" ? undefined : "ask"
+                  }
+                  question={
+                    t.question === "Selected analysis" ? undefined : t.question
+                  }
+                />
               </>
             ) : (
               <p role="status">

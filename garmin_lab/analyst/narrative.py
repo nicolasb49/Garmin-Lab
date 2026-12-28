@@ -113,8 +113,16 @@ def direction(delta, de, pace=False):
 def effort_text(d, de, insufficient, lead):
     sport = sport_name(d["sport"], de)
     a, b = d["before"], d["after"]
+    lift = d["event"] if d["unit"] == "kg" else ""
     if insufficient:
         minimum = d["window"]
+        if lift:
+            reps = d["condition"].replace("reps", "Wdh." if de else "reps")
+            return (
+                f"Für {lift} mit {reps} fehlen passende Trainingstage. Im früheren Zeitraum gibt es {a}, im späteren {b}. Pro Zeitraum brauche ich mindestens {minimum}."
+                if de
+                else f"There are too few matched days to compare {lift} at {reps}. I found {a} earlier and {b} recent days. Each period needs at least {minimum}."
+            )
         return (
             f"Für einen Leistungsvergleich beim {sport} fehlen passende Einheiten. Im früheren Zeitraum gibt es {a} vergleichbare Trainingstage, im späteren {b}. Pro Zeitraum brauche ich mindestens {minimum}."
             if de
@@ -157,7 +165,7 @@ def effort_text(d, de, insufficient, lead):
     else:
         label = {
             "watts": "Deine Radleistung",
-            "kg": "Dein Trainingsgewicht",
+            "kg": "Dein Trainingsgewicht bei " + lift,
             "estimated": "Dein geschätztes Maximalgewicht",
             "reps": "Deine Wiederholungszahl",
             "sets": "Deine Satzzahl",
@@ -166,7 +174,7 @@ def effort_text(d, de, insufficient, lead):
         }.get(unit, "Dein Vergleichswert")
         english = {
             "watts": "cycling power",
-            "kg": "working weight",
+            "kg": "working weight for " + lift,
             "estimated": "estimated max",
             "reps": "rep count",
             "sets": "set count",
@@ -712,6 +720,9 @@ def candidates(report, question, lang):
     for i, r in enumerate(rows):
         d = r["reading"]
         text = render(r, focus, de, i == 0)
+        # Goals sharing an area can produce the same sentence.
+        if d.get("kind") == "priority" and text in choices.values():
+            continue
         if d.get("weekday") is not None:
             name = (WEEKDAYS if de else EN_DAYS)[d["weekday"]].title()
             text = f"{name} · {text}"

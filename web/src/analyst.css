@@ -258,3 +258,10 @@ button.link.explain:hover {
   display: block;
   margin-top: 8px;
 }
+.ask-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 10px;
+  font-size: 13px;
+}

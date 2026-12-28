@@ -3,6 +3,8 @@ import { BookOpen, ChevronDown, RefreshCw } from "lucide-react";
 import { api, plus, stamp } from "./model";
 import { useLocalData } from "./useRecovery";
 import { Answer, type Report } from "./Answer";
+import { FeedbackRow } from "./FeedbackRow";
+import { recordUse } from "./recordUse";
 import { type WeekSummary, weeklyRequest } from "./weekData";
 
 // The archive is indexed by completed Sundays. On the current week, only use
@@ -102,6 +104,7 @@ export function WeeklyInterpretation({
         aria-expanded={expanded}
         onClick={() => {
           expand(!expanded);
+          if (!expanded) recordUse("weekly");
           if (!expanded && (!report || stale) && !busy) generate();
         }}
       >
@@ -137,7 +140,22 @@ export function WeeklyInterpretation({
               include the latest records.
             </p>
           )}
-          {report && !stale && <Answer report={report} />}
+          {report && !stale && (
+            <>
+              <Answer report={report} />
+              <FeedbackRow
+                source="weekly"
+                keyName={report.focus.end ?? "week"}
+                title={
+                  "Week " +
+                  (report.focus.start ?? "") +
+                  " – " +
+                  report.focus.end
+                }
+                de={report.answer?.language === "de"}
+              />
+            </>
+          )}
           {report && !!current.covered && !failure && (
             <button
               className="link week-refresh"

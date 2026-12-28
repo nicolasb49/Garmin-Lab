@@ -1,5 +1,7 @@
 """Evaluate and rank a fixed family separately from athlete-requested investigations."""
 
+import json
+
 from ..priorities import TOPICS
 from .catalog import PERFORMANCE, discovery, measures
 from .features import LOWER, pair
@@ -189,9 +191,33 @@ def evaluate(snap, q, settings, topic="custom", family=1):
     }
 
 
+def question_key(q):
+    return json.dumps(
+        [q.x, q.y, q.lag, q.sport, q.partner, q.window],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+
+
+def stage(result):
+    if result["status"] == "consistent":
+        return "supported"
+    if result["status"] == "exploratory":
+        return "emerging"
+    # analyze retains the interval even when a later check withholds the finding.
+    if "interval" in result:
+        return "inconclusive"
+    return "waiting" if result["eligible"] else "none"
+
+
 def screen(snap, settings):
     family = discovery(snap)
-    return [evaluate(snap, q, settings, topic, len(family)) for topic, q in family]
+    results = []
+    for topic, q, decision in family:
+        result = evaluate(snap, q, settings, topic, len(family))
+        result.update(key=question_key(q), decision=decision, stage=stage(result))
+        results.append(result)
+    return results
 
 
 def summarize(results, order):
@@ -218,7 +244,10 @@ def summarize(results, order):
             r["index"],
         )
 
-    ranked = sorted((r for r in summary if r["status"] != "insufficient"), key=rank)
+    ranked = sorted(
+        (r for r in summary if r["status"] != "insufficient" and not r.get("hidden")),
+        key=rank,
+    )
     return {
         "questions": summary,
         "supported": [r["index"] for r in ranked if r["status"] == "consistent"],

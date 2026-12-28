@@ -105,6 +105,83 @@
   margin-top: 14px;
   padding-top: 14px;
 }
+.question-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 20px;
+  margin-top: 10px;
+}
+.usefulness h3 {
+  margin-top: 20px;
+}
+.usefulness > .panel > :is(small, details, .actions) {
+  display: block;
+  margin-top: 14px;
+}
+.usefulness > .panel > .actions {
+  display: flex;
+}
+.answerable-history {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+  max-width: 560px;
+  font-size: 13px;
+}
+.answerable-history :is(b, small) {
+  display: block;
+}
+.answerable-bar {
+  position: relative;
+  display: block;
+  height: 56px;
+  margin-bottom: 6px;
+  border-radius: 4px;
+  background: var(--bg);
+}
+.answerable-bar i {
+  position: absolute;
+  inset: auto 0 0;
+  width: auto;
+  min-height: 2px;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.useful-list {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+.useful-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0;
+}
+.useful-list li + li {
+  border-top: 1px solid var(--line);
+}
+.useful-list li > :last-child {
+  flex-shrink: 0;
+}
+.useful-list small {
+  display: block;
+}
+.useful-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+  max-width: 460px;
+}
+.useful-counts strong {
+  display: block;
+  font-size: 22px;
+}
 .insights summary {
   font-weight: 580;
   font-size: 14px;

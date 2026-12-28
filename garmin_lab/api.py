@@ -27,6 +27,7 @@ from .progress import period_progress, progress, records_for_sport
 from .review import DEFAULT_WEEKS, last_completed_day, periods, review
 from .swim_progress import swimming_progress
 from .sync import Sync
+from .usefulness import router as usefulness_router
 
 sync = Sync()
 
@@ -57,6 +58,7 @@ app.include_router(chat_router)
 app.include_router(weekly_analyst.router)
 app.include_router(recovery.router)
 app.include_router(insights_router)
+app.include_router(usefulness_router)
 app.add_middleware(
     TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]"]
 )

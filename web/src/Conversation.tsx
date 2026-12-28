@@ -2,7 +2,13 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import { api } from "./model";
 import type { Report, Focus } from "./Answer";
 
-type Turn = { question: string; answer?: Report; error?: string };
+type Turn = {
+  question: string;
+  answer?: Report;
+  error?: string;
+  link?: string;
+  unmatched?: boolean;
+};
 type Scope = { sport?: string; start?: string; end?: string };
 type Conversation = {
   turns: Turn[];
@@ -47,13 +53,16 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
     write("");
     setTurns([...prior, { question }]);
     try {
-      const r = await api<Report & { clarify?: string }>(
+      const r = await api<Report & { clarify?: string; link?: string }>(
         "analyst/ask",
         "POST",
         { question, follow: context, history, ...scope },
       );
       if (r.clarify) {
-        setTurns([...prior, { question, error: r.clarify }]);
+        setTurns([
+          ...prior,
+          { question, error: r.clarify, link: r.link, unmatched: true },
+        ]);
         return;
       }
       focus(r.focus);

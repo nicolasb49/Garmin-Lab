@@ -268,27 +268,123 @@ def discovery(snap):
     """Pick repeated conditions by availability only. Never search for the largest effect."""
     candidates = []
 
-    def add(topic, x, y, lag=0, **kwargs):
-        candidates.append((topic, Query(x=x, y=y, lag=lag, **kwargs)))
+    def add(topic, x, y, decision, lag=0, **kwargs):
+        candidates.append((topic, Query(x=x, y=y, lag=lag, **kwargs), decision))
 
-    add("swimming", "hrv", "swim")
-    add("swimming", "load7", "swimEff")
-    add("strength", "sleep", "lift")
-    add("strength", "fatigue", "lift", 1)
-    add("running", "resting", "runEff", 1)
-    add("cycling", "resting", "rideEff", 1)
-    add("running", "fatigue", "run", 1)
-    add("cycling", "load7", "ride")
-    add("running", "priorLower", "runEff", window="24-48")
-    add("cycling", "priorStrength", "ride", window="0-24")
-    add("recovery", "minutes", "hrv", 1)
-    add("recovery", "rpe", "fatigue", 1)
-    add("recovery", "garmin7", "resting")
-    add("recovery", "mix", "hrv", 1, sport="cycling", partner="strength")
-    add("recovery", "mix", "fatigue", 1, sport="running", partner="swimming")
+    add(
+        "swimming",
+        "hrv",
+        "swim",
+        "Whether to move hard swim sets after low overnight HRV",
+    )
+    add(
+        "swimming",
+        "load7",
+        "swimEff",
+        "Whether to match prior training load when comparing swim pace",
+    )
+    add(
+        "strength",
+        "sleep",
+        "lift",
+        "Whether to reschedule heavy sets after a short night",
+    )
+    add(
+        "strength",
+        "fatigue",
+        "lift",
+        "Whether to plan heavy sets around the previous day’s fatigue",
+        1,
+    )
+    add(
+        "running",
+        "resting",
+        "runEff",
+        "Whether to match steady runs by the previous day’s resting heart rate",
+        1,
+    )
+    add(
+        "cycling",
+        "resting",
+        "rideEff",
+        "Whether to match steady rides by the previous day’s resting heart rate",
+        1,
+    )
+    add(
+        "running",
+        "fatigue",
+        "run",
+        "Whether to move a timed run after a high-fatigue day",
+        1,
+    )
+    add(
+        "cycling",
+        "load7",
+        "ride",
+        "Whether to schedule power tests after weeks with similar training load",
+    )
+    add(
+        "running",
+        "priorLower",
+        "runEff",
+        "Whether to schedule steady runs 24–48 hours after leg work",
+        window="24-48",
+    )
+    add(
+        "cycling",
+        "priorStrength",
+        "ride",
+        "Whether to schedule cycling power tests within a day of strength work",
+        window="0-24",
+    )
+    add(
+        "recovery",
+        "minutes",
+        "hrv",
+        "Whether to split long training days across the week",
+        1,
+    )
+    add(
+        "recovery",
+        "rpe",
+        "fatigue",
+        "Whether to leave the day after a high-effort session flexible",
+        1,
+    )
+    add(
+        "recovery",
+        "garmin7",
+        "resting",
+        "Whether to review weekly Garmin load when resting heart rate changes",
+    )
+    add(
+        "recovery",
+        "mix",
+        "hrv",
+        "Whether to schedule cycling and strength on separate days",
+        1,
+        sport="cycling",
+        partner="strength",
+    )
+    add(
+        "recovery",
+        "mix",
+        "fatigue",
+        "Whether to schedule running and swimming on separate days",
+        1,
+        sport="running",
+        partner="swimming",
+    )
     for sport in sorted(snap.sports):
         if "soccer" in sport or "football" in sport:
-            add("football", "minutes", "fatigue", 1, sport=sport)
+            add(
+                "football",
+                "minutes",
+                "fatigue",
+                "Whether to account for time played when planning the day after football",
+                1,
+                sport=sport,
+            )
             break
     counts = Counter(
         k
@@ -301,12 +397,49 @@ def discovery(snap):
     calf = next((k for k in common if "calf" in snap.symptoms[k].casefold()), None)
     for key in list(dict.fromkeys(([calf] if calf else []) + common))[:3]:
         change = key.replace("symptom:", "change:")
-        add("symptoms", "longest", key, 1, sport="cycling")
-        add("symptoms", "distance", change, 1, sport="running")
-        add("symptoms", "streak", key, 1)
-        add("symptoms", "sleep", key)
-        add("symptoms", "rehab", key, 1)
+        add(
+            "symptoms",
+            "longest",
+            key,
+            "Whether to discuss ride duration with a physio",
+            1,
+            sport="cycling",
+        )
+        add(
+            "symptoms",
+            "distance",
+            change,
+            "Whether to discuss running distance with a physio",
+            1,
+            sport="running",
+        )
+        add(
+            "symptoms",
+            "streak",
+            key,
+            "Whether to discuss consecutive training days with a physio",
+            1,
+        )
+        add(
+            "symptoms",
+            "sleep",
+            key,
+            "Whether to mention sleep duration to a physio",
+        )
+        add(
+            "symptoms",
+            "rehab",
+            key,
+            "Whether to review time spent on rehab with a physio",
+            1,
+        )
         if snap.exercises:
             exercise = min(snap.exercises, key=lambda k: (-snap.exercises[k], k))
-            add("symptoms", "exercise:" + exercise, change, 1)
+            add(
+                "symptoms",
+                "exercise:" + exercise,
+                change,
+                "Whether to discuss this exercise with a physio",
+                1,
+            )
     return candidates
