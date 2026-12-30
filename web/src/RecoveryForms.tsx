@@ -5,13 +5,12 @@ import { api, today } from "./model";
 import {
   type CheckIn,
   type Complaint,
-  type Moment,
   type Rehab,
   fatigue,
   wellbeing,
   interventions,
   symptomChanges,
-  withUsual,
+  withDayRows,
 } from "./monitoring";
 import { useRecovery } from "./useRecovery";
 import { Symptoms } from "./Symptoms";
@@ -31,26 +30,23 @@ export function useCheckIn(
   initialDay: string,
   onSaved: () => void,
   resource: Resource = "check-ins",
-  initialMoment?: Moment,
 ) {
   const [day, setDay] = useState(initialDay);
   const path = resource + "/" + day;
   const { data, error } = useRecovery<CheckIn>(path);
   const [options, setOptions] = useState(0);
   const usual = useRecovery<Complaint[]>("usual-symptoms/" + day, options);
-  const [chosen, setMoment] = useState(initialMoment);
   const [saved, setSaved] = useState<CheckIn>();
   const [draft, setDraft] = useState<CheckIn>();
   const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);
   const original = saved ?? data;
-  const moment = chosen ?? original?.observations[0]?.phase ?? "daily";
   const current = draft ?? original;
   // Without the suggestions the form still works, with rows added by hand.
   const form = current &&
     (usual.data || usual.error) && {
       ...current,
-      observations: withUsual(current.observations, usual.data ?? [], moment),
+      observations: withDayRows(current.observations, usual.data ?? []),
     };
   const dirty =
     !!draft &&
@@ -72,7 +68,6 @@ export function useCheckIn(
     if (!canLeave()) return false;
     reset();
     setSaved(undefined);
-    setMoment(initialMoment);
     setDay(next);
     return true;
   }
@@ -110,8 +105,6 @@ export function useCheckIn(
     select,
     form,
     setDraft,
-    moment,
-    setMoment,
     optionsSaved: () => setOptions((n) => n + 1),
     saved,
     dirty,
@@ -128,18 +121,19 @@ type CheckInEditor = ReturnType<typeof useCheckIn>;
 
 function SymptomFields({
   editor,
+  workout,
   onOptionsSaved,
 }: {
   editor: CheckInEditor;
+  workout?: boolean;
   onOptionsSaved?: () => void;
 }) {
-  const { form, moment, setMoment, setDraft } = editor;
+  const { form, setDraft } = editor;
   if (!form) return null;
   return (
     <Symptoms
       items={form.observations}
-      moment={moment}
-      choose={setMoment}
+      workout={workout}
       onOptionsSaved={() => {
         editor.optionsSaved();
         onOptionsSaved?.();
@@ -194,7 +188,7 @@ function WorkoutSymptomForm({
   changed: (dirty: boolean) => void;
   onSaved: () => void;
 }) {
-  const editor = useCheckIn(day, onSaved, "symptoms", "after");
+  const editor = useCheckIn(day, onSaved, "symptoms");
   const { form, dirty, busy, error } = editor;
   useEffect(() => changed(dirty), [dirty]);
   if (!form)
@@ -204,14 +198,14 @@ function WorkoutSymptomForm({
   return (
     <form onSubmit={editor.submit}>
       <fieldset className="form check-in" disabled={busy}>
-        <SymptomFields editor={editor} />
+        <SymptomFields editor={editor} workout />
         <SaveActions editor={editor} label="Save symptoms" />
       </fieldset>
     </form>
   );
 }
 
-// Ratings belong to the day. The workout only opens the form at the right moment.
+// Ratings belong to the day. The workout only opens the scales around training.
 export function WorkoutSymptoms(
   props: Parameters<typeof WorkoutSymptomForm>[0],
 ) {
@@ -224,7 +218,7 @@ export function WorkoutSymptoms(
       }}
     >
       <summary>
-        <Activity size={16} /> Symptoms that day
+        <Activity size={16} /> Symptoms before and after
       </summary>
       {opened && <WorkoutSymptomForm {...props} />}
     </details>

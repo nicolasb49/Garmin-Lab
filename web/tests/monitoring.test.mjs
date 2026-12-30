@@ -11,15 +11,23 @@ import {
   pair,
   recoveryNames,
   source,
-  momentsFor,
+  aroundTraining,
+  dayLevel,
+  ratingText,
   symptomChanges,
-  withUsual,
+  withDayRows,
 } from "../src/monitoring.ts";
 import { plus } from "../src/model.ts";
 
 const dates = Array.from({ length: 23 }, (_, i) => plus("2026-03-16", i));
 const first = dates[14];
-const pain = { region: 1, symptom: 4, observed_day: first, level: 0 };
+const pain = {
+  region: 1,
+  symptom: 4,
+  observed_day: first,
+  level: 0,
+  phase: "daily",
+};
 const key = pair(pain);
 
 test("each 0–10 intensity has a distinct description, including an explicit zero", () => {
@@ -116,26 +124,48 @@ const usual = [
   { region: 1, symptom: 4 },
   { region: 2, symptom: 4 },
 ];
-test("usual complaints start blank for each moment and never move existing rows", () => {
-  const morning = withUsual([saved], usual, "morning");
-  assert.equal(morning[0], saved);
+test("every usual or rated complaint gets one blank day row in a stable order", () => {
+  const calf = { ...saved, id: 8, region: 2, phase: "daily" };
+  const other = { ...saved, id: 9, region: 3 };
+  const rows = withDayRows([other, saved, calf], usual);
   assert.deepEqual(
-    morning.slice(1).map((o) => [o.region, o.level, o.phase]),
+    rows.map((o) => [o.region, o.phase, o.level]),
     [
-      [1, null, "morning"],
-      [2, null, "morning"],
+      [1, "after", 3],
+      [1, "daily", null],
+      [2, "daily", 3],
+      [3, "after", 3],
+      [3, "daily", null],
     ],
   );
-  const after = withUsual(morning, usual, "after");
-  assert.deepEqual(after.slice(0, 3), morning);
-  assert.deepEqual(
-    after.slice(3).map((o) => o.region),
-    [2],
+  assert.equal(rows[0], saved);
+  assert.deepEqual(withDayRows(rows, usual), rows);
+  // Repeated older ratings keep their IDs instead of being merged.
+  const repeated = [saved, { ...saved, id: 10, level: 5 }];
+  assert.deepEqual(symptomChanges(withDayRows(repeated, usual), repeated), {
+    observations: repeated,
+    removed: [],
+  });
+});
+test("ratings around training only stand in for a missing day rating", () => {
+  const rate = (phase, level) => ({ phase, level });
+  const around = [rate("after", 6), rate("before", 2)];
+  assert.equal(dayLevel([...around, rate("daily", 0)]), 0);
+  assert.equal(dayLevel([...around, rate("daily", null)]), 6);
+  assert.equal(dayLevel([]), null);
+  assert.equal(aroundTraining(around), "before 2 → after 6");
+  assert.equal(aroundTraining([rate("daily", 3)]), "");
+  assert.equal(
+    aroundTraining([...around, rate("after", 4)]),
+    "before 2 · after 6 · after 4",
   );
-  assert.deepEqual(withUsual(after, usual, "after"), after);
+  assert.equal(
+    ratingText([rate("daily", 0), rate("after", 4)]),
+    "0 · None (after 4)",
+  );
 });
 test("only rated rows are saved and only cleared or removed ratings are deleted", () => {
-  const rows = withUsual([saved], usual, "after");
+  const rows = withDayRows([saved], usual);
   assert.deepEqual(symptomChanges(rows, [saved]), {
     observations: [saved],
     removed: [],
@@ -151,13 +181,4 @@ test("only rated rows are saved and only cleared or removed ratings are deleted"
       observations: [],
       removed: [7],
     });
-});
-test("older moments stay selectable only on days that have them", () => {
-  assert.deepEqual(momentsFor([saved]), [
-    "daily",
-    "morning",
-    "before",
-    "after",
-  ]);
-  assert.ok(momentsFor([{ ...saved, phase: "delayed" }]).includes("delayed"));
 });

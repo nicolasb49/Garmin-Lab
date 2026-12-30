@@ -7,9 +7,10 @@ export type Category = {
   active: boolean;
 };
 export type Preferences = { goals: string[]; labels: Category[] };
-// When a rating was taken. Only older entries use during and delayed.
+// "daily" rates the day as a whole. The others are optional detail around training.
+// Only older entries use morning, during and delayed.
 export const moments = {
-  daily: "No set time",
+  daily: "Day",
   morning: "Morning",
   before: "Before training",
   during: "During training",
@@ -70,20 +71,80 @@ export const intensity = [
 export const levelLabel = (n: number) => n + " · " + intensity[n];
 export const pair = (o: Complaint) => "symptom-" + o.region + "-" + o.symptom;
 
-// Offer the usual complaints for this moment as blank rows, below what is there.
-// Rows never move while someone is rating, and no earlier score is filled in.
-export function withUsual(
+type Rating = { phase: Moment; level: number | null };
+const highest = (items: Rating[]) =>
+  items.reduce<number | null>(
+    (peak, o) => (o.level === null ? peak : Math.max(peak ?? o.level, o.level)),
+    null,
+  );
+// Ratings around training only stand in when the day itself was not rated.
+// The database view symptom_days follows the same rule.
+export const dayLevel = (items: Rating[]) =>
+  highest(items.filter((o) => o.phase === "daily")) ?? highest(items);
+
+const order = Object.keys(moments);
+// "before 2 → after 6". The arrow needs exactly one rating before and one after.
+export function aroundTraining(
+  items: Rating[],
+  names: Partial<Record<Moment, string>> = {},
+) {
+  const rated = items
+    .filter((o) => o.phase !== "daily" && o.level !== null)
+    .sort((a, b) => order.indexOf(a.phase) - order.indexOf(b.phase));
+  const name = (phase: Moment) =>
+    names[phase] ?? moments[phase].toLowerCase().replace(" training", "");
+  return rated
+    .map((o) => name(o.phase) + " " + o.level)
+    .join(rated.map((o) => o.phase).join() === "before,after" ? " → " : " · ");
+}
+// One group per day and complaint, in the order given.
+export function dayRatings(readings: Reading[]) {
+  const groups = new Map<string, Reading[]>();
+  for (const o of readings) {
+    const key = o.observed_day + pair(o);
+    groups.set(key, [...(groups.get(key) ?? []), o]);
+  }
+  return [...groups.values()];
+}
+export function byComplaint<T extends Complaint>(items: T[]) {
+  const groups = new Map<string, T[]>();
+  for (const o of items) {
+    const key = pair(o);
+    groups.set(key, [...(groups.get(key) ?? []), o]);
+  }
+  return [...groups.values()];
+}
+
+// "5 · Hard to ignore (before 2 → after 6)"
+export function ratingText(items: Rating[]) {
+  const level = dayLevel(items),
+    around = aroundTraining(items);
+  return (
+    (level === null ? "Not rated" : levelLabel(level)) +
+    (around && " (" + around + ")")
+  );
+}
+
+// Give every usual or already rated complaint a blank row for the day. Usual ones
+// come first in a fixed order, and no earlier score is filled in.
+export function withDayRows(
   items: Observation[],
   usual: Complaint[],
-  phase: Moment,
 ): Observation[] {
-  const present = new Set(items.filter((o) => o.phase === phase).map(pair));
-  return [
-    ...items,
-    ...usual
-      .filter((o) => !present.has(pair(o)))
-      .map((o) => ({ ...o, level: null, notes: "", phase })),
-  ];
+  const groups = new Map(
+    [...usual, ...items].map((o) => [pair(o), [] as Observation[]]),
+  );
+  for (const o of items) groups.get(pair(o))!.push(o);
+  return [...groups].flatMap(([key, rows]) => {
+    if (rows.some((o) => o.phase === "daily")) return rows;
+    const { region, symptom } = [...usual, ...items].find(
+      (o) => pair(o) === key,
+    )!;
+    return [
+      ...rows,
+      { region, symptom, level: null, notes: "", phase: "daily" as const },
+    ];
+  });
 }
 // Unrated rows are not saved. A saved rating is only deleted when it was cleared
 // or taken out here, so list those by ID.
@@ -94,15 +155,6 @@ export function symptomChanges(items: Observation[], saved: Observation[]) {
     observations,
     removed: saved.flatMap((o) => (o.id && !kept.has(o.id) ? [o.id] : [])),
   };
-}
-// Four moments to choose from, plus any older kind this day already has.
-export function momentsFor(items: Observation[]) {
-  const phases = Object.keys(moments) as Moment[];
-  return phases.filter(
-    (phase) =>
-      !["during", "delayed"].includes(phase) ||
-      items.some((o) => o.phase === phase),
-  );
 }
 export function pairName(o: Reading, labels: Category[]) {
   const name = (id: number) => labels.find((l) => l.id === id)?.name;
@@ -159,11 +211,8 @@ export function recoveryDays(
   for (const { day, ...metrics } of days) Object.assign(row(day), metrics);
   for (const { day, wellbeing, fatigue } of history.days)
     Object.assign(row(day), { wellbeing, fatigue });
-  for (const o of history.observations) {
-    const r = row(o.observed_day),
-      key = pair(o);
-    r[key] = Math.max(r[key] ?? 0, o.level);
-  }
+  for (const group of dayRatings(history.observations))
+    row(group[0].observed_day)[pair(group[0])] = dayLevel(group);
   for (const a of activities) {
     if (sport && a.sport !== sport) continue;
     const r = row(a.start.slice(0, 10));

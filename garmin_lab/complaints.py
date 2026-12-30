@@ -20,6 +20,14 @@ LABELS = {
     "Tightness": "Spannungsgefühl",
     "Soreness": "Muskelkater",
 }
+# "daily" is the rating for the day itself and needs no name.
+MOMENTS = {
+    "morning": "morgens",
+    "before": "vor",
+    "during": "während",
+    "after": "nach",
+    "delayed": "später",
+}
 SPORTS = {
     "running": "Laufen",
     "cycling": "Radfahren",
@@ -54,7 +62,7 @@ def choices(conn, start, end, german):
     rows = conn.execute(
         """SELECT o.region, o.symptom, r.name AS area, s.name AS symptom_name,
                   max(CASE WHEN o.day>=? THEN o.level END) AS recent
-           FROM observations o
+           FROM symptom_days o
            JOIN recovery_labels r ON r.id=o.region
            JOIN recovery_labels s ON s.id=o.symptom
            WHERE o.day BETWEEN ? AND ?
@@ -146,20 +154,23 @@ def matching_days(by_day, start, end, sport):
 
 
 def ratings_for(conn, complaint, dates, today):
-    ratings = defaultdict(list)
+    """The day's value, with ratings around training next to it."""
+    ratings = defaultdict(lambda: {"level": None, "around": []})
     if not dates:
         return ratings
     region, symptom = complaint.split("-")
     for r in conn.execute(
-        """SELECT day,phase,level FROM observations
+        """SELECT o.day,o.phase,o.level,d.level AS value
+           FROM observations o JOIN symptom_days d USING(day,region,symptom)
            WHERE region=? AND symptom=? AND day BETWEEN ? AND ?
-           ORDER BY day, CASE phase WHEN 'morning' THEN 1 WHEN 'before' THEN 2
-             WHEN 'during' THEN 3 WHEN 'after' THEN 4 WHEN 'delayed' THEN 5 ELSE 6 END, id""",
+           ORDER BY o.day, CASE o.phase WHEN 'morning' THEN 1 WHEN 'before' THEN 2
+             WHEN 'during' THEN 3 WHEN 'after' THEN 4 WHEN 'delayed' THEN 5 ELSE 6 END, o.id""",
         (region, symptom, str(dates[-1] - DAY), str(min(dates[0] + DAY, today))),
     ):
-        ratings[date.fromisoformat(r["day"])].append(
-            {"phase": r["phase"], "level": r["level"]}
-        )
+        rating = ratings[date.fromisoformat(r["day"])]
+        rating["level"] = r["value"]
+        if r["phase"] != "daily":
+            rating["around"].append({"phase": r["phase"], "level": r["level"]})
     return ratings
 
 
@@ -208,9 +219,10 @@ def history(
         {
             "day": str(day),
             "sessions": by_day.get(day, []),
-            "previous": ratings.get(day - DAY, []),
-            "same": ratings.get(day, []),
-            "next": None if day == today else ratings.get(day + DAY, []),
+            "previous": ratings[day - DAY]["level"],
+            "same": ratings[day],
+            "next": ratings[day + DAY]["level"],
+            "nextPending": day == today,
         }
         for day in dates
     ]

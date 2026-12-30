@@ -41,8 +41,9 @@ import {
   recoveryDays,
   pair,
   pairName,
+  dayRatings,
   interventions,
-  moments,
+  ratingText,
 } from "./monitoring";
 import { AskLink } from "./Navigation";
 import { useLocalData, useRecovery } from "./useRecovery";
@@ -276,14 +277,13 @@ function DayDetails({
           Planned {p.kind} · {p.title}
         </button>
       ))}
-      {history.observations
-        .filter((o) => o.observed_day === day)
-        .map((o) => (
-          <button key={o.id} className="link" onClick={edit}>
-            {pairName(o, history.preferences.labels)} · {o.level}/10
-            {o.phase !== "daily" && " · " + moments[o.phase]}
-          </button>
-        ))}
+      {dayRatings(
+        history.observations.filter((o) => o.observed_day === day),
+      ).map((group) => (
+        <button key={group[0].id} className="link" onClick={edit}>
+          {pairName(group[0], history.preferences.labels)} · {ratingText(group)}
+        </button>
+      ))}
       {history.rehab
         .filter((r) => r.day === day)
         .map((r) => (
@@ -637,8 +637,9 @@ function Workspace({
           <p>
             The training filter changes time and measured minutes in heart rate
             zones 4–5. Missing heart rate readings can lower zone time. Recovery
-            covers all sports. Symptom dots use each day’s highest recorded
-            rating for that symptom. Only explicit zeros count.
+            covers all sports. Symptom dots show the day’s rating for that
+            symptom. Ratings around training appear when you choose a day. Only
+            explicit zeros count.
           </p>
           <p>
             Choose a day for its sessions, journal and check-in. Drag or use the

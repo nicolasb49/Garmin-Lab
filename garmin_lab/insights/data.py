@@ -201,13 +201,12 @@ def prepare(conn, start, end):
         ]
     for row in rows("""SELECT o.region,o.symptom,o.level,o.day,
           r.name AS region_name,c.name AS symptom_name
-          FROM observations o JOIN recovery_labels r ON r.id=o.region
+          FROM symptom_days o JOIN recovery_labels r ON r.id=o.region
           JOIN recovery_labels c ON c.id=o.symptom
-          WHERE o.day>=? AND o.day<? ORDER BY o.day,o.id"""):
+          WHERE o.day>=? AND o.day<? ORDER BY o.day,o.region,o.symptom"""):
         d = date.fromisoformat(row["day"])
         key = f"symptom:{row['region']}:{row['symptom']}"
         if d >= start:
             snap.symptoms[key] = row["region_name"] + " · " + row["symptom_name"]
-        values = snap.daily.setdefault(d, {})
-        values[key] = max(values.get(key, 0), row["level"])
+        snap.daily.setdefault(d, {})[key] = row["level"]
     return snap

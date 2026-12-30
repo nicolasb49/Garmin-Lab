@@ -8,8 +8,8 @@ import {
   wellbeing,
   fatigue,
   pairName,
-  levelLabel,
-  moments,
+  dayRatings,
+  ratingText,
 } from "./monitoring";
 
 type Props = {
@@ -33,8 +33,8 @@ export function CheckInRows({
   const { labels } = history.preferences;
   const now = today();
   return days.map((d) => {
-    const entries = history.observations.filter(
-      (o) => o.observed_day === d.day,
+    const entries = dayRatings(
+      history.observations.filter((o) => o.observed_day === d.day),
     );
     return (
       <button
@@ -51,10 +51,9 @@ export function CheckInRows({
           {d.fatigue != null && (
             <small>Fatigue · {fatigue[d.fatigue - 1]}</small>
           )}
-          {entries.map((o) => (
-            <small key={o.id}>
-              {pairName(o, labels)} · {levelLabel(o.level)}
-              {o.phase !== "daily" && " · " + moments[o.phase]}
+          {entries.map((group) => (
+            <small key={group[0].id}>
+              {pairName(group[0], labels)} · {ratingText(group)}
             </small>
           ))}
           {d.wellbeing == null && d.fatigue == null && !entries.length && (

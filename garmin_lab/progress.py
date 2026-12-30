@@ -198,7 +198,7 @@ def progress(conn, days, end, weeks, *, records_end=None):
                 """SELECT COUNT(*) AS ratedDays, COUNT(*) FILTER (WHERE peak=0) AS zeroDays,
                 (SELECT COUNT(*) FROM rehab WHERE day BETWEEN ?1 AND ?2) AS rehab,
                 (SELECT COUNT(*) FROM check_ins WHERE day BETWEEN ?1 AND ?2) AS checkIns
-            FROM (SELECT MAX(level) AS peak FROM observations
+            FROM (SELECT MAX(level) AS peak FROM symptom_days
                   WHERE day BETWEEN ?1 AND ?2 GROUP BY day)""",
                 (split, str(end)),
             ).fetchone()

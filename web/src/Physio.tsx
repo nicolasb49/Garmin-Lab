@@ -21,6 +21,7 @@ type Report = {
     lastDay: string | null;
     lastLevel: number | null;
     lastLabels?: string[];
+    lastAround?: string | null;
     maximum: number | null;
     course?: { day: string; level: number | null; labels: string[] }[];
     average: string | null;
@@ -148,6 +149,7 @@ function Symptoms({ report }: { report: Report }) {
                 </details>
               )}
               <time dateTime={s.lastDay}>Zuletzt am {date(s.lastDay)}</time>
+              {s.lastAround && <small>{s.lastAround}</small>}
             </div>
           </div>
           {s.rated > 1 && <SymptomCourse report={report} />}

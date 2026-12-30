@@ -67,6 +67,11 @@
 .complaint-history .complaint-gap {
   color: var(--muted);
 }
+.complaint-history .complaint-around {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
 .complaint-history details {
   margin: 0;
   padding: 0;

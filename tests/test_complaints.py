@@ -79,10 +79,10 @@ def test_timing_separate_complaints_and_no_future_values():
     assert result["complaint"] == "1-4"
     assert set(result["complaints"]) == {"1-4", "1-5", "2-4", "3-4"}
     latest, earlier = result["days"]
-    assert latest["previous"] == earlier["same"] == [{"level": 0, "phase": "daily"}]
-    assert latest["next"] is None
-    assert earlier["previous"] == []
-    assert [(r["phase"], r["level"]) for r in latest["same"]] == [
+    assert latest["previous"] == earlier["same"]["level"] == 0
+    assert latest["next"] is None and latest["nextPending"]
+    assert earlier["previous"] is None and not earlier["nextPending"]
+    assert [(r["phase"], r["level"]) for r in latest["same"]["around"]] == [
         ("morning", 2),
         ("before", 4),
         ("during", 5),
@@ -90,8 +90,12 @@ def test_timing_separate_complaints_and_no_future_values():
         ("after", 3),
         ("delayed", 1),
     ]
-    assert latest["same"] == earlier["next"]
-    assert get(complaint="2-4")["days"][0]["same"] == [{"phase": "daily", "level": 0}]
+    # Without a rating for the day itself, the highest of the others stands in.
+    assert latest["same"]["level"] == earlier["next"] == 6
+    assert get(complaint="2-4")["days"][0]["same"] == {
+        "level": 0,
+        "around": [],
+    }
 
 
 def test_week_limits_filter_middle_day_only_keep_every_session_and_calendar_gaps():
@@ -119,11 +123,11 @@ def test_week_limits_filter_middle_day_only_keep_every_session_and_calendar_gaps
     assert [r["day"] for r in week["days"]] == [
         f"2024-01-0{i}" for i in range(7, 0, -1)
     ]
-    assert week["days"][0]["next"] == [{"level": 3, "phase": "daily"}]
-    assert week["days"][-1]["previous"] == [{"level": 1, "phase": "daily"}]
+    assert week["days"][0]["next"] == 3
+    assert week["days"][-1]["previous"] == 1
     (empty,) = get(**WEEK, sport="none")["days"]
     assert empty == week["days"][0]
-    assert empty["sessions"] == [] and empty["same"] == []
+    assert empty["sessions"] == [] and empty["same"] == {"level": None, "around": []}
     (matching,) = get(**WEEK, sport="walking")["days"]
     assert [s["sport"] for s in matching["sessions"]] == ["strength", "walking"]
     first = get(**WEEK, limit=3)
@@ -229,7 +233,7 @@ def test_physio_selected_complaint_and_sport_preserve_summary_and_pdf_privacy():
     text = page.extract_text()
     assert "private" not in text
     assert "Unterer Rücken · Schmerz" in text
-    assert "vorher 2/10" in text and "nachher 4/10" in text
+    assert "vor 2 · nach 4" in text
     assert "0/10" in text.splitlines() and "Nicht bewertet" in text
     assert "Kniebeuge · 1 Satz · max. 55 kg (+5 kg)" in text
 
@@ -259,9 +263,36 @@ def test_overview_reaches_older_training_and_preserves_explicit_zero_in_pdf():
         rate(c, old + timedelta(days=1), 7)
         rate(c, today, 0)
     (day,) = get(limit=3)["days"]
-    assert day["same"] == [] and day["next"] == [{"level": 7, "phase": "daily"}]
+    assert day["same"]["level"] is None and day["next"] == 7
     response = client.get("/api/recovery/physio", params={"pdf": True, "sport": "none"})
     (page,) = PdfReader(BytesIO(response.content)).pages
     text = page.extract_text()
     assert "Kein Training erfasst" in text
     assert "0/10" in text.splitlines() and "Noch nicht" in text
+
+
+def test_day_rating_leads_everywhere_and_training_ratings_stay_visible():
+    today = date.today()
+    with db.connect() as c:
+        rate(c, today, 0)
+        rate(c, today, 2, "before")
+        rate(c, today, 6, "after")
+    (day,) = get(sport="all", limit=1)["days"]
+    assert day["same"] == {
+        "level": 0,
+        "around": [{"phase": "before", "level": 2}, {"phase": "after", "level": 6}],
+    }
+    (status,) = client.get("/api/overview").json()["recovery"]["symptoms"]
+    assert status["level"] == status["history"][-1]["level"] == 0
+    path = "/api/recovery/physio"
+    symptoms = client.get(path).json()["symptoms"]
+    assert symptoms["maximum"] == 0 and symptoms["frequent"] == []
+    higher = "Unterer Rücken · Schmerz nach dem Training 6/10"
+    assert symptoms["lastAround"] == higher
+    (page,) = PdfReader(BytesIO(client.get(path, params={"pdf": True}).content)).pages
+    text = page.extract_text()
+    assert "vor 2 · nach 6" in text and "nach dem Training" in text
+    with db.connect() as c:
+        rate(c, today, 7)
+    symptoms = client.get(path).json()["symptoms"]
+    assert symptoms["maximum"] == 7 and symptoms["lastAround"] is None

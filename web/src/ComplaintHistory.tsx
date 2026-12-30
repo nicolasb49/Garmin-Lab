@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { type View, dateText, dist, duration } from "./model";
-import { type Moment, moments } from "./monitoring";
+import { type Moment, aroundTraining } from "./monitoring";
 import { ratingLabel } from "./overviewData";
 import { useLocalData } from "./useRecovery";
 import "./complaintHistory.css";
@@ -19,13 +19,14 @@ type Session = {
   distance: number | null;
   exercises: Exercise[];
 };
-type Ratings = { phase: Moment; level: number }[];
 type Day = {
   day: string;
   sessions: Session[];
-  previous: Ratings;
-  same: Ratings;
-  next: Ratings | null;
+  previous: number | null;
+  // The day's own value, with any ratings around training next to it.
+  same: { level: number | null; around: { phase: Moment; level: number }[] };
+  next: number | null;
+  nextPending: boolean;
 };
 export type ComplaintData = {
   complaints: Record<string, string>;
@@ -36,34 +37,41 @@ export type ComplaintData = {
   more: boolean;
 };
 
-const germanMoments: typeof moments = {
-  daily: "Ohne feste Zeit",
-  morning: "Morgens",
-  before: "Vor dem Training",
-  during: "Beim Training",
-  after: "Nach dem Training",
-  delayed: "Später",
+const germanMoments = {
+  morning: "morgens",
+  before: "vor",
+  during: "während",
+  after: "nach",
+  delayed: "später",
 };
 
-function readings(values: Ratings | null, de: boolean) {
-  if (!values?.length)
+function DayRating({
+  level,
+  around = "",
+  pending = false,
+  de,
+}: {
+  level: number | null;
+  around?: string;
+  pending?: boolean;
+  de: boolean;
+}) {
+  if (level === null)
     return (
       <span className="complaint-gap">
-        {de
-          ? values
-            ? "Nicht bewertet"
-            : "Noch nicht"
-          : ratingLabel(null, !values)}
+        {!de
+          ? ratingLabel(null, pending)
+          : pending
+            ? "Noch nicht"
+            : "Nicht bewertet"}
       </span>
     );
-  // Name the time once any rating that day has one.
-  const timed = values.some((r) => r.phase !== "daily");
-  return values.map(({ phase, level }, i) => (
-    <div key={i}>
-      <b>{ratingLabel(level)}</b>{" "}
-      {timed && (de ? germanMoments : moments)[phase]}
+  return (
+    <div>
+      <b>{ratingLabel(level)}</b>
+      {around && <span className="complaint-around"> {around}</span>}
     </div>
-  ));
+  );
 }
 
 function exerciseLine(e: Exercise, de: boolean) {
@@ -206,6 +214,7 @@ export function ComplaintHistory({
     ? ["Vortag", "Am selben Tag", "Folgetag"]
     : ["Day before", "Same day", "Day after"];
   const none = de ? "Kein Training erfasst" : "No recorded training";
+  const hasAround = data?.days.some((d) => d.same.around.length);
   const hasStrength = data?.days.some((d) =>
     d.sessions.some((s) => s.exercises.length),
   );
@@ -327,12 +336,25 @@ export function ComplaintHistory({
                       );
                     })}
                   </th>
-                  {[d.previous, d.same, d.next].map((ratings, i) => (
-                    <td key={i}>
-                      <small aria-hidden="true">{labels[i]}</small>
-                      {readings(ratings, de)}
-                    </td>
-                  ))}
+                  <td>
+                    <small aria-hidden="true">{labels[0]}</small>
+                    <DayRating level={d.previous} de={de} />
+                  </td>
+                  <td>
+                    <small aria-hidden="true">{labels[1]}</small>
+                    <DayRating
+                      level={d.same.level}
+                      around={aroundTraining(
+                        d.same.around,
+                        de ? germanMoments : undefined,
+                      )}
+                      de={de}
+                    />
+                  </td>
+                  <td>
+                    <small aria-hidden="true">{labels[2]}</small>
+                    <DayRating level={d.next} pending={d.nextPending} de={de} />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -342,6 +364,10 @@ export function ComplaintHistory({
               (de
                 ? "Arbeitssätze · Änderung zum letzten Höchstgewicht derselben Übung. "
                 : "Working sets · Change from the last top weight for that exercise. ")}
+            {hasAround &&
+              (de
+                ? "Klein daneben: Werte rund ums Training. "
+                : "Smaller values are ratings around training. ")}
             {de
               ? "Die zeitliche Abfolge belegt keine Ursache."
               : "Timing alone does not show cause."}

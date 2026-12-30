@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from statistics import mean
 from typing import NamedTuple
 
-from .complaints import LABELS, SPORTS, history
+from .complaints import LABELS, MOMENTS, SPORTS, history
 from .strength_focus import strength_focus
 
 DAY = timedelta(days=1)
@@ -81,16 +81,36 @@ def metric(label, samples, split, display, unit=""):
     }
 
 
-def symptoms(conn, start, end):
-    # A repeated observation must not give either the date or the symptom extra weight.
-    rows = conn.execute(
-        """SELECT o.day, r.name AS region, s.name AS symptom, max(o.level) AS level
+def higher_around(conn, day, peak):
+    """The day's highest rating around training, if it exceeds the day's own value."""
+    row = conn.execute(
+        """SELECT o.phase, o.level, r.name AS region, s.name AS symptom
            FROM observations o
            JOIN recovery_labels r ON r.id=o.region
            JOIN recovery_labels s ON s.id=o.symptom
+           WHERE o.day=? AND o.phase!='daily' AND o.level>?
+           ORDER BY o.level DESC, o.id DESC LIMIT 1""",
+        (str(day), peak["level"]),
+    ).fetchone()
+    if not row:
+        return None
+    moment = MOMENTS[row["phase"]]
+    if row["phase"] in ("before", "during", "after"):
+        moment += " dem Training"
+    pair = " · ".join(LABELS.get(row[k], row[k]) for k in ("region", "symptom"))
+    prefix = "" if peak["labels"] == [pair] else pair + " "
+    return f"{prefix}{moment} {row['level']}/10"
+
+
+def symptoms(conn, start, end):
+    # One value per complaint and day, so repeated ratings carry no extra weight.
+    rows = conn.execute(
+        """SELECT o.day, r.name AS region, s.name AS symptom, o.level
+           FROM symptom_days o
+           JOIN recovery_labels r ON r.id=o.region
+           JOIN recovery_labels s ON s.id=o.symptom
            WHERE o.day BETWEEN ? AND ?
-           GROUP BY o.day, o.region, o.symptom
-           ORDER BY o.day, level DESC, o.region, o.symptom""",
+           ORDER BY o.day, o.level DESC, o.region, o.symptom""",
         (str(start), str(end)),
     )
     peaks = {}
@@ -113,6 +133,7 @@ def symptoms(conn, start, end):
         "lastDay": last,
         "lastLevel": peaks[last]["level"] if last else None,
         "lastLabels": peaks[last]["labels"] if last else [],
+        "lastAround": higher_around(conn, last, peaks[last]) if last else None,
         "maximum": max(levels, default=None),
         "recent": levels[-5:],
         "average": decimal(mean(levels)) if levels else None,

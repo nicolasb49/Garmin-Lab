@@ -38,6 +38,7 @@ def init_observations(db):
         for row in db.execute("PRAGMA table_info(observations)")
     )
     if legacy:
+        db.execute("DROP VIEW IF EXISTS symptom_days")
         db.execute("ALTER TABLE observations RENAME TO old_observations")
     db.execute("""CREATE TABLE IF NOT EXISTS observations(
         id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL,
@@ -59,6 +60,12 @@ def init_observations(db):
                       SELECT DISTINCT day,'' FROM observations""")
         db.execute("UPDATE insight_revision SET stamp=hex(randomblob(16)) WHERE id=1")
     db.execute("CREATE INDEX IF NOT EXISTS observation_day ON observations(day)")
+    # One value per complaint and day. Ratings around training add detail and only
+    # count when the day itself has no rating, so days stay comparable.
+    db.execute("""CREATE VIEW IF NOT EXISTS symptom_days AS
+        SELECT day,region,symptom,
+            coalesce(max(CASE WHEN phase='daily' THEN level END),max(level)) AS level
+        FROM observations GROUP BY day,region,symptom""")
 
 
 def init():

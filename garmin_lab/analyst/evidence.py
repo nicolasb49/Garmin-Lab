@@ -327,10 +327,9 @@ def insight_facts(conn, q):
 def symptom_facts(conn, q):
     rows = conn.execute(
         """SELECT region,symptom,r.name AS area,s.name AS label,
-        COUNT(*) AS n,MAX(peak) AS peak,SUM(peak=0) AS zeros FROM
-        (SELECT region,symptom,day,MAX(level) AS peak FROM observations
-        WHERE day BETWEEN ? AND ? GROUP BY region,symptom,day) o
+        COUNT(*) AS n,MAX(level) AS peak,SUM(level=0) AS zeros FROM symptom_days
         JOIN recovery_labels r ON r.id=region JOIN recovery_labels s ON s.id=symptom
+        WHERE day BETWEEN ? AND ?
         GROUP BY region,symptom ORDER BY n DESC,region,symptom""",
         (str(q.start), str(q.end)),
     )
@@ -340,7 +339,7 @@ def symptom_facts(conn, q):
             continue
         yield fact(
             r["area"] + " · " + r["label"],
-            f"{r['n']} rated days, {r['zeros']} with a daily peak of zero. Highest recorded rating {r['peak']}/10. Missing days are unknown.",
+            f"{r['n']} rated days, {r['zeros']} rated zero. Highest day rating {r['peak']}/10. Missing days are unknown.",
             link("", q.previous, q.start, q.end, [k, "time", "sleep"]),
             kind="symptom",
             count=r["n"],

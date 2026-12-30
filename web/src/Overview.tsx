@@ -122,7 +122,7 @@ function RecoveryToday({ data }: { data: OverviewData["recovery"] }) {
       <div className="symptom-status">
         {shown.length ? (
           <>
-            <small>Daily symptom highs out of 10 · last 14 days</small>
+            <small>Symptoms out of 10 · last 14 days</small>
             {shown.map((s) => (
               <div className="symptom-row" key={s.key}>
                 <span>{s.name}</span>

@@ -15,7 +15,8 @@ import { Trend } from "./Trends";
 import {
   type History,
   pair,
-  levelLabel,
+  dayRatings,
+  ratingText,
   pairName,
   source,
   recoveryDays,
@@ -251,15 +252,15 @@ export function RecoveryTrends({
             </button>
           </div>
           {!readings.length && <p>No symptoms rated for these dates.</p>}
-          {readings.map((o) => (
+          {dayRatings(readings).map((group) => (
             <button
               className="history-row"
-              key={o.id}
-              onClick={() => editDay(o.observed_day)}
+              key={group[0].id}
+              onClick={() => editDay(group[0].observed_day)}
             >
-              <b>{dateText(o.observed_day)}</b>
+              <b>{dateText(group[0].observed_day)}</b>
               <span>
-                {pairName(o, labels)} · {levelLabel(o.level)}
+                {pairName(group[0], labels)} · {ratingText(group)}
               </span>
               <Pencil size={15} />
             </button>

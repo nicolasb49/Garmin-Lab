@@ -104,12 +104,12 @@ def symptoms(conn, today):
     dates = [str(today - i * DAY) for i in range(13, -1, -1)]
     ratings = {}
     for r in conn.execute(
-        """SELECT o.day,o.region,o.symptom,MAX(o.level) AS level,
+        """SELECT o.day,o.region,o.symptom,o.level,
                   region.name || ' · ' || symptom.name AS name
-           FROM observations o JOIN recovery_labels region ON region.id=o.region
+           FROM symptom_days o JOIN recovery_labels region ON region.id=o.region
            JOIN recovery_labels symptom ON symptom.id=o.symptom
            WHERE o.day BETWEEN ? AND ?
-           GROUP BY o.day,o.region,o.symptom ORDER BY o.day DESC,level DESC,o.region,o.symptom""",
+           ORDER BY o.day DESC,o.level DESC,o.region,o.symptom""",
         (dates[0], dates[-1]),
     ):
         key = f"symptom-{r['region']}-{r['symptom']}"

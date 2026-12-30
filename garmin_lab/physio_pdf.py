@@ -10,6 +10,8 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
+from .complaints import MOMENTS
+
 WIDTH, HEIGHT = landscape(A5)
 LEFT, RIGHT = 24, WIDTH - 24
 SYMPTOM_RIGHT = 281
@@ -20,35 +22,12 @@ pdfmetrics.registerFont(TTFont("Vera", "Vera.ttf"))
 pdfmetrics.registerFont(TTFont("VeraBold", "VeraBd.ttf"))
 
 
-PHASES = {
-    "daily": "ohne feste Zeit",
-    "morning": "morgens",
-    "before": "vorher",
-    "during": "während",
-    "after": "nachher",
-    "delayed": "später",
-}
+def rating(level):
+    return "Nicht bewertet" if level is None else f"{level}/10"
 
 
-def rating_lines(values, width):
-    if values is None:
-        return ["Noch nicht"]
-    if not values:
-        return ["Nicht bewertet"]
-    timed = any(value["phase"] != "daily" for value in values)
-    lines = []
-    for value in values:
-        label = f"{value['level']}/10"
-        if timed:
-            label = f"{PHASES[value['phase']]} {label}"
-        if (
-            lines
-            and pdfmetrics.stringWidth(lines[-1] + " · " + label, "Vera", 7.5) <= width
-        ):
-            lines[-1] += " · " + label
-        else:
-            lines.append(label)
-    return lines
+def around(ratings):
+    return " · ".join(f"{MOMENTS[r['phase']]} {r['level']}" for r in ratings)
 
 
 def training_lines(day, sports):
@@ -194,6 +173,8 @@ def render_pdf(report):
         labels = s["lastLabels"] or ["Keine Beschwerden angegeben"]
         lines = labels[:2]
         stamp = f"Zuletzt am {s['lastDay']:%d.%m.%Y}"
+        if s["lastAround"]:
+            stamp = f"{s['lastDay']:%d.%m.} · {s['lastAround']}"
         if len(labels) == 1:
             wrapped = simpleSplit(labels[0], "VeraBold", 9, SYMPTOM_RIGHT - x)
             if len(wrapped) > 1:
@@ -204,7 +185,7 @@ def render_pdf(report):
         for line in lines:
             text(x, y, line, 9, bold=True, width=SYMPTOM_RIGHT - x)
             y += 10
-        text(x, y + 1, stamp, 8.5, MUTED)
+        text(x, y + 1, stamp, 8.5, MUTED, width=SYMPTOM_RIGHT - x)
 
         if s["rated"] > 1:
             daily_peaks(s, days)
@@ -333,14 +314,14 @@ def render_pdf(report):
         name = history["complaints"][history["complaint"]]
         text(LEFT, top + 14, name, 10, bold=True, width=290)
         columns = [
-            (30, "Datum"),
-            (84, "Training"),
-            (289, "Vortag"),
-            (384, "Gleicher Tag"),
-            (479, "Folgetag"),
+            (30, "Datum", 50),
+            (84, "Training", 198),
+            (289, "Vortag", 70),
+            (365, "Gleicher Tag", 128),
+            (499, "Folgetag", 67),
         ]
         bar(LEFT, top + 19, RIGHT - LEFT, 13, PALE)
-        for x, label in columns:
+        for x, label, _ in columns:
             text(x, top + 28, label, 8, MUTED, True)
         y = top + 43
         shows_sets = False
@@ -348,21 +329,23 @@ def render_pdf(report):
             text(30, y, "Keine passenden Tage.", 8, MUTED)
         for day in history["days"]:
             # Always keep each date with its ratings. Shorten long lists explicitly.
+            same = day["same"]
+            detail = around(same["around"])
             cells = [
                 [date.fromisoformat(day["day"]).strftime("%d.%m.%Y")],
                 training_lines(day, history["sports"]),
-                *(rating_lines(day[k], 87) for k in ("previous", "same", "next")),
+                [rating(day["previous"])],
+                [rating(same["level"])],
+                ["Noch nicht" if day["nextPending"] else rating(day["next"])],
             ]
             space = int((394 - y) // 9) + 1
-            if space < 1 or (space == 1 and max(map(len, cells[2:])) > 1):
+            if space < 1:
                 break
             shows_sets |= space > 1 and any(s["exercises"] for s in day["sessions"])
-            # A rating is shown in full or counted, never cut off.
-            for i, lines in enumerate(cells[2:], 2):
-                if len(lines) > space:
-                    hidden = len(lines) - space + 1
-                    cells[i] = [*lines[: space - 1], f"+ {hidden} weitere"]
-            for (x, _), lines, width in zip(columns, cells, (50, 198, 87, 87, 87)):
+            if detail:
+                offset = pdf.stringWidth(cells[3][0], "Vera", 7.5) + 6
+                text(365 + offset, y, detail, 7, MUTED, width=128 - offset)
+            for (x, _, width), lines in zip(columns, cells):
                 for i, line in enumerate(lines[:space]):
                     if i == space - 1 and len(lines) > space:
                         text(
@@ -387,7 +370,7 @@ def render_pdf(report):
     text(
         LEFT,
         411 if compact else 403,
-        "Für die Übersicht zählt der Tageshöchstwert. Die zeitliche Abfolge belegt keine Ursache.",
+        "Es zählt der Tageswert. Werte vor/nach dem Training stehen daneben. Die zeitliche Abfolge belegt keine Ursache.",
         8,
         MUTED,
     )

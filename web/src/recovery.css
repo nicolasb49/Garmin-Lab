@@ -68,23 +68,29 @@
   grid-template-columns: repeat(11, minmax(0, 1fr));
   gap: 4px;
 }
-.moment-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 12px;
+.training-scales {
+  display: grid;
+  gap: 10px;
 }
-.moment-options button {
-  border: 1px solid #d5deea;
-  border-radius: 8px;
+.training-scales .intensity-options button {
   min-height: 34px;
-  padding: 5px 10px;
-  font-size: 13px;
-  color: var(--dim);
 }
-.moment-options span {
-  margin-left: 6px;
-  font-weight: 700;
+.scale-label {
+  display: block;
+  margin-bottom: 4px;
+}
+.training-toggle {
+  justify-self: start;
+  font-size: 12px;
+}
+.observation-details {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.observation-details .flex > b {
+  font-size: 13px;
 }
 .symptom-heading {
   display: flex;
@@ -111,8 +117,7 @@
 .intensity-options button {
   background: var(--surface);
 }
-:is(.rating-options, .intensity-options, .moment-options)
-  button[aria-pressed="true"] {
+:is(.rating-options, .intensity-options) button[aria-pressed="true"] {
   color: #164eae;
   background: #eaf2ff;
   font-weight: 600;
