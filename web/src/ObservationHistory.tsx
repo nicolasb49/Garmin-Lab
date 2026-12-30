@@ -9,6 +9,7 @@ import {
   fatigue,
   pairName,
   levelLabel,
+  moments,
 } from "./monitoring";
 
 type Props = {
@@ -53,6 +54,7 @@ export function CheckInRows({
           {entries.map((o) => (
             <small key={o.id}>
               {pairName(o, labels)} · {levelLabel(o.level)}
+              {o.phase !== "daily" && " · " + moments[o.phase]}
             </small>
           ))}
           {d.wellbeing == null && d.fatigue == null && !entries.length && (

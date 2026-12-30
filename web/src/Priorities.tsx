@@ -1,15 +1,14 @@
 import type { ReactNode } from "react";
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import {
   type Activity,
   type View,
   dateText,
-  dist,
   duration,
   label,
   num,
-  today,
 } from "./model";
+import { ComplaintHistory } from "./ComplaintHistory";
 import { Sport } from "./components";
 import { ChangeLabel, description, matchingDays } from "./ProgressUI";
 import { ReturnLine } from "./ReturnToSport";
@@ -18,87 +17,11 @@ import {
   type GoalProgress,
   type RecoveryEvidence,
   type SportEvidence,
-  type SymptomEvidence,
   footballSummary,
-  ratingLabel,
 } from "./overviewData";
 import { metres } from "./swimData";
 
 type Open = View["open"];
-
-function SymptomRows({
-  item,
-  activities,
-  open,
-}: {
-  item: SymptomEvidence;
-  activities: Activity[];
-  open: Open;
-}) {
-  return (
-    <div className="goal-symptoms">
-      <p>
-        {item.ratedDays
-          ? `Symptoms rated on ${item.ratedDays} of the last 14 days`
-          : "No symptom ratings in the last 14 days"}{" "}
-        <a className="link" href="#recovery">
-          Symptom history <ArrowRight />
-        </a>
-      </p>
-      {item.exposures.length > 0 && (
-        <>
-          <table>
-            <thead>
-              <tr>
-                <th>Latest runs and football</th>
-                <th>Same day</th>
-                <th>Next day</th>
-              </tr>
-            </thead>
-            <tbody>
-              {item.exposures.map((e) => {
-                const session = activities.find((a) => a.id === e.id);
-                const name = [
-                  dateText(e.day),
-                  label(e.sport),
-                  e.distance
-                    ? dist(e.distance)
-                    : e.duration
-                      ? duration(e.duration)
-                      : "",
-                ]
-                  .filter(Boolean)
-                  .join(" · ");
-                return (
-                  <tr key={e.id}>
-                    <td>
-                      {session ? (
-                        <button
-                          className="link"
-                          onClick={() => open([session])}
-                        >
-                          {name}
-                        </button>
-                      ) : (
-                        name
-                      )}
-                    </td>
-                    <td>{ratingLabel(e.sameDay)}</td>
-                    <td>{ratingLabel(e.nextDay, e.day === today())}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <small>
-            Highest rating on each date. The order of events does not show a
-            cause.
-          </small>
-        </>
-      )}
-    </div>
-  );
-}
 
 const readings = [
   ["sleep", "Sleep", ""],
@@ -188,23 +111,25 @@ function SportRow({ item }: { item: SportEvidence }) {
 
 export function Priorities({
   progress,
+  version,
   activities,
   open,
 }: {
   progress: GoalProgress[];
+  version: unknown;
   activities: Activity[];
   open: Open;
 }) {
+  const history = (
+    <ComplaintHistory
+      key="symptoms"
+      activities={activities}
+      open={open}
+      version={version}
+    />
+  );
   function row(e: Evidence): ReactNode {
-    if (e.kind === "symptoms")
-      return (
-        <SymptomRows
-          key={e.kind}
-          item={e}
-          activities={activities}
-          open={open}
-        />
-      );
+    if (e.kind === "symptoms") return history;
     if (e.kind === "recovery") return <RecoveryRow key={e.kind} item={e} />;
     if (e.kind === "football") return <p key={e.kind}>{footballSummary(e)}</p>;
     return <SportRow key={e.sport} item={e} />;
@@ -243,6 +168,9 @@ export function Priorities({
           </div>
         </article>
       ))}
+      {!progress.some((group) =>
+        group.evidence.some((e) => e.kind === "symptoms"),
+      ) && <div className="other-complaints">{history}</div>}
     </section>
   );
 }

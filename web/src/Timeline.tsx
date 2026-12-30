@@ -42,6 +42,7 @@ import {
   pair,
   pairName,
   interventions,
+  moments,
 } from "./monitoring";
 import { AskLink } from "./Navigation";
 import { useLocalData, useRecovery } from "./useRecovery";
@@ -280,6 +281,7 @@ function DayDetails({
         .map((o) => (
           <button key={o.id} className="link" onClick={edit}>
             {pairName(o, history.preferences.labels)} · {o.level}/10
+            {o.phase !== "daily" && " · " + moments[o.phase]}
           </button>
         ))}
       {history.rehab
@@ -691,9 +693,14 @@ export default function Timeline({
     "progress?weeks=" + weeks + "&end=" + through,
     view.activities,
   );
+  // Ratings can also be saved from an open workout, which reloads the log.
+  const version = useMemo(
+    () => ({ revision, activities: view.activities }),
+    [revision, view.activities],
+  );
   const history = useRecovery<History>(
     "history?start=" + start + "&end=" + through,
-    revision,
+    version,
   );
   const sorted = data && orderedSports(sports, data.priorities);
   const sport =

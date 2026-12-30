@@ -11,6 +11,9 @@ import {
   pair,
   recoveryNames,
   source,
+  momentsFor,
+  symptomChanges,
+  withUsual,
 } from "../src/monitoring.ts";
 import { plus } from "../src/model.ts";
 
@@ -99,4 +102,62 @@ test("exposure uses existing load, includes manual time once and leaves unsample
     recoveryTrend(all, dates, "duration", true).map((p) => p.duration),
     [3900, null],
   );
+});
+
+const saved = {
+  id: 7,
+  region: 1,
+  symptom: 4,
+  level: 3,
+  notes: "",
+  phase: "after",
+};
+const usual = [
+  { region: 1, symptom: 4 },
+  { region: 2, symptom: 4 },
+];
+test("usual complaints start blank for each moment and never move existing rows", () => {
+  const morning = withUsual([saved], usual, "morning");
+  assert.equal(morning[0], saved);
+  assert.deepEqual(
+    morning.slice(1).map((o) => [o.region, o.level, o.phase]),
+    [
+      [1, null, "morning"],
+      [2, null, "morning"],
+    ],
+  );
+  const after = withUsual(morning, usual, "after");
+  assert.deepEqual(after.slice(0, 3), morning);
+  assert.deepEqual(
+    after.slice(3).map((o) => o.region),
+    [2],
+  );
+  assert.deepEqual(withUsual(after, usual, "after"), after);
+});
+test("only rated rows are saved and only cleared or removed ratings are deleted", () => {
+  const rows = withUsual([saved], usual, "after");
+  assert.deepEqual(symptomChanges(rows, [saved]), {
+    observations: [saved],
+    removed: [],
+  });
+  rows[1] = { ...rows[1], level: 0 };
+  assert.deepEqual(symptomChanges(rows, [saved]).observations, [
+    saved,
+    rows[1],
+  ]);
+  const cleared = [{ ...saved, level: null }];
+  for (const items of [cleared, []])
+    assert.deepEqual(symptomChanges(items, [saved]), {
+      observations: [],
+      removed: [7],
+    });
+});
+test("older moments stay selectable only on days that have them", () => {
+  assert.deepEqual(momentsFor([saved]), [
+    "daily",
+    "morning",
+    "before",
+    "after",
+  ]);
+  assert.ok(momentsFor([{ ...saved, phase: "delayed" }]).includes("delayed"));
 });

@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import { ComplaintHistory } from "./ComplaintHistory";
 import { Sport } from "./components";
 import { useWeeklyArchive, WeeklyInterpretation } from "./Weekly";
 import {
@@ -330,7 +331,8 @@ export function WeeklyOverview({
   activities,
   days,
   profile,
-}: Pick<View, "activities" | "days" | "profile">) {
+  version,
+}: Pick<View, "activities" | "days" | "profile"> & { version: unknown }) {
   const [selected, select] = useState("");
   const [trends, showTrends] = useState(false);
   const now = today();
@@ -407,6 +409,12 @@ export function WeeklyOverview({
           No training or daily records for this week.
         </p>
       )}
+      <ComplaintHistory
+        key={current.from}
+        start={current.from}
+        end={current.to}
+        version={version}
+      />
       <WeeklyInterpretation
         key={isCurrent ? "live-" + current.to : current.to}
         summary={summary}

@@ -1,6 +1,6 @@
 """Private, self-reported recovery observations. No changes to Garmin tables."""
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response
@@ -14,6 +14,8 @@ from .strength import exercise_key
 router = APIRouter(prefix="/api/recovery")
 Identifier = Annotated[int, Field(strict=True, gt=0)]
 Rating = Annotated[int, Field(strict=True, ge=1, le=5)]
+# Older entries can also hold "during" or "delayed". They stay as they were recorded.
+MOMENTS = ("daily", "morning", "before", "after")
 
 
 class Label(Input):
@@ -44,16 +46,20 @@ class Observation(Input):
     symptom: Identifier
     level: int = Field(strict=True, ge=0, le=10)
     notes: str = Field(default="", max_length=500)
+    # Leaving it out keeps the recorded moment.
+    phase: str | None = None
 
 
-Observations = list[Observation]
+class SymptomEntry(Input):
+    observations: list[Observation] = Field(default_factory=list)
+    # Saved ratings only disappear when they are named here.
+    removed: list[Identifier] = Field(default_factory=list)
 
 
-class CheckIn(Input):
+class CheckIn(SymptomEntry):
     wellbeing: Rating | None = None
     fatigue: Rating | None = None
     notes: str = Field(default="", max_length=3000)
-    observations: Observations = Field(default_factory=list)
 
 
 class Rehab(Input):
@@ -149,14 +155,15 @@ def observations(conn, day):
     return [
         dict(r)
         for r in conn.execute(
-            "SELECT id,region,symptom,level,notes FROM observations WHERE day=? ORDER BY id",
+            "SELECT id,region,symptom,level,notes,phase FROM observations WHERE day=? ORDER BY id",
             (day,),
         )
     ]
 
 
-def replace_observations(conn, day, items):
+def save_observations(conn, day, entry):
     """Keep stable IDs, archived labels and any timing metadata from older entries."""
+    items = entry.observations
     previous = {o["id"]: o for o in observations(conn, day)}
     # A day can already contain more than 100 ratings after merging old journals.
     if len(items) > max(100, len(previous)):
@@ -172,12 +179,20 @@ def replace_observations(conn, day, items):
             value = getattr(item, kind)
             if (kind, value) not in active and (not old or value != old[kind]):
                 raise HTTPException(422, "Choose an active region and symptom")
+        phase = item.phase or (old["phase"] if old else "daily")
+        if phase not in MOMENTS and (not old or phase != old["phase"]):
+            raise HTTPException(422, "Choose when you felt it")
         conn.execute(
-            """INSERT INTO observations(id,day,region,symptom,level,notes)
-            VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
+            """INSERT INTO observations(id,day,region,symptom,level,notes,phase)
+            VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
             region=excluded.region, symptom=excluded.symptom, level=excluded.level,
-            notes=excluded.notes""",
-            (item.id, day, item.region, item.symptom, item.level, item.notes),
+            notes=excluded.notes, phase=excluded.phase""",
+            (item.id, day, item.region, item.symptom, item.level, item.notes, phase),
+        )
+    # An outdated form doesn't know about ratings saved since it was opened.
+    if set(previous) != set(entry.removed):
+        raise HTTPException(
+            409, "This day has changed since you opened it. Reopen it and try again."
         )
     conn.executemany(
         "DELETE FROM observations WHERE id=?", [(key,) for key in previous]
@@ -189,7 +204,7 @@ def check_in(conn, day):
         "SELECT wellbeing,fatigue,notes FROM check_ins WHERE day=?", (day,)
     ).fetchone()
     return {
-        **(dict(row) if row else CheckIn().model_dump()),
+        **(dict(row) if row else {"wellbeing": None, "fatigue": None, "notes": ""}),
         "observations": observations(conn, day),
     }
 
@@ -207,8 +222,8 @@ def write_check_in(day: date, data: CheckIn):
     key = day.isoformat()
     with db.connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        replace_observations(conn, key, data.observations)
-        if data == CheckIn():
+        save_observations(conn, key, data)
+        if data == CheckIn(removed=data.removed):
             conn.execute("DELETE FROM check_ins WHERE day=?", (key,))
         else:
             conn.execute(
@@ -222,18 +237,18 @@ def write_check_in(day: date, data: CheckIn):
 def read_symptoms(day: date):
     check_date(day)
     with db.connect() as conn:
-        return observations(conn, day.isoformat())
+        return {"observations": observations(conn, day.isoformat())}
 
 
 @router.put("/symptoms/{day}")
-def write_symptoms(day: date, items: Observations):
+def write_symptoms(day: date, data: SymptomEntry):
     """Edit just the day's ratings without reading or overwriting other check-in fields."""
     check_date(day)
     key = day.isoformat()
     with db.connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        replace_observations(conn, key, items)
-        if items:
+        save_observations(conn, key, data)
+        if data.observations:
             conn.execute(
                 "INSERT OR IGNORE INTO check_ins(day,notes) VALUES(?,'')", (key,)
             )
@@ -242,7 +257,31 @@ def write_symptoms(day: date, items: Observations):
                 "DELETE FROM check_ins WHERE day=? AND wellbeing IS NULL AND fatigue IS NULL AND notes=''",
                 (key,),
             )
-        return observations(conn, key)
+        return {"observations": observations(conn, key)}
+
+
+@router.get("/usual-symptoms/{day}")
+def usual_symptoms(day: date):
+    """Complaints rated on at least two other days within four weeks of this one.
+
+    Only the labels: an earlier score is never suggested. The order follows the
+    label list so that each row keeps its place from day to day."""
+    check_date(day)
+    around = timedelta(days=28)
+    with db.connect() as conn:
+        rows = conn.execute(
+            """SELECT o.region,o.symptom FROM observations o
+            JOIN recovery_labels r ON r.id=o.region AND r.active
+            JOIN recovery_labels s ON s.id=o.symptom AND s.active
+            WHERE o.day BETWEEN ? AND ? AND o.day!=?
+            GROUP BY o.region,o.symptom HAVING COUNT(DISTINCT o.day)>1
+            ORDER BY COUNT(DISTINCT o.day) DESC,MAX(o.day) DESC LIMIT 6""",
+            (str(day - around), str(day + around), str(day)),
+        ).fetchall()
+    return [
+        {"region": region, "symptom": symptom}
+        for region, symptom in sorted(map(tuple, rows))
+    ]
 
 
 @router.get("/history")
@@ -261,7 +300,7 @@ def history(start: date, end: date):
             "preferences": preferences(conn),
             "days": rows("""SELECT day,wellbeing,fatigue FROM check_ins
                         WHERE day BETWEEN ? AND ? ORDER BY day DESC"""),
-            "observations": rows("""SELECT id,region,symptom,level,day AS observed_day
+            "observations": rows("""SELECT id,region,symptom,level,phase,day AS observed_day
                 FROM observations WHERE day BETWEEN ? AND ? ORDER BY day DESC,id DESC"""),
             "rehab": rows(
                 "SELECT id,day,kind,minutes FROM rehab WHERE day BETWEEN ? AND ? ORDER BY day DESC,id DESC"
@@ -274,13 +313,17 @@ def physio_report(
     period: Literal["7", "14", "30", "all"] = "14",
     end: date | None = None,
     threshold: int = Query(default=4, ge=1, le=10),
+    complaint: str | None = None,
+    sport: str | None = None,
     pdf: bool = False,
 ):
     end = end or date.today()
     check_date(end)
     with db.connect() as conn:
         conn.execute("BEGIN")
-        report = physio.summary(conn, period, end, threshold)
+        report = physio.summary(
+            conn, period, end, threshold, complaint=complaint, sport=sport
+        )
     if not pdf:
         return report
     name = f"Physio-Bericht_{report['start']}_{end}.pdf"

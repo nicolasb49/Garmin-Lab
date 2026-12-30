@@ -1,3 +1,4 @@
+import { ComplaintHistory } from "./ComplaintHistory";
 import { Explain } from "./Explain";
 import { useEffect, useState, lazy } from "react";
 
@@ -507,6 +508,14 @@ export function Review({
             </details>
           </>
         )}
+        <ComplaintHistory
+          key={current.to}
+          start={weeks.at(-1)!.from}
+          end={current.to}
+          activities={activities}
+          open={open}
+          version={activities}
+        />
       </div>
     </>
   );

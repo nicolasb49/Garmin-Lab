@@ -53,22 +53,7 @@ export type SportReturn = {
 };
 
 // Recorded measurements that relate to a goal. None of them scores the goal.
-export type SymptomEvidence = {
-  kind: "symptoms";
-  // Dates with a rating in the 14 days through today.
-  ratedDays: number;
-  // Latest runs and football sessions, newest first, at most three. Levels are the
-  // highest rating on that date and the next one. Null means unrated or still to come.
-  exposures: {
-    id: string;
-    day: string;
-    sport: string;
-    distance: number | null;
-    duration: number | null;
-    sameDay: number | null;
-    nextDay: number | null;
-  }[];
-};
+type SymptomEvidence = { kind: "symptoms" };
 export type RecoveryEvidence = {
   kind: "recovery";
   // Recent against earlier six weeks, as in Training review.
@@ -204,7 +189,7 @@ export function footballSummary({
 // An unrated date is not a zero, and tomorrow has not happened yet.
 export function ratingLabel(level: number | null, pending = false) {
   if (level != null) return level + "/10";
-  return pending ? "Still to come" : "Not rated";
+  return pending ? "Not yet" : "Not rated";
 }
 
 // The first measurement linked to the top priority that has something to say.

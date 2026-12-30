@@ -57,7 +57,7 @@ test("an unrated date is not a symptom-free date", () => {
 test("a missing rating is never shown as symptom-free", () => {
   assert.equal(ratingLabel(0), "0/10");
   assert.equal(ratingLabel(null), "Not rated");
-  assert.equal(ratingLabel(null, true), "Still to come");
+  assert.equal(ratingLabel(null, true), "Not yet");
   assert.equal(ratingLabel(3, true), "3/10");
 });
 

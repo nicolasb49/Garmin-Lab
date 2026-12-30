@@ -1,0 +1,137 @@
+.complaint-history {
+  container-type: inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.complaint-title,
+.complaint-pages,
+.complaint-filters {
+  display: flex;
+  align-items: baseline;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.complaint-title h3 {
+  font-size: 14px;
+}
+.complaint-history .complaint-filters label {
+  display: grid;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 12px;
+  min-width: 0;
+  max-width: min(100%, 360px);
+  grid-template-columns: minmax(0, 1fr);
+}
+.complaint-history .complaint-filters select {
+  min-height: 34px;
+  width: 100%;
+  padding: 6px 9px;
+  font-size: 13px;
+}
+.complaint-history table {
+  table-layout: fixed;
+  white-space: normal;
+  margin-block: 12px 6px;
+}
+.complaint-history :is(th, td) {
+  text-align: left;
+  vertical-align: top;
+  padding: 7px 8px 7px 0;
+}
+.complaint-history th:first-child {
+  width: 40%;
+}
+.complaint-history tbody th {
+  font-size: 13px;
+  color: var(--dim);
+  font-weight: 450;
+}
+.complaint-history tbody tr:last-child th {
+  border-bottom: 0;
+}
+.complaint-history time {
+  display: block;
+  font-weight: 600;
+  color: var(--bright);
+}
+.complaint-history td > small {
+  display: none;
+}
+.complaint-history .link {
+  white-space: normal;
+  text-align: left;
+}
+.complaint-history .complaint-gap {
+  color: var(--muted);
+}
+.complaint-history details {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.complaint-history details summary {
+  font-size: 12px;
+  color: var(--accent);
+  margin: 2px 0;
+}
+.complaint-history details small {
+  margin: 0;
+}
+.complaint-pages {
+  margin: 8px 0 0;
+}
+.other-complaints,
+.weekly-summary > .complaint-history,
+.review-detail + .complaint-history,
+.physio-sheet > .complaint-history {
+  margin-block: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+@container (max-width: 615px) {
+  .complaint-history thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .complaint-history :is(table, tbody) {
+    display: block;
+  }
+  .complaint-history tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-top: 1px solid var(--line);
+  }
+  .complaint-history th:first-child {
+    grid-column: 1/-1;
+    width: 100%;
+    padding-bottom: 0;
+  }
+  .complaint-history :is(th, td) {
+    border: 0;
+  }
+  .complaint-history td > small {
+    display: block;
+    font-weight: 550;
+  }
+}
+@container (max-width: 380px) {
+  .complaint-history .complaint-filters label {
+    width: 100%;
+  }
+  .complaint-history td {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
+    gap: 2px 8px;
+    padding-block: 3px;
+  }
+  .complaint-history td > :not(small) {
+    grid-column: 2;
+  }
+}

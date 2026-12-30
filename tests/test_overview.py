@@ -351,54 +351,16 @@ def test_goal_groups_keep_priority_order_and_share_measurements_once():
     assert football == {"kind": "football", "last": ago(0), "sessions": 0}
 
 
-def test_exposures_include_older_sessions_keep_zero_and_leave_unrated_dates_unknown():
+def test_symptom_goal_uses_separate_history_and_preserves_football_evidence():
     with db.connect() as c:
         session(c, -1, "running", 1)
         session(c, 1, "cycling", 100)
-        run = session(c, 0, "running", None)
-        soccer = session(c, 2, "soccer", 800)
-        football = session(c, 96, "football", 900)
+        session(c, 0, "running", None)
+        session(c, 2, "soccer", 800)
+        session(c, 96, "football", 900)
         session(c, 105, "running", 100)
-        c.execute("UPDATE sessions SET distance=3200 WHERE id=?", (run,))
-        c.executemany(
-            "INSERT INTO observations(day,region,symptom,level,notes) VALUES(?,1,4,?,'private note')",
-            [
-                (ago(n), v)
-                for n, v in [(-1, 5), (0, 0), (2, 3), (2, 6), (13, 1), (14, 2), (95, 7)]
-            ],
-        )
     groups = snapshot()["progress"]
-    symptoms = groups[0]["evidence"][0]
-    assert symptoms["ratedDays"] == 3
-    assert symptoms["exposures"] == [
-        {
-            "id": run,
-            "day": ago(0),
-            "sport": "running",
-            "distance": 3200,
-            "duration": None,
-            "sameDay": 0,
-            "nextDay": None,
-        },
-        {
-            "id": soccer,
-            "day": ago(2),
-            "sport": "soccer",
-            "distance": None,
-            "duration": 800,
-            "sameDay": 6,
-            "nextDay": None,
-        },
-        {
-            "id": football,
-            "day": ago(96),
-            "sport": "football",
-            "distance": None,
-            "duration": 900,
-            "sameDay": None,
-            "nextDay": 7,
-        },
-    ]
+    assert groups[0]["evidence"][0] == {"kind": "symptoms"}
     assert groups[-1]["evidence"] == [
         {"kind": "football", "last": ago(2), "sessions": 1}
     ]

@@ -130,10 +130,13 @@ def test_optional_check_in_missing_vs_zero_and_multiple_entries(client):
     assert (
         "private" not in history.text and "private" not in client.get("/api/log").text
     )
-    saved["observations"].pop()
-    assert client.put(DAILY, json=saved).json() == saved
+    gone = saved["observations"].pop()["id"]
+    assert client.put(DAILY, json=saved).status_code == 409
+    assert client.put(DAILY, json={**saved, "removed": [gone]}).json() == saved
     assert len(client.get(HISTORY).json()["observations"]) == 2
-    assert client.put(DAILY, json={}).status_code == 200
+    assert client.put(DAILY, json={}).status_code == 409
+    ids = [o["id"] for o in saved["observations"]]
+    assert client.put(DAILY, json={"removed": ids}).status_code == 200
     assert not client.get(HISTORY).json()["days"]
     assert not client.get(HISTORY).json()["observations"]
 
@@ -169,39 +172,91 @@ def test_invalid_check_ins_are_atomic(client, bad):
 
 
 def test_symptoms_on_rest_days_and_shared_check_in(client):
-    assert client.get(SYMPTOMS).json() == []
+    def put(items, removed=(), path=SYMPTOMS):
+        return client.put(path, json={"observations": items, "removed": list(removed)})
+
+    assert client.get(SYMPTOMS).json() == {"observations": []}
     assert not client.get("/api/log").json()["activities"]
-    saved = client.put(
-        SYMPTOMS, json=[ZERO, {**ZERO, "level": 4, "notes": "private"}]
-    ).json()
+    saved = put([ZERO, {**ZERO, "level": 4, "notes": "private"}]).json()["observations"]
     assert client.get(DAILY).json()["observations"] == saved
     assert client.get(HISTORY).json()["days"][0]["day"] == DAY
     assert "private" not in client.get(HISTORY).text
-    assert client.put(SYMPTOMS, json=[]).json() == []
+    assert put([], [o["id"] for o in saved]).json() == {"observations": []}
     assert client.get(HISTORY).json()["days"] == []
     check = client.put(
         DAILY, json={"fatigue": 4, "wellbeing": 2, "notes": "keep"}
     ).json()
-    [item] = client.put(SYMPTOMS, json=[ZERO]).json()
-    assert client.put(f"/api/recovery/symptoms/{NEXT}", json=[item]).status_code == 409
-    assert client.put(SYMPTOMS, json=[item, item]).status_code == 409
-    assert (
-        client.put(SYMPTOMS, json=[{**ZERO, "session_id": "51-0"}]).status_code == 422
-    )
-    assert client.put(SYMPTOMS, json=[{**ZERO, "phase": "after"}]).status_code == 422
-    assert client.put(SYMPTOMS, json=[ZERO] * 101).status_code == 422
-    assert client.get(SYMPTOMS).json() == [item]
-    assert client.put(SYMPTOMS, json=[]).json() == []
+    [item] = put([ZERO]).json()["observations"]
+    assert put([item], path=f"/api/recovery/symptoms/{NEXT}").status_code == 409
+    assert put([item, item]).status_code == 409
+    assert put([{**ZERO, "session_id": "51-0"}], [item["id"]]).status_code == 422
+    assert put([ZERO] * 101, [item["id"]]).status_code == 422
+    assert client.get(SYMPTOMS).json() == {"observations": [item]}
+    assert put([], [item["id"]]).json() == {"observations": []}
     assert client.get(DAILY).json() == check
-    assert (
-        client.put("/api/recovery/symptoms/2099-01-01", json=[ZERO]).status_code == 422
-    )
+    assert put([ZERO], path="/api/recovery/symptoms/2099-01-01").status_code == 422
+
+
+def test_ratings_keep_their_moment_and_an_outdated_form_cannot_delete_them(client):
+    opened = client.put(
+        DAILY, json={"wellbeing": 4, "observations": [{**ZERO, "phase": "morning"}]}
+    ).json()
+    [morning] = opened["observations"]
+    after = client.put(
+        SYMPTOMS,
+        json={"observations": [morning, {**ZERO, "level": 5, "phase": "after"}]},
+    ).json()["observations"]
+    assert [(o["phase"], o["level"]) for o in after] == [("morning", 0), ("after", 5)]
+    assert [o["phase"] for o in client.get(HISTORY).json()["observations"]] == [
+        "after",
+        "morning",
+    ]
+
+    # The check-in was opened before the second rating, so it may not replace it.
+    assert client.put(DAILY, json={**opened, "wellbeing": 1}).status_code == 409
+    assert client.put(DAILY, json={**opened, "removed": [999]}).status_code == 409
+    both = {**opened, "observations": after}
+    assert client.put(DAILY, json={**both, "removed": [999]}).status_code == 409
+    assert client.get(DAILY).json() == both
+
+    untimed = [{k: v for k, v in o.items() if k != "phase"} for o in after]
+    assert client.put(SYMPTOMS, json={"observations": untimed}).json() == {
+        "observations": after
+    }
+    bad = [morning, {**after[1], "phase": "delayed"}]
+    assert client.put(SYMPTOMS, json={"observations": bad}).status_code == 422
+    assert client.get(DAILY).json() == both
+
+
+def test_usual_symptoms_offer_recurring_labels_without_scores(client):
+    def rate(back, *items):
+        path = f"/api/recovery/symptoms/{TODAY - timedelta(days=back)}"
+        assert client.put(path, json={"observations": list(items)}).status_code == 200
+
+    calf, once = {**ZERO, "region": 2}, {**ZERO, "symptom": 5, "level": 3}
+    rate(1, calf, once)
+    rate(2, calf, {**calf, "phase": "after"}, ZERO)
+    rate(3, ZERO)
+    rate(40, {**ZERO, "region": 3})
+    rate(41, {**ZERO, "region": 3})
+    usual = [{"region": 1, "symptom": 4}, {"region": 2, "symptom": 4}]
+    path = "/api/recovery/usual-symptoms/"
+    assert client.get(path + str(TODAY)).json() == usual
+    # A day never suggests its own rows, and a second rating that day counts once.
+    assert client.get(path + str(TODAY - timedelta(days=2))).json() == []
+    assert client.get(path + "2099-01-01").status_code == 422
+    prefs = client.get(PREF).json()
+    next(i for i in prefs["labels"] if i["id"] == 2)["active"] = False
+    client.put(PREF, json=prefs)
+    assert client.get(path + str(TODAY)).json() == usual[:1]
 
 
 def test_journal_and_workout_changes_leave_symptoms_untouched(client):
     manual = client.post("/api/strength", json=MANUAL).json()["id"]
     garmin = recording("strength_training")
-    saved = client.put(SYMPTOMS, json=[{**ZERO, "notes": "private"}]).json()
+    saved = client.put(
+        SYMPTOMS, json={"observations": [{**ZERO, "notes": "private"}]}
+    ).json()
     path = journal(manual)
     entry = client.put(path, json={"notes": "keep this"}).json()
     assert "observations" not in entry
@@ -262,9 +317,12 @@ def test_old_activity_observations_move_once_to_their_observed_day(client):
         "session_id" not in o and "notes" not in o for o in history["observations"]
     )
     path = f"/api/recovery/symptoms/{NEXT}"
-    [later] = client.get(path).json()
-    assert later["notes"] == "private follow-up"
-    assert client.put(path, json=[{**later, "level": 6}]).json()[0]["level"] == 6
+    [later] = client.get(path).json()["observations"]
+    assert later["notes"] == "private follow-up" and later["phase"] == "delayed"
+    edited = {**later, "level": 6}
+    assert client.put(path, json={"observations": [edited]}).json() == {
+        "observations": [edited]
+    }
     with db.connect() as conn:
         assert (
             conn.execute("SELECT observed_at FROM observations WHERE id=5").fetchone()[

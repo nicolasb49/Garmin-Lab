@@ -129,7 +129,9 @@ export function StrengthDetails({
         </button>
       )}
       {journalDirty && (
-        <small>Save your journal changes before changing workouts.</small>
+        <small>
+          Save your journal and symptom changes before changing workouts.
+        </small>
       )}
       {error && <p role="alert">{error}</p>}
     </section>

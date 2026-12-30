@@ -168,33 +168,6 @@ def changes(events, goals, end):
     ]
 
 
-def symptom_evidence(conn, today):
-    levels = dict(
-        conn.execute(
-            "SELECT day, MAX(level) FROM observations WHERE day<=? GROUP BY day",
-            (str(today),),
-        )
-    )
-    exposures = []
-    for row in conn.execute(
-        """SELECT id,substr(start,1,10) AS day,sport,distance,duration
-           FROM training_sessions WHERE start<? AND
-           (sport='running' OR sport LIKE '%football%' OR sport LIKE '%soccer%')
-           ORDER BY start DESC,id DESC LIMIT 3""",
-        (str(today + DAY),),
-    ):
-        day = row["day"]
-        following = str(date.fromisoformat(day) + DAY)
-        exposures.append(
-            dict(row, sameDay=levels.get(day), nextDay=levels.get(following))
-        )
-    return {
-        "kind": "symptoms",
-        "ratedDays": sum(d >= str(today - 13 * DAY) for d in levels),
-        "exposures": exposures,
-    }
-
-
 def sport_evidence(conn, today, summary, returns):
     counts = {
         sport: (sessions, last)
@@ -248,7 +221,7 @@ def goal_progress(conn, goals, today, summary, returns):
     for goal in goals:
         areas.setdefault(goal["area"], []).append(goal["goal"])
     if "health" in areas or "symptoms" in areas:
-        remaining["symptoms"] = symptom_evidence(conn, today)
+        remaining["symptoms"] = {"kind": "symptoms"}
     remaining["recovery"] = {"kind": "recovery", "readings": summary["recovery"]}
     result = []
     for area, names in areas.items():

@@ -149,8 +149,7 @@
 .sport-status .progress-change {
   justify-content: end;
 }
-.sport-status > div small,
-.goal-symptoms > small {
+.sport-status > div small {
   display: block;
 }
 .goal-note {
@@ -183,23 +182,6 @@
 }
 .goal-progress > div > .sport-status:last-child {
   padding-bottom: 0;
-}
-.goal-symptoms > p {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-}
-.goal-symptoms table {
-  width: 100%;
-  margin: 8px 0;
-}
-.goal-symptoms :is(th, td) {
-  padding: 6px 12px 6px 0;
-  text-align: left;
-  font-size: 13px;
-}
-.goal-symptoms :is(th, td):not(:first-child) {
-  width: 100px;
 }
 .goal-recovery {
   display: grid;
@@ -252,12 +234,6 @@
   }
 }
 @media (max-width: 600px) {
-  .goal-symptoms :is(th, td) {
-    padding-right: 8px;
-  }
-  .goal-symptoms :is(th, td):not(:first-child) {
-    width: 74px;
-  }
   .goal-recovery {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;

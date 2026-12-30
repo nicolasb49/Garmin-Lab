@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { Journal } from "./Journal";
+import { WorkoutSymptoms } from "./RecoveryForms";
 import { StrengthDetails, type LocalActions } from "./StrengthDetails";
 import { Columns2, Search, Dumbbell } from "lucide-react";
 import {
@@ -253,8 +254,13 @@ export function Details({
   const [active, setActive] = useState(0);
   const [changes, setChanges] = useState<Record<string, boolean>>({});
   const unsaved = Object.values(changes).some(Boolean);
+  function track(key: string, dirty: boolean) {
+    setChanges((previous) =>
+      previous[key] === dirty ? previous : { ...previous, [key]: dirty },
+    );
+  }
   function dismiss() {
-    if (!unsaved || confirm("Discard unsaved journal changes?")) close();
+    if (!unsaved || confirm("Discard unsaved changes?")) close();
   }
   const [recording, setRecording] = useState(false);
   const essentials = new Set([
@@ -348,13 +354,12 @@ export function Details({
             activity={a}
             initiallyOpen={journal}
             refresh={reload}
-            changed={(dirty) => {
-              setChanges((previous) =>
-                previous[a.id] === dirty
-                  ? previous
-                  : { ...previous, [a.id]: dirty },
-              );
-            }}
+            changed={(dirty) => track(a.id, dirty)}
+          />
+          <WorkoutSymptoms
+            day={a.start.slice(0, 10)}
+            onSaved={reload}
+            changed={(dirty) => track("symptoms-" + a.id, dirty)}
           />
         </div>
       ))}

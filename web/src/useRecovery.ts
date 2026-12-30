@@ -3,7 +3,7 @@ import { api } from "./model";
 
 // Load sensitive data only while its view is open. Never show another day's
 // form during a date switch, including when a slow request finishes last.
-export function useRecovery<T>(path: string, version = 0) {
+export function useRecovery<T>(path: string, version: unknown = 0) {
   return useLocalData<T>("recovery/" + path, version);
 }
 

@@ -122,7 +122,7 @@ function RecoveryToday({ data }: { data: OverviewData["recovery"] }) {
       <div className="symptom-status">
         {shown.length ? (
           <>
-            <small>Symptoms out of 10 · last 14 days</small>
+            <small>Daily symptom highs out of 10 · last 14 days</small>
             {shown.map((s) => (
               <div className="symptom-row" key={s.key}>
                 <span>{s.name}</span>
@@ -407,6 +407,7 @@ export default function Overview({
           <Changes events={data.changes} />
           <Priorities
             progress={data.progress}
+            version={version}
             activities={activities}
             open={view.open}
           />
@@ -420,7 +421,12 @@ export default function Overview({
             : "No sessions yet this week"
         }
       >
-        <WeeklyOverview activities={activities} days={days} profile={profile} />
+        <WeeklyOverview
+          version={version}
+          activities={activities}
+          days={days}
+          profile={profile}
+        />
       </More>
       <More name="Volume and recovery history" hint={rangeLabel(weeks)}>
         <div className="progress-workspace">

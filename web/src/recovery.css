@@ -63,6 +63,43 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
+.intensity-options {
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  gap: 4px;
+}
+.moment-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.moment-options button {
+  border: 1px solid #d5deea;
+  border-radius: 8px;
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.moment-options span {
+  margin-left: 6px;
+  font-weight: 700;
+}
+.symptom-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+.symptom-heading b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.symptom-heading small {
+  flex: 1;
+}
+.intensity-options button,
 .rating-options button {
   border: 1px solid #d5deea;
   border-radius: 8px;
@@ -71,7 +108,11 @@
   font-size: 13px;
   color: var(--dim);
 }
-.rating-options button[aria-pressed="true"] {
+.intensity-options button {
+  background: var(--surface);
+}
+:is(.rating-options, .intensity-options, .moment-options)
+  button[aria-pressed="true"] {
   color: #164eae;
   background: #eaf2ff;
   font-weight: 600;
@@ -139,6 +180,7 @@
   color: var(--bright);
 }
 .symptom-entry {
+  border: 0;
   border-radius: 10px;
   background: var(--bg);
   padding: 12px;
@@ -258,8 +300,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 7px;
   }
-  .check-in .intensity {
+  .check-in .moment {
     grid-column: 1/-1;
+  }
+  .intensity-options {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   .symptom-entry {
     padding: 9px;

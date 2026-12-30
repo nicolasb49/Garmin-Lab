@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from statistics import mean
 from typing import NamedTuple
 
+from .complaints import LABELS, SPORTS, history
 from .strength_focus import strength_focus
 
 DAY = timedelta(days=1)
@@ -14,41 +15,6 @@ BANDS = (
     (4, 6, "#e29c31"),
     (7, 10, "#c84f63"),
 )
-LABELS = {
-    "Lower back": "Unterer Rücken",
-    "Left calf": "Linke Wade",
-    "Right calf": "Rechte Wade",
-    "Pain": "Schmerz",
-    "Tightness": "Spannungsgefühl",
-    "Soreness": "Muskelkater",
-}
-SPORTS = {
-    "running": "Laufen",
-    "cycling": "Radfahren",
-    "swimming": "Schwimmen",
-    "strength": "Krafttraining",
-    "walking": "Gehen",
-    "hiking": "Wandern",
-    "football": "Fußball",
-    "soccer": "Fußball",
-    "soccer_football": "Fußball",
-    "transition": "Wechsel",
-    "fitness_equipment": "Gerätetraining",
-    "cardio_training": "Ausdauertraining",
-    "indoor_cardio": "Ausdauertraining (innen)",
-    "breathwork": "Atemübungen",
-    "flexibility": "Beweglichkeit",
-    "rock_climbing": "Klettern",
-    "bouldering": "Bouldern",
-    "skating": "Skaten",
-    "backcountry_skiing": "Skitour",
-    "rowing": "Rudern",
-    "indoor_rowing": "Ruderergometer",
-    "elliptical": "Crosstrainer",
-    "alpine_skiing": "Ski alpin",
-    "cross_country_skiing": "Langlauf",
-    "other": "Sonstiges",
-}
 FOCUS = {
     "upper": "Oberkörper",
     "lower": "Unterkörper",
@@ -294,7 +260,7 @@ def prior_training(peaks, by_day, threshold):
     return {"threshold": threshold, "events": events, "insight": insight}
 
 
-def summary(conn, period, end, threshold):
+def summary(conn, period, end, threshold, complaint=None, sport=None):
     start = end - (int(period) - 1) * DAY if period != "all" else date.min
     bounds = (str(start), str(end))
     peaks, ratings = symptoms(conn, start, end)
@@ -336,6 +302,7 @@ def summary(conn, period, end, threshold):
         "split": split,
         "symptoms": {**ratings, "course": symptom_course(peaks, start, end)},
         "training": training_summary(by_day, start, rehab[1]),
+        "history": history(conn, start, end, complaint, sport, limit=3, german=True),
         "prior": prior_training(peaks, by_day, threshold),
         "metrics": [
             metric("Symptome", levels, split, lambda v: decimal(v) + " / 10"),

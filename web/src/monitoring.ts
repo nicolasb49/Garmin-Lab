@@ -7,12 +7,23 @@ export type Category = {
   active: boolean;
 };
 export type Preferences = { goals: string[]; labels: Category[] };
+// When a rating was taken. Only older entries use during and delayed.
+export const moments = {
+  daily: "No set time",
+  morning: "Morning",
+  before: "Before training",
+  during: "During training",
+  after: "After training",
+  delayed: "Later",
+};
+export type Moment = keyof typeof moments;
 export type Observation = {
   id?: number;
   region: number;
   symptom: number;
   level: number | null;
   notes: string;
+  phase: Moment;
 };
 export type Reading = Omit<Observation, "notes" | "level" | "id"> & {
   id: number;
@@ -21,6 +32,7 @@ export type Reading = Omit<Observation, "notes" | "level" | "id"> & {
 };
 export type Ratings = { wellbeing: number | null; fatigue: number | null };
 export type CheckIn = Ratings & { notes: string; observations: Observation[] };
+export type Complaint = Pick<Observation, "region" | "symptom">;
 export const interventions = {
   physio: "Physiotherapy",
   exercise: "Rehab exercises",
@@ -56,8 +68,42 @@ export const intensity = [
   "Worst imaginable",
 ];
 export const levelLabel = (n: number) => n + " · " + intensity[n];
-export const pair = (o: Pick<Observation, "region" | "symptom">) =>
-  "symptom-" + o.region + "-" + o.symptom;
+export const pair = (o: Complaint) => "symptom-" + o.region + "-" + o.symptom;
+
+// Offer the usual complaints for this moment as blank rows, below what is there.
+// Rows never move while someone is rating, and no earlier score is filled in.
+export function withUsual(
+  items: Observation[],
+  usual: Complaint[],
+  phase: Moment,
+): Observation[] {
+  const present = new Set(items.filter((o) => o.phase === phase).map(pair));
+  return [
+    ...items,
+    ...usual
+      .filter((o) => !present.has(pair(o)))
+      .map((o) => ({ ...o, level: null, notes: "", phase })),
+  ];
+}
+// Unrated rows are not saved. A saved rating is only deleted when it was cleared
+// or taken out here, so list those by ID.
+export function symptomChanges(items: Observation[], saved: Observation[]) {
+  const observations = items.filter((o) => o.level !== null);
+  const kept = new Set(observations.map((o) => o.id));
+  return {
+    observations,
+    removed: saved.flatMap((o) => (o.id && !kept.has(o.id) ? [o.id] : [])),
+  };
+}
+// Four moments to choose from, plus any older kind this day already has.
+export function momentsFor(items: Observation[]) {
+  const phases = Object.keys(moments) as Moment[];
+  return phases.filter(
+    (phase) =>
+      !["during", "delayed"].includes(phase) ||
+      items.some((o) => o.phase === phase),
+  );
+}
 export function pairName(o: Reading, labels: Category[]) {
   const name = (id: number) => labels.find((l) => l.id === id)?.name;
   return name(o.region) + " · " + name(o.symptom);

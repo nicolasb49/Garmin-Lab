@@ -17,6 +17,7 @@ from .analyst.chat import router as chat_router
 from .analyst.evidence import router as evidence_router
 from .analyst.runtime import router as runtime_router
 from .comparison import compare, selected_sessions
+from .complaints import router as complaints_router
 from .cycling import ftp_estimates
 from .garmin import ROOT
 from .insights.router import router as insights_router
@@ -57,6 +58,7 @@ app.include_router(runtime_router)
 app.include_router(chat_router)
 app.include_router(weekly_analyst.router)
 app.include_router(recovery.router)
+app.include_router(complaints_router)
 app.include_router(insights_router)
 app.include_router(usefulness_router)
 app.add_middleware(

@@ -2,10 +2,16 @@ import { useState } from "react";
 import { CalendarDays, ChevronDown, Download } from "lucide-react";
 import { today, type View } from "./model";
 import { useLocalData } from "./useRecovery";
+import {
+  ComplaintHistory,
+  type ComplaintData,
+  type HistoryFilters,
+} from "./ComplaintHistory";
 import "./physio.css";
 
 type Volume = { sessions: number; seconds: number | null; time: string };
 type Report = {
+  history?: ComplaintData;
   start: string;
   end: string;
   days: number;
@@ -427,7 +433,8 @@ function Details({ report }: { report: Report }) {
       {prior.events.length > 0 && <p>{prior.insight}</p>}
       <p>
         Das PDF zeigt die drei höchsten Tageswerte ab der gewählten Schwelle und
-        enthält keine Notizen. Die zeitliche Abfolge belegt keine Ursache.
+        enthält keine Notizen. Der Verlauf im PDF zeigt einen Auszug für die
+        gewählte Beschwerde und Sportart.
       </p>
     </details>
   );
@@ -437,6 +444,7 @@ export default function Physio({
   through,
   activities,
 }: Pick<View, "activities"> & { through: string }) {
+  const [filters, setFilters] = useState<HistoryFilters>();
   const [period, setPeriod] = useState("14");
   const [threshold, setThreshold] = useState("4");
   const [until, setUntil] = useState(through);
@@ -449,7 +457,16 @@ export default function Physio({
       <div className="pagehead">
         <h1>Physio-Bericht</h1>
         {data && (
-          <a className="primary" href={"/api/" + path + "&pdf=true"} download>
+          <a
+            className="primary"
+            href={
+              "/api/" +
+              path +
+              "&pdf=true" +
+              (filters ? "&" + new URLSearchParams(filters) : "")
+            }
+            download
+          >
             <Download /> PDF herunterladen
           </a>
         )}
@@ -460,7 +477,12 @@ export default function Physio({
             <button
               key={key}
               aria-pressed={period === key}
-              onClick={() => setPeriod(key)}
+              onClick={() => {
+                if (period !== key) {
+                  setFilters(undefined);
+                  setPeriod(key);
+                }
+              }}
             >
               {key === "all" ? "Gesamt" : key + " Tage"}
             </button>
@@ -481,8 +503,10 @@ export default function Physio({
               max={today()}
               value={end}
               onChange={(e) => {
-                if (e.target.value && e.target.validity.valid)
+                if (e.target.value && e.target.validity.valid) {
+                  setFilters(undefined);
                   setUntil(e.target.value);
+                }
               }}
             />
           </span>
@@ -509,6 +533,16 @@ export default function Physio({
               />
             )}
             <Recovery metrics={data.metrics} />
+            {data.history && (
+              <ComplaintHistory
+                initial={data.history}
+                start={data.start}
+                end={data.end}
+                version={activities}
+                selection={filters}
+                onFilter={setFilters}
+              />
+            )}
           </article>
           <Details report={data} />
         </>

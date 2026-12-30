@@ -1,13 +1,17 @@
-import { useCallback, useState, type FormEvent } from "react";
-import { Check } from "lucide-react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Activity, Check } from "lucide-react";
 import { Modal } from "./components";
 import { api, today } from "./model";
 import {
   type CheckIn,
+  type Complaint,
+  type Moment,
   type Rehab,
   fatigue,
   wellbeing,
   interventions,
+  symptomChanges,
+  withUsual,
 } from "./monitoring";
 import { useRecovery } from "./useRecovery";
 import { Symptoms } from "./Symptoms";
@@ -16,17 +20,44 @@ type Editor = { close: () => void; saved: () => void };
 const discard = () => confirm("Discard unsaved changes?");
 const dateLimits = { min: "1990-01-01" };
 
-export function useCheckIn(initialDay: string, onSaved: () => void) {
+type Resource = "check-ins" | "symptoms";
+const body = (form: CheckIn, saved: CheckIn) => ({
+  ...form,
+  ...symptomChanges(form.observations, saved.observations),
+});
+
+// "symptoms" edits a day's ratings alone and leaves the rest of its check-in as it is.
+export function useCheckIn(
+  initialDay: string,
+  onSaved: () => void,
+  resource: Resource = "check-ins",
+  initialMoment?: Moment,
+) {
   const [day, setDay] = useState(initialDay);
-  const path = "check-ins/" + day;
+  const path = resource + "/" + day;
   const { data, error } = useRecovery<CheckIn>(path);
+  const [options, setOptions] = useState(0);
+  const usual = useRecovery<Complaint[]>("usual-symptoms/" + day, options);
+  const [chosen, setMoment] = useState(initialMoment);
   const [saved, setSaved] = useState<CheckIn>();
   const [draft, setDraft] = useState<CheckIn>();
   const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);
   const original = saved ?? data;
-  const form = draft ?? original;
-  const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(original);
+  const moment = chosen ?? original?.observations[0]?.phase ?? "daily";
+  const current = draft ?? original;
+  // Without the suggestions the form still works, with rows added by hand.
+  const form = current &&
+    (usual.data || usual.error) && {
+      ...current,
+      observations: withUsual(current.observations, usual.data ?? [], moment),
+    };
+  const dirty =
+    !!draft &&
+    !!original &&
+    (JSON.stringify(body(draft, original)) !==
+      JSON.stringify(body(original, original)) ||
+      draft.observations.some((o) => o.level === null && o.notes));
 
   function reset() {
     setDraft(undefined);
@@ -41,17 +72,31 @@ export function useCheckIn(initialDay: string, onSaved: () => void) {
     if (!canLeave()) return false;
     reset();
     setSaved(undefined);
+    setMoment(initialMoment);
     setDay(next);
     return true;
   }
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!draft || !dirty || busy) return;
+    if (!draft || !original || !dirty || busy) return;
+    if (draft.observations.some((o) => !o.id && o.level === null && o.notes)) {
+      setFailure(
+        "Choose 0–10 for each symptom with a note, or clear the note.",
+      );
+      return;
+    }
+    const changes = body(draft, original);
+    const gone = changes.removed.length;
+    if (
+      gone &&
+      !confirm(`Remove ${gone} saved symptom rating${gone > 1 ? "s" : ""}?`)
+    )
+      return;
     setBusy(true);
     setFailure("");
     try {
       // The response includes permanent IDs for observations added in this save.
-      setSaved(await api<CheckIn>("recovery/" + path, "PUT", draft));
+      setSaved(await api<CheckIn>("recovery/" + path, "PUT", changes));
       reset();
       onSaved();
     } catch (e) {
@@ -65,6 +110,9 @@ export function useCheckIn(initialDay: string, onSaved: () => void) {
     select,
     form,
     setDraft,
+    moment,
+    setMoment,
+    optionsSaved: () => setOptions((n) => n + 1),
     saved,
     dirty,
     busy,
@@ -76,16 +124,123 @@ export function useCheckIn(initialDay: string, onSaved: () => void) {
   };
 }
 
+type CheckInEditor = ReturnType<typeof useCheckIn>;
+
+function SymptomFields({
+  editor,
+  onOptionsSaved,
+}: {
+  editor: CheckInEditor;
+  onOptionsSaved?: () => void;
+}) {
+  const { form, moment, setMoment, setDraft } = editor;
+  if (!form) return null;
+  return (
+    <Symptoms
+      items={form.observations}
+      moment={moment}
+      choose={setMoment}
+      onOptionsSaved={() => {
+        editor.optionsSaved();
+        onOptionsSaved?.();
+      }}
+      update={(observations) => setDraft({ ...form, observations })}
+    />
+  );
+}
+
+function SaveActions({
+  editor,
+  close,
+  label,
+}: {
+  editor: CheckInEditor;
+  close?: () => void;
+  label: string;
+}) {
+  const { dirty, busy, failure } = editor;
+  return (
+    <>
+      {failure && <p role="alert">{failure}</p>}
+      <div className="check-in-actions flex items-center justify-end gap-3 flex-wrap">
+        {editor.saved && !dirty && (
+          <span className="flex items-center gap-1" role="status">
+            <Check size={14} /> <small>Saved locally</small>
+          </span>
+        )}
+        {(close || dirty) && (
+          <button
+            type="button"
+            onClick={close ?? editor.reset}
+            className="secondary"
+          >
+            Cancel
+          </button>
+        )}
+        <button disabled={!dirty || busy} className="primary">
+          {label}
+        </button>
+      </div>
+    </>
+  );
+}
+
+function WorkoutSymptomForm({
+  day,
+  changed,
+  onSaved,
+}: {
+  day: string;
+  changed: (dirty: boolean) => void;
+  onSaved: () => void;
+}) {
+  const editor = useCheckIn(day, onSaved, "symptoms", "after");
+  const { form, dirty, busy, error } = editor;
+  useEffect(() => changed(dirty), [dirty]);
+  if (!form)
+    return (
+      <p role={error ? "alert" : undefined}>{error || "Loading symptoms…"}</p>
+    );
+  return (
+    <form onSubmit={editor.submit}>
+      <fieldset className="form check-in" disabled={busy}>
+        <SymptomFields editor={editor} />
+        <SaveActions editor={editor} label="Save symptoms" />
+      </fieldset>
+    </form>
+  );
+}
+
+// Ratings belong to the day. The workout only opens the form at the right moment.
+export function WorkoutSymptoms(
+  props: Parameters<typeof WorkoutSymptomForm>[0],
+) {
+  const [opened, setOpened] = useState(false);
+  return (
+    <details
+      className="journal"
+      onToggle={(e) => {
+        if (e.currentTarget.open) setOpened(true);
+      }}
+    >
+      <summary>
+        <Activity size={16} /> Symptoms that day
+      </summary>
+      {opened && <WorkoutSymptomForm {...props} />}
+    </details>
+  );
+}
+
 export function CheckInForm({
   editor,
   close,
   onOptionsSaved,
 }: {
-  editor: ReturnType<typeof useCheckIn>;
+  editor: CheckInEditor;
   close?: () => void;
   onOptionsSaved?: () => void;
 }) {
-  const { day, select, form, dirty, busy, error, failure } = editor;
+  const { day, select, form, busy, error } = editor;
   const now = today();
   function change(patch: Partial<CheckIn>) {
     if (form) editor.setDraft({ ...form, ...patch });
@@ -148,11 +303,7 @@ export function CheckInForm({
                 </div>
               </fieldset>
             ))}
-            <Symptoms
-              items={form.observations}
-              onOptionsSaved={onOptionsSaved}
-              update={(observations) => change({ observations })}
-            />
+            <SymptomFields editor={editor} onOptionsSaved={onOptionsSaved} />
             <label>
               Notes
               <textarea
@@ -163,27 +314,7 @@ export function CheckInForm({
                 onChange={(e) => change({ notes: e.target.value })}
               />
             </label>
-
-            {failure && <p role="alert">{failure}</p>}
-            <div className="check-in-actions flex items-center justify-end gap-3 flex-wrap">
-              {editor.saved && !dirty && (
-                <span className="flex items-center gap-1" role="status">
-                  <Check size={14} /> <small>Saved locally</small>
-                </span>
-              )}
-              {(close || dirty) && (
-                <button
-                  type="button"
-                  onClick={close ?? editor.reset}
-                  className="secondary"
-                >
-                  Cancel
-                </button>
-              )}
-              <button disabled={!dirty || busy} className="primary">
-                Save check-in
-              </button>
-            </div>
+            <SaveActions editor={editor} close={close} label="Save check-in" />
           </fieldset>
         </form>
       ) : (
