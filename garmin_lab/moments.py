@@ -234,11 +234,11 @@ def changes(old, new, recovery):
             )
 
 
-def discover(conn, days, start, end, *, latest=None, return_details=None):
+def discover(conn, days, start, end):
     rows = list(rows_for(conn, start - 366 * DAY, end))
     events = []
 
-    def add(title, text, sport, old, first, last, lanes, g=None, scope="all", pairs=0):
+    def add(title, text, sport, old, first, last, lanes, g=None, scope="all"):
         events.append(
             {
                 "title": title,
@@ -251,21 +251,10 @@ def discover(conn, days, start, end, *, latest=None, return_details=None):
                 "link": link(sport, old, first, last, lanes, g, scope),
             }
         )
-        if return_details is not None:
-            events[-1]["matchedDays"] = min(g["before"], g["after"]) if g else pairs
 
     found = list(returns(rows, days, start, end))
-    for i, match in enumerate(reversed(found)):
-        sport, past, day, gap, between = match
-        # Overview also needs each sport's latest return beyond Timeline's eight events.
-        include = return_details is not None and sport not in return_details
-        if i >= 8 and not include:
-            continue
+    for sport, past, day, gap, between in found[:-9:-1]:
         windows = return_windows(conn, days, sport, past, day, end)
-        if include:
-            return_details[sport] = return_summary(match, windows, end)
-        if i >= 8:
-            continue
         old, last, g = windows.baseline, windows.first_end, windows.initial
         text = f"{gap} days without a recorded {sport} session. "
         if between:
@@ -297,11 +286,7 @@ def discover(conn, days, start, end, *, latest=None, return_details=None):
     last = end
     while last - 13 * DAY >= start:
         old, first = last - 27 * DAY, last - 13 * DAY
-        block = (
-            latest
-            if last == end and latest
-            else compare_periods(rows, days, old, first, last)
-        )
+        block = compare_periods(rows, days, old, first, last)
         for k in ("previous", "current"):
             p = block[k]
             p["covered"] = all(
@@ -316,12 +301,6 @@ def discover(conn, days, start, end, *, latest=None, return_details=None):
                 continue
             seen.add(title)
             sport = title.split()[0].lower()
-            reading = block["recovery"].get(lanes[0])
-            pairs = (
-                reading["pairs"]
-                if reading
-                else min(block[k]["trainingDays"] for k in ("previous", "current"))
-            )
             add(
                 title,
                 text,
@@ -332,7 +311,6 @@ def discover(conn, days, start, end, *, latest=None, return_details=None):
                 lanes,
                 None,
                 "sport" if sport in SPORTS else "all",
-                pairs=pairs,
             )
             if title.endswith("share changed"):
                 events[-1]["share"] = {

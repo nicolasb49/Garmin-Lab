@@ -1,36 +1,68 @@
-import { dateText, duration, label } from "./model.ts";
-import type { Change, Highlight, Period, Priority } from "./progress";
+import { dateText, label } from "./model.ts";
+import type { Highlight } from "./progress";
 
-// The response of GET /api/overview. Everything the first screen needs, computed once
-// on the server so its numbers match Timeline, Training review and the sport pages.
-export type Reading = {
-  value: number;
-  day: string;
-  // Mean of the 14 dates before the reading. Null below seven readings.
+// The response of GET /api/overview. The server applies every rule behind a verdict.
+export type NightlyKey = "sleep" | "hrv" | "resting";
+export type Nightly = {
+  // Latest reading, then the means of seven nights and the 28 before them.
+  day: string | null;
+  value: number | null;
+  recent: number | null;
   usual: number | null;
-  usualDays: number;
+  status: "usual" | "outside" | "open";
 };
-export type SymptomStatus = {
+export type RecoveryRow = {
+  kind: "recovery";
+  status: "usual" | "changed" | "watch" | "open";
+  readings: Record<NightlyKey, Nightly>;
+};
+export type SymptomRow = {
+  kind: "symptom";
+  status: "watch" | "better" | "low" | "clear" | "open";
+  // Region and symptom ID, as in /api/complaints.
   key: string;
   name: string;
   day: string;
   level: number;
+  // Median of three days against the seven before. Null with too few ratings.
+  change: number | null;
   // The 14 dates through today, oldest first. An unrated date is null, never zero.
   history: { day: string; level: number | null }[];
 };
-export type SportTime = {
+// Stands in when no complaint has a rating in the last seven days.
+export type UnratedRow = { kind: "symptoms"; status: "none" };
+export type SportRow = {
+  kind: "sport";
   sport: string;
-  previous: number | null;
-  current: number | null;
-  delta: number | null;
+  status:
+    | "improving"
+    | "steady"
+    | "lower"
+    | "returning"
+    | "open"
+    | "paused"
+    | "none"
+    // Football only, which has no recorded measure of performance.
+    | "active";
+  // Sessions in the 12 completed weeks. The last recorded date has no such limit.
+  sessions: number;
+  last: string | null;
+  highlight?: Highlight | null;
+  return?: SportReturn | null;
+  // Strength only: the exercise chosen in Settings, or null for the best covered one.
+  exercise?: string | null;
+  // Swimming only. The all-time longest continuous freestyle set and the optional target.
+  longest?: { value: number; day: string; id: string } | null;
+  target?: number | null;
 };
-export type Moment = {
-  title: string;
-  text: string;
-  day: string;
-  end: string;
-  link: string;
-  sport: string;
+export type StatusRow = RecoveryRow | SymptomRow | UnratedRow | SportRow;
+export type OverviewData = {
+  // Last completed local day.
+  asOf: string;
+  focus: string | null;
+  checkedIn: boolean;
+  // In priority order. Recorded areas without a goal come last.
+  rows: StatusRow[];
 };
 type Window = { from: string; to: string; value: number; days: number };
 // The latest return to a sport after at least 14 days without a recorded session.
@@ -52,42 +84,6 @@ export type SportReturn = {
   recent: Window | null;
 };
 
-// Recorded measurements that relate to a goal. None of them scores the goal.
-type SymptomEvidence = { kind: "symptoms" };
-export type RecoveryEvidence = {
-  kind: "recovery";
-  // Recent against earlier six weeks, as in Training review.
-  readings: Record<"sleep" | "hrv" | "resting", Change & { pairs: number }>;
-};
-export type SportEvidence = {
-  kind: "sport";
-  sport: string;
-  // Sessions in the 12 completed weeks. The last recorded date has no such limit.
-  sessions: number;
-  last: string | null;
-  highlight: Highlight | null;
-  return: SportReturn | null;
-  // Strength only: the exercise chosen in Settings, or null for the best covered one.
-  exercise?: string | null;
-  // Swimming only. The all-time longest continuous freestyle set and the optional target.
-  longest?: { value: number; day: string; id: string } | null;
-  target?: number | null;
-};
-export type FootballEvidence = {
-  kind: "football";
-  sessions: number;
-  last: string | null;
-};
-export type Evidence =
-  SymptomEvidence | RecoveryEvidence | SportEvidence | FootballEvidence;
-export type GoalProgress = {
-  // Goals sharing one analysis area appear together, in priority order. Empty for
-  // recorded sports without a goal, which come last.
-  goals: string[];
-  area: string;
-  // Empty for a goal without a linked measurement.
-  evidence: Evidence[];
-};
 // Optional settings stored with the priorities.
 export type GoalMeasures = {
   // Continuous freestyle target in metres. Null for none.
@@ -95,94 +91,117 @@ export type GoalMeasures = {
   // Exercise name to follow in Strength. Null picks the best covered one.
   strengthExercise: string | null;
 };
-export type OverviewData = {
-  // Last completed local day. Every comparison below ends here.
-  asOf: string;
-  priorities: Priority[];
-  // 14 completed days against the 14 before.
-  training: {
-    previous: Period;
-    current: Period;
-    change: Change;
-    sports: SportTime[];
-    // Sports behind most of a change in total time, largest first.
-    drivers: string[];
-  };
-  recovery: {
-    readings: Record<"sleep" | "hrv" | "resting", Reading | null>;
-    checkIn: { today: boolean; latest: string | null; streak: number };
-    symptoms: SymptomStatus[];
-  };
-  // At most two Timeline events. Empty when nothing qualifies.
-  changes: Moment[];
-  progress: GoalProgress[];
+
+const names = {
+  usual: "Usual range",
+  changed: "One change",
+  watch: "Keep an eye on",
+  open: "Too early",
+  better: "Better",
+  low: "Low",
+  clear: "Clear",
+  improving: "Improving",
+  steady: "Steady",
+  lower: "Lower",
+  returning: "Back in training",
+  paused: "Paused",
+  active: "Active",
+};
+export function verdict(row: StatusRow) {
+  if (row.status === "none")
+    return row.kind === "symptoms" ? "Not rated" : "No sessions";
+  if (row.status === "lower" && slower(row)) return "Slower";
+  return names[row.status];
+}
+const slower = (row: SportRow) =>
+  ["pace", "swim"].includes(row.highlight?.unit ?? "");
+
+// Adverse direction only. A better night never needs a mention.
+export const shifts: Record<NightlyKey, string> = {
+  sleep: "shorter sleep",
+  hrv: "lower HRV",
+  resting: "a higher resting HR",
 };
 
-const list = (names: string[]) =>
-  new Intl.ListFormat("en-GB")
-    .format(names)
-    .replace(/^./, (c) => c.toUpperCase());
+// "Lower back · Pain" reads as "lower back pain". An abbreviation keeps its case.
+export const complaint = (name: string) =>
+  name
+    .split(" · ")
+    .map((part) => part.replace(/^\p{Lu}(?!\p{Lu})/u, (c) => c.toLowerCase()))
+    .join(" ");
 
-// One sentence on what changed. It names the sports behind a change, never a cause.
-export function trainingSummary({
-  previous,
-  current,
-  change,
-  drivers,
-}: OverviewData["training"]) {
-  if (change.delta == null || current.time == null)
-    return previous.sessions + current.sessions
-      ? "Some days or durations are missing, so the last 14 days cannot be compared with the 14 before."
-      : "No training recorded in the last 28 days.";
-  if (!current.time && !previous.time)
-    return "No training recorded in the last 28 days.";
-  const total = duration(current.time) + " of training in the last 14 days";
-  const size = Math.abs(change.delta);
-  if (size < 60) return total + ", the same as in the 14 before.";
-  return (
-    total +
-    ", " +
-    duration(size) +
-    (change.delta > 0 ? " more" : " less") +
-    " than in the 14 before." +
-    (drivers.length
-      ? " " +
-        list(drivers.map((s) => label(s).toLowerCase())) +
-        (drivers.length === 1 ? " accounts" : " account") +
-        " for most of the change."
-      : "")
-  );
+const list = (items: string[]) => new Intl.ListFormat("en-GB").format(items);
+const sentence = (text: string) =>
+  text.replace(/^./, (c) => c.toUpperCase()) + ".";
+
+// Rows without anything to act on or judge share one line below the others.
+export const quiet = (row: StatusRow) =>
+  row.status === "paused" ||
+  row.status === "clear" ||
+  (row.kind === "sport" && row.status === "none");
+
+// Name what goes well, then every exception, then every gap. Never an overall verdict.
+export function headline(rows: StatusRow[]) {
+  const good: string[] = [],
+    watch: string[] = [],
+    gaps: string[] = [];
+  const sports = (status: string) =>
+    rows.flatMap((r) =>
+      r.kind === "sport" && r.status === status
+        ? [label(r.sport).toLowerCase()]
+        : [],
+    );
+  for (const status of ["improving", "steady"]) {
+    const found = sports(status);
+    if (found.length)
+      good.push(list(found) + (found.length > 1 ? " are " : " is ") + status);
+  }
+  for (const row of rows) {
+    if (row.kind === "symptom") {
+      const name = complaint(row.name);
+      if (row.status === "better") good.push(name + " is easing");
+      if (row.status === "watch") watch.push(name);
+      if (row.status === "open") gaps.push(name);
+    } else if (row.kind === "symptoms") gaps.push("symptoms");
+    else if (row.kind === "recovery") {
+      if (row.status === "usual") good.push("recovery is in its usual range");
+      if (row.status === "open") gaps.push("recovery");
+      for (const key of Object.keys(shifts) as NightlyKey[])
+        if (row.readings[key].status === "outside") watch.push(shifts[key]);
+    } else if (row.status === "lower")
+      watch.push(
+        (slower(row) ? "slower " : "lower values in ") +
+          label(row.sport).toLowerCase(),
+      );
+    else if (["open", "returning"].includes(row.status))
+      gaps.push(label(row.sport).toLowerCase());
+  }
+  return {
+    title:
+      [
+        good.length && sentence(list(good)),
+        watch.length && sentence("keep an eye on " + list(watch)),
+      ]
+        .filter(Boolean)
+        .join(" ") || "Not enough recent data for a verdict yet.",
+    gaps: gaps.length ? sentence("no verdict yet for " + list(gaps)) : "",
+  };
 }
 
-// Count rated dates across all symptoms. An unrated date says nothing.
-export function ratedDays(symptoms: SymptomStatus[]) {
-  return new Set(
-    symptoms.flatMap((s) =>
-      s.history.filter((d) => d.level != null).map((d) => d.day),
-    ),
-  ).size;
+export function symptomTrend({ change }: Pick<SymptomRow, "change">) {
+  if (change == null) return "Too few ratings for a trend";
+  if (Math.abs(change) < 1) return "Similar to the week before";
+  return (change > 0 ? "Higher" : "Lower") + " than the week before";
 }
 
-export function symptomSummary(symptoms: SymptomStatus[]) {
-  const n = ratedDays(symptoms);
-  if (!n) return "No symptom ratings in the last 14 days.";
+export function quietText(row: StatusRow) {
+  if (row.kind === "symptom") return row.name + " " + ratingLabel(row.level);
+  if (row.kind !== "sport") return "";
   return (
-    `Symptoms rated on ${n} of the last 14 days.` +
-    (n < 14 ? " That is too little history to show a trend." : "")
-  );
-}
-
-export function footballSummary({
-  sessions,
-  last,
-}: Pick<FootballEvidence, "sessions" | "last">) {
-  if (!last) return "No football sessions recorded.";
-  return (
-    (sessions
-      ? sessions + " football " + (sessions === 1 ? "session" : "sessions")
-      : "No football sessions") +
-    " in the last 12 weeks · last on " +
-    dateText(last, { dateStyle: "medium" })
+    label(row.sport) +
+    (row.last
+      ? ", last on " + dateText(row.last, { dateStyle: "medium" })
+      : ", no sessions recorded")
   );
 }
 
@@ -190,13 +209,4 @@ export function footballSummary({
 export function ratingLabel(level: number | null, pending = false) {
   if (level != null) return level + "/10";
   return pending ? "Not yet" : "Not rated";
-}
-
-// The first measurement linked to the top priority that has something to say.
-export function leadEvidence(progress: GoalProgress[]) {
-  const evidence = progress[0]?.goals.length ? progress[0].evidence : [];
-  return (
-    evidence.find((e) => e.kind !== "sport" || e.highlight?.delta != null) ??
-    evidence[0]
-  );
 }

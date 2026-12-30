@@ -169,20 +169,6 @@ def test_changes_use_both_neighbours_across_the_range_and_count_each_date_once()
     assert get(start="2024-01-05", end="2024-01-05")["changes"] == expected[1:2]
 
 
-def test_single_exposure_needs_no_rating_on_the_day_itself():
-    with db.connect() as c:
-        manual(c, "2024-01-03T08:00", lift("Squat", {"weight": 40}))
-        rate(c, "2024-01-02", 0)
-        rate(c, "2024-01-04", 1)
-        rate(c, "2024-01-02", 2, region=2)
-    result = get(start="2024-01-03", end="2024-01-03")
-    assert list(result["complaints"]) == ["1-4"]
-    assert result["changes"] == [
-        {"label": "Strength only", "days": 1, "worse": 1, "same": 0, "better": 0}
-    ]
-    assert result["days"][0]["same"]["level"] is None
-
-
 def test_changes_require_explicit_ratings_for_the_same_complaint_and_no_future_day():
     today = date.today()
     with db.connect() as c:
@@ -346,7 +332,7 @@ def test_day_rating_leads_everywhere_and_training_ratings_stay_visible():
         "level": 0,
         "around": [{"phase": "before", "level": 2}, {"phase": "after", "level": 6}],
     }
-    (status,) = client.get("/api/overview").json()["recovery"]["symptoms"]
+    status = client.get("/api/overview").json()["rows"][0]
     assert status["level"] == status["history"][-1]["level"] == 0
     path = "/api/recovery/physio"
     symptoms = client.get(path).json()["symptoms"]

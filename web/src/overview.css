@@ -1,67 +1,94 @@
 .overview .pagehead p {
   color: var(--muted);
 }
-.overview .progress-focus {
-  align-items: start;
-  padding: 18px 20px;
-}
-.overview .progress-focus > svg {
-  margin-top: 2px;
-}
-.overview .progress-focus h2 {
-  color: #143762;
-  font-size: 17px;
-  line-height: 1.4;
-  max-width: 80ch;
-}
-.overview .progress-focus p {
-  color: inherit;
+.status-board .season-goal {
+  color: #265797;
   font-size: 13px;
-  margin-top: 5px;
+  font-weight: 600;
 }
-.status-grid {
+.status-board h2 {
+  font-size: 20px;
+  line-height: 1.4;
+  max-width: 62ch;
+  margin-top: 4px;
+}
+.status-board > p,
+.status-board > details {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 6px;
+}
+.status-board > details p {
+  max-width: 80ch;
+  margin-top: 8px;
+}
+.status-rows {
+  margin: 16px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.status-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--gap);
+  grid-template-columns: minmax(130px, 190px) 128px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  padding: 13px 0;
 }
-.overview .panel .section-title {
-  margin-bottom: 14px;
+.status-row > svg {
+  color: #94a3b8;
 }
-.today-readings {
+.status-row small {
+  display: block;
+}
+.status-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 580;
+  overflow-wrap: anywhere;
+}
+.status-verdict {
+  width: fit-content;
+  border-radius: 6px;
+  background: #eef2f7;
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 9px;
+}
+.status-verdict:is(.improving, .better) {
+  background: #e3f5ee;
+  color: #0b6b51;
+}
+.status-verdict:is(.watch, .changed, .lower) {
+  background: #fdf0dc;
+  color: #87500a;
+}
+.status-readings {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
-.today-readings span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--dim);
-  font-size: 13px;
-  font-weight: 510;
+.status-readings svg {
+  display: inline;
+  vertical-align: -2px;
 }
-.today-readings strong {
-  display: block;
-  font-size: clamp(20px, 1.9vw, 26px);
-  letter-spacing: -0.035em;
-  line-height: 1.4;
+.status-readings b {
+  font-size: 15px;
 }
-.symptom-status {
-  border-top: 1px solid var(--line);
-  margin-top: 16px;
-  padding-top: 12px;
+.status-readings b.outside {
+  color: #87500a;
 }
-.symptom-row {
+.status-symptom {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 112px 62px;
+  grid-template-columns: minmax(0, 1fr) 140px;
   align-items: center;
-  gap: 12px;
-  font-size: 13px;
-  padding: 5px 0;
+  gap: 16px;
 }
-.symptom-row > :last-child {
-  text-align: right;
-  font-weight: 600;
+.overview .panel .section-title {
+  margin-bottom: 14px;
 }
 .symptom-days {
   display: grid;
@@ -86,120 +113,6 @@
   height: 2px;
   background: #9aa8bc;
 }
-.sport-time {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr) 62px 76px;
-  align-items: center;
-  gap: 12px;
-  font-size: 13px;
-  padding: 7px 0;
-}
-.sport-time > :nth-child(n + 3) {
-  text-align: right;
-  white-space: nowrap;
-}
-.time-track {
-  position: relative;
-  height: 10px;
-  border-radius: 3px;
-  background: var(--bg);
-}
-.time-track span {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: 3px;
-}
-.time-track b {
-  position: absolute;
-  inset-block: -3px;
-  width: 2px;
-  background: var(--bright);
-}
-.training-context .volume-summary {
-  margin-bottom: 10px;
-}
-.change-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: 20px var(--gap);
-}
-.change-list p {
-  margin-top: 4px;
-}
-.change-list .link {
-  margin-top: 10px;
-}
-.sport-status {
-  display: grid;
-  grid-template-columns: 138px minmax(0, 1fr) minmax(170px, auto) 16px;
-  align-items: center;
-  gap: 12px;
-  font-size: 13px;
-  padding: 13px 0;
-}
-.sport-status + .sport-status {
-  border-top: 1px solid var(--line);
-}
-.sport-status > svg {
-  color: #94a3b8;
-}
-.sport-status > .sport-result {
-  text-align: right;
-}
-.sport-status .progress-change {
-  justify-content: end;
-}
-.sport-status > div small {
-  display: block;
-}
-.goal-note {
-  color: var(--muted);
-  font-size: 13px;
-}
-.goal-progress {
-  display: grid;
-  grid-template-columns: minmax(150px, 210px) minmax(0, 1fr);
-  gap: 6px 28px;
-  padding: 16px 0;
-}
-.goal-progress + .goal-progress {
-  border-top: 1px solid var(--line);
-}
-.goal-progress h3 {
-  font-size: 14px;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-.goal-progress h3 + h3 {
-  margin-top: 8px;
-}
-.goal-progress > div {
-  min-width: 0;
-  font-size: 13px;
-}
-.goal-progress > div > .sport-status:first-child {
-  padding-top: 0;
-}
-.goal-progress > div > .sport-status:last-child {
-  padding-bottom: 0;
-}
-.goal-recovery {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) 16px;
-  align-items: center;
-  gap: 12px;
-}
-.goal-recovery > svg {
-  color: #94a3b8;
-}
-.goal-recovery :is(b, small) {
-  display: block;
-}
-* + .goal-recovery {
-  border-top: 1px solid var(--line);
-  margin-top: 12px;
-  padding-top: 12px;
-}
 .overview-more {
   margin: 0;
   border-top: 1px solid var(--line);
@@ -223,59 +136,19 @@
   box-shadow: none;
   padding: 0;
 }
-@media (max-width: 960px) {
-  .status-grid {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 700px) {
+  .status-board h2 {
+    font-size: 17px;
   }
-}
-@media (max-width: 760px) {
-  .goal-progress {
-    grid-template-columns: minmax(0, 1fr);
+  .status-row {
+    grid-template-columns: minmax(0, 1fr) auto 16px;
+    gap: 8px 12px;
   }
-}
-@media (max-width: 600px) {
-  .goal-recovery {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+  .status-row > div {
+    grid-column: 1/-1;
+    grid-row: 2;
   }
-  .goal-recovery > svg {
-    display: none;
-  }
-  .overview .progress-focus {
-    padding: 14px;
-  }
-  .overview .progress-focus h2 {
-    font-size: 15px;
-  }
-  .today-readings {
-    gap: 8px;
-  }
-  .today-readings svg {
-    display: none;
-  }
-  .sport-time {
-    grid-template-columns: 74px minmax(0, 1fr) 56px 66px;
-    gap: 8px;
-  }
-  .symptom-row {
-    grid-template-columns: minmax(0, 1fr) 84px 52px;
-    gap: 8px;
-  }
-  .sport-status {
-    grid-template-columns: minmax(0, 1fr) 16px;
-    gap: 6px 12px;
-  }
-  .sport-status > div {
-    grid-column: 1/3;
-  }
-  .sport-status > svg {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .sport-status > .sport-result {
-    text-align: left;
-  }
-  .sport-status .progress-change {
-    justify-content: start;
+  .status-symptom {
+    grid-template-columns: minmax(0, 1fr) 112px;
   }
 }

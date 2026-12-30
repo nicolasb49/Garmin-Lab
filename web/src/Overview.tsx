@@ -3,7 +3,7 @@ import {
   Activity,
   ArrowRight,
   CalendarCheck,
-  ChartNoAxesCombined,
+  ChevronRight,
   Dumbbell,
   HeartPulse,
   Moon,
@@ -11,7 +11,6 @@ import {
 import {
   type View,
   type Status,
-  color,
   dateText,
   duration,
   label,
@@ -20,13 +19,13 @@ import {
   sum,
   today,
 } from "./model";
-import { Blank } from "./components";
+import { Sport } from "./components";
 import { DailyEditor } from "./RecoveryForms";
 import { Spark, TrainingVolume } from "./ProgressCharts";
 import {
-  ChangeLabel,
   ComparisonNote,
   description,
+  formatValue,
   matchingDays,
   ProgressData,
   ProgressRange,
@@ -34,14 +33,21 @@ import {
 } from "./ProgressUI";
 import {
   type OverviewData,
-  footballSummary,
-  leadEvidence,
-  symptomSummary,
-  trainingSummary,
+  type RecoveryRow,
+  type SportRow,
+  type StatusRow,
+  type SymptomRow,
+  headline,
+  quiet,
+  quietText,
+  ratingLabel,
+  symptomTrend,
+  verdict,
 } from "./overviewData";
 import { type Progress, type RangeProps, weeklyReadings } from "./progress";
-import { Priorities } from "./Priorities";
+import { ReturnLine } from "./ReturnToSport";
 import { awaitingSets } from "./strength";
+import { metres } from "./swimData";
 import { useLocalData } from "./useRecovery";
 import { WeeklyOverview } from "./WeeklySummary";
 import "./overview.css";
@@ -54,223 +60,188 @@ const readings = [
 type ReadingKey = (typeof readings)[number][0];
 const reading = (key: ReadingKey, unit: string, v?: number | null) =>
   key === "sleep" ? duration(v) : num(v, unit, 1);
-const when = (day: string) => (day === today() ? "Today" : dateText(day));
-const signed = (seconds: number) =>
-  Math.abs(seconds) < 60
-    ? "Same"
-    : (seconds > 0 ? "+" : "−") + duration(Math.abs(seconds));
+const when = (day: string) => (day === today() ? "today" : dateText(day));
 
-function Focus({ data }: { data: OverviewData }) {
-  const focus = data.priorities[0];
-  const lead = leadEvidence(data.progress);
-  let context: ReactNode;
-  if (lead?.kind === "symptoms")
-    context = symptomSummary(data.recovery.symptoms);
-  else if (lead?.kind === "football") context = footballSummary(lead);
-  else if (lead?.kind === "sport" && lead.highlight?.delta != null) {
-    const b = lead.highlight;
-    context = (
+function SportDetail({ row }: { row: SportRow }) {
+  const { sport, sessions, last, highlight: b, longest, target } = row;
+  if (sport === "football")
+    return (
       <>
-        {label(lead.sport)} · {description(b, lead.sport)} ·{" "}
-        <ChangeLabel item={b} /> {matchingDays(b)}
+        {sessions} {sessions === 1 ? "session" : "sessions"} in the last 12
+        weeks
+        {last && <small>Last on {dateText(last)}</small>}
       </>
     );
-  }
+  // The return has its own benchmark. A second one without a change adds nothing.
+  if (row.status === "returning" && row.return)
+    return <ReturnLine item={row.return} />;
   return (
-    <section className="progress-focus" aria-label="Current focus">
-      <ChartNoAxesCombined size={21} />
-      <div>
-        {focus && (
-          <a className="season-goal" href="#settings">
-            Season focus · {focus.goal}
-          </a>
-        )}
-        <h2>{trainingSummary(data.training)}</h2>
-        {context && <p>{context}</p>}
-      </div>
-    </section>
-  );
-}
-
-function RecoveryToday({ data }: { data: OverviewData["recovery"] }) {
-  const { checkIn, symptoms } = data;
-  const shown = symptoms.slice(0, 4);
-  return (
-    <section className="panel">
-      <div className="section-title">
-        <h2>Latest recovery</h2>
-        <a className="link" href="#recovery">
-          View trends <ArrowRight />
-        </a>
-      </div>
-      <div className="today-readings">
-        {readings.map(([key, name, Icon, ink, unit]) => {
-          const r = data.readings[key];
-          return (
-            <div key={key}>
-              <span>
-                <Icon color={ink} size={16} />
-                {name}
-              </span>
-              <strong>{reading(key, unit, r?.value)}</strong>
-              <small>{r ? when(r.day) : "Not recorded"}</small>
-              {r?.usual != null && (
-                <small>{reading(key, unit, r.usual)} avg, prior 14 days</small>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      <div className="symptom-status">
-        {shown.length ? (
-          <>
-            <small>Symptoms out of 10 · last 14 days</small>
-            {shown.map((s) => (
-              <div className="symptom-row" key={s.key}>
-                <span>{s.name}</span>
-                <div
-                  className="symptom-days"
-                  role="img"
-                  aria-label={s.history
-                    .filter((d) => d.level != null)
-                    .map((d) => dateText(d.day) + " " + d.level)
-                    .join(", ")}
-                >
-                  {s.history.map((d) => (
-                    <i
-                      key={d.day}
-                      title={
-                        dateText(d.day) +
-                        " · " +
-                        (d.level == null ? "Not rated" : d.level + "/10")
-                      }
-                      className={
-                        d.level == null ? "unrated" : d.level ? "" : "zero"
-                      }
-                      style={
-                        d.level ? { height: d.level * 10 + "%" } : undefined
-                      }
-                    />
-                  ))}
-                </div>
-                <span>
-                  {s.level}/10
-                  {s.day !== today() && <small>{dateText(s.day)}</small>}
-                </span>
-              </div>
-            ))}
-            {symptoms.length > shown.length && (
-              <a className="link" href="#recovery">
-                {symptoms.length - shown.length} more
-              </a>
-            )}
-          </>
-        ) : (
-          <small>No symptom ratings in the last 14 days</small>
-        )}
-        <small>
-          {checkIn.latest
-            ? "Last check-in " +
-              when(checkIn.latest).toLowerCase() +
-              (checkIn.streak > 1 ? ` · ${checkIn.streak} days in a row` : "")
-            : "No check-ins yet"}
-        </small>
-      </div>
-    </section>
-  );
-}
-
-function TrainingContext({ data }: { data: OverviewData["training"] }) {
-  const { previous, current, change } = data;
-  const rows = data.sports.filter((s) => s.current || s.previous);
-  const max = Math.max(
-    1,
-    ...rows.flatMap((s) => [s.current ?? 0, s.previous ?? 0]),
-  );
-  return (
-    <section className="panel training-context">
-      <div className="section-title">
-        <h2>Training · last 14 days</h2>
-        <a
-          className="link"
-          href={`#timeline?previous=${previous.from}&from=${current.from}&end=${current.to}`}
-        >
-          Explore timeline <ArrowRight />
-        </a>
-      </div>
-      <div className="volume-summary">
-        <strong>{duration(current.time)}</strong>
-        <span>
-          {change.delta == null
-            ? "Incomplete records · changes hidden"
-            : signed(change.delta) +
-              " vs " +
-              duration(previous.time) +
-              " before"}
-        </span>
-      </div>
-      {rows.length ? (
+    <>
+      {b ? (
         <>
-          {rows.map((s) => (
-            <div className="sport-time" key={s.sport}>
-              <span>{label(s.sport)}</span>
-              <div className="time-track" aria-hidden="true">
-                <span
-                  style={{
-                    width: (100 * (s.current ?? 0)) / max + "%",
-                    background: color(s.sport),
-                  }}
-                />
-                {s.previous != null && (
-                  <b
-                    style={{
-                      left: `calc(${(100 * s.previous) / max}% - 1px)`,
-                    }}
-                  />
-                )}
-              </div>
-              <span>{s.current === 0 ? "0m" : duration(s.current)}</span>
-              <span>{s.delta == null ? "—" : signed(s.delta)}</span>
-            </div>
-          ))}
+          {description(b, sport)}
+          {b.delta != null && (
+            <b>
+              {" "}
+              {formatValue(b.previous, b.unit, true)} →{" "}
+              {formatValue(b.current, b.unit)}
+            </b>
+          )}
           <small>
-            Bars show {dateText(current.from)} – {dateText(current.to)}. Lines
-            mark the 14 days before.
+            {sport !== "strength" && b.condition + " · "}
+            {matchingDays(b)}
+            {b.delta == null && `, needs ${b.window} each`}
           </small>
         </>
+      ) : row.exercise ? (
+        row.exercise + " · no matching sets in the last 12 weeks"
       ) : (
-        <Blank>No timed sessions in the last 28 days.</Blank>
+        "No comparable efforts yet"
       )}
-    </section>
+      {target != null && (
+        <small>
+          {longest
+            ? `Longest continuous freestyle ${metres(longest.value)} of ${metres(target)} · ${dateText(longest.day)}`
+            : `No continuous freestyle set toward ${metres(target)} yet`}
+        </small>
+      )}
+      {row.return && <ReturnLine item={row.return} />}
+    </>
   );
 }
 
-function Changes({ events }: { events: OverviewData["changes"] }) {
-  if (!events.length) return null;
+function RecoveryDetail({ row }: { row: RecoveryRow }) {
   return (
-    <section className="panel">
-      <div className="section-title">
-        <h2>What changed</h2>
-        <a className="link" href="#timeline">
-          All changes <ArrowRight />
-        </a>
-      </div>
-      <div className="change-list">
-        {events.map((e) => (
-          <article key={e.link + e.title}>
+    <div className="status-readings">
+      {readings.map(([key, name, Icon, ink, unit]) => {
+        const r = row.readings[key];
+        return (
+          <span key={key}>
             <small>
-              {dateText(e.day)} – {dateText(e.end)}
+              <Icon color={ink} size={14} /> {name}
             </small>
-            <h3>{e.title}</h3>
-            {e.text.split(/(?<=\.) /).map((line) => (
-              <p key={line}>{line}</p>
-            ))}
-            <a className="link" href={e.link}>
-              Explore comparison <ArrowRight />
-            </a>
-          </article>
+            <b className={r.status}>{reading(key, unit, r.recent)}</b>
+            <small>
+              {r.usual == null
+                ? "Too few nights"
+                : "usually " + reading(key, unit, r.usual)}
+            </small>
+            {r.day && (
+              <small>
+                {when(r.day)} {reading(key, unit, r.value)}
+              </small>
+            )}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function SymptomDetail({ row }: { row: SymptomRow }) {
+  return (
+    <div className="status-symptom">
+      <span>
+        <b>{ratingLabel(row.level)}</b> {when(row.day)}
+        <small>{symptomTrend(row)}</small>
+      </span>
+      <div
+        className="symptom-days"
+        role="img"
+        aria-label={
+          "Last 14 days: " +
+          row.history
+            .filter((d) => d.level != null)
+            .map((d) => dateText(d.day) + " " + d.level)
+            .join(", ")
+        }
+      >
+        {row.history.map((d) => (
+          <i
+            key={d.day}
+            title={dateText(d.day) + " · " + ratingLabel(d.level)}
+            className={d.level == null ? "unrated" : d.level ? "" : "zero"}
+            style={d.level ? { height: d.level * 10 + "%" } : undefined}
+          />
         ))}
       </div>
+    </div>
+  );
+}
+
+function parts(row: StatusRow): [link: string, name: ReactNode, ReactNode] {
+  if (row.kind === "recovery")
+    return ["#recovery", "Recovery", <RecoveryDetail row={row} />];
+  if (row.kind === "symptom")
+    return [
+      "#insights?complaint=" + row.key,
+      row.name,
+      <SymptomDetail row={row} />,
+    ];
+  if (row.kind === "symptoms")
+    return ["#check-in", "Symptoms", "No rating in the last seven days"];
+  return [
+    row.sport === "football" ? "#activities" : "#" + row.sport,
+    <>
+      <Sport sport={row.sport} />
+      {label(row.sport)}
+    </>,
+    <SportDetail row={row} />,
+  ];
+}
+
+function StatusBoard({ data }: { data: OverviewData }) {
+  const { title, gaps } = headline(data.rows);
+  const rest = data.rows.filter(quiet);
+  return (
+    <section className="panel status-board" aria-label="Current status">
+      {data.focus && (
+        <a className="season-goal" href="#settings">
+          Season focus · {data.focus}
+        </a>
+      )}
+      <h2>{title}</h2>
+      {gaps && <p>{gaps}</p>}
+      <div className="status-rows">
+        {data.rows
+          .filter((row) => !quiet(row))
+          .map((row) => {
+            const [link, name, detail] = parts(row);
+            return (
+              <a className="status-row" href={link} key={link}>
+                <span className="status-name">{name}</span>
+                <span className={"status-verdict " + row.status}>
+                  {verdict(row)}
+                </span>
+                <div>{detail}</div>
+                <ChevronRight size={16} />
+              </a>
+            );
+          })}
+      </div>
+      {rest.length > 0 && (
+        <p>Also tracked · {rest.map(quietText).join(" · ")}</p>
+      )}
+      <details>
+        <summary>How verdicts work</summary>
+        <p>
+          Sports compare matched efforts from the last six weeks with the six
+          before. A verdict needs at least three matching days in each, or five
+          for swimming. The median must move by 3% or more and leave the middle
+          half of the earlier days. Effort, equipment and conditions can still
+          explain a difference.
+        </p>
+        <p>
+          Recovery compares seven nights with the 28 before. A measure stands
+          out once its average shifts by your usual night-to-night variation in
+          the less favourable direction. Two of them ask for a look.
+        </p>
+        <p>
+          Symptoms combine level and direction. Ratings of 3 or more, or a rise
+          of at least one point over three days, always ask for a look. These
+          rules are practical cutoffs, not medical ones.
+        </p>
+      </details>
     </section>
   );
 }
@@ -358,7 +329,7 @@ export default function Overview({
     [activities, days, revision],
   );
   const { data, error } = useLocalData<OverviewData>("overview", version);
-  const done = data?.recovery.checkIn.today;
+  const done = data?.checkedIn;
   const pending = awaitingSets(activities, today());
   const week = activities.filter(
     (a) => a.start.slice(0, 10) >= monday(today()),
@@ -414,20 +385,7 @@ export default function Overview({
           Reading your latest training…
         </p>
       ) : (
-        <>
-          <Focus data={data} />
-          <div className="status-grid">
-            <RecoveryToday data={data.recovery} />
-            <TrainingContext data={data.training} />
-          </div>
-          <Changes events={data.changes} />
-          <Priorities
-            progress={data.progress}
-            version={version}
-            activities={activities}
-            open={view.open}
-          />
-        </>
+        <StatusBoard data={data} />
       )}
       <More
         name="Weekly overview"
@@ -437,12 +395,7 @@ export default function Overview({
             : "No sessions yet this week"
         }
       >
-        <WeeklyOverview
-          version={version}
-          activities={activities}
-          days={days}
-          profile={profile}
-        />
+        <WeeklyOverview activities={activities} days={days} profile={profile} />
       </More>
       <More name="Volume and recovery history" hint={rangeLabel(weeks)}>
         <div className="progress-workspace">

@@ -88,8 +88,6 @@
 .complaint-pages {
   margin: 8px 0 0;
 }
-.other-complaints,
-.weekly-summary > .complaint-history,
 .review-detail + .complaint-history,
 .physio-sheet > .complaint-history {
   margin-block: 16px;

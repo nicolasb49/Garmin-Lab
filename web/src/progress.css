@@ -40,41 +40,6 @@
   width: fit-content;
   margin: 0 0 22px;
 }
-.progress-focus {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 14px;
-  line-height: 1.55;
-  padding: 14px 18px;
-  border-radius: 12px;
-  background: #ebf3ff;
-  color: #32527c;
-}
-.progress-focus svg {
-  color: var(--accent);
-  flex-shrink: 0;
-  display: inline;
-  vertical-align: middle;
-}
-.progress-focus a svg {
-  margin-left: 5px;
-}
-.progress-focus strong {
-  color: #143762;
-}
-.progress-focus .season-goal {
-  display: block;
-  width: fit-content;
-  max-width: 100%;
-  margin-bottom: 3px;
-  color: #265797;
-  font-size: 13px;
-  font-weight: 600;
-}
-.progress-focus .season-goal:hover {
-  text-decoration: underline;
-}
 .progress-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(330px, 1fr);
@@ -344,15 +309,6 @@
     padding: 8px 2px;
     font-size: 11px;
     flex: auto;
-  }
-  .progress-focus {
-    align-items: start;
-    font-size: 13px;
-    padding: 12px;
-    gap: 8px;
-  }
-  .progress-focus > svg {
-    width: 18px;
   }
   .progress-heading .actions:has(:only-child) {
     width: auto;

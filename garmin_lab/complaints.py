@@ -59,8 +59,6 @@ SPORTS = {
 
 def choices(conn, start, end, german):
     """Rank by the last fortnight's peak, then by the latest rated date."""
-    # For one exposure date, both qualifying ratings can be outside the range.
-    margin = DAY if start == end and not german and end < date.today() else 0 * DAY
     rows = conn.execute(
         """SELECT o.region, o.symptom, r.name AS area, s.name AS symptom_name,
                   max(CASE WHEN o.day>=? THEN o.level END) AS recent
@@ -69,15 +67,8 @@ def choices(conn, start, end, german):
            JOIN recovery_labels s ON s.id=o.symptom
            WHERE o.day BETWEEN ? AND ?
            GROUP BY o.region,o.symptom
-           HAVING max(o.day BETWEEN ? AND ?) OR count(*) = 2
            ORDER BY recent DESC, max(o.day) DESC, o.region, o.symptom""",
-        (
-            str(end - 13 * DAY),
-            str(start - margin),
-            str(end + margin),
-            str(start),
-            str(end),
-        ),
+        (str(end - 13 * DAY), str(start), str(end)),
     )
     labels = LABELS if german else {}
     return {

@@ -1,57 +1,124 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  footballSummary,
-  leadEvidence,
-  ratedDays,
+  complaint,
+  headline,
+  quiet,
+  quietText,
   ratingLabel,
-  symptomSummary,
-  trainingSummary,
+  symptomTrend,
+  verdict,
 } from "../src/overviewData.ts";
 
-const block = (time, sessions = 3) => ({ time, sessions });
-const training = (previous, current, drivers = []) => ({
-  previous: block(previous),
-  current: block(current),
-  change: {
-    previous,
-    current,
-    delta: previous == null || current == null ? null : current - previous,
-  },
-  drivers,
+const sport = (sport, status, more = {}) => ({
+  kind: "sport",
+  sport,
+  status,
+  ...more,
+});
+const symptom = (name, status, more = {}) => ({
+  kind: "symptom",
+  name,
+  status,
+  ...more,
+});
+const recovery = (status, ...outside) => ({
+  kind: "recovery",
+  status,
+  readings: Object.fromEntries(
+    ["sleep", "hrv", "resting"].map((k) => [
+      k,
+      { status: outside.includes(k) ? "outside" : "usual" },
+    ]),
+  ),
 });
 
-test("name the size of a training change and the sports behind it", () => {
+test("lead with progress, then name every exception and gap", () => {
+  assert.deepEqual(
+    headline([
+      symptom("Lower back · Pain", "watch"),
+      symptom("Left calf · Pain", "better"),
+      symptom("Right calf · Pain", "clear"),
+      recovery("usual"),
+      sport("strength", "open"),
+      sport("swimming", "improving"),
+      sport("cycling", "paused"),
+      sport("running", "returning"),
+    ]),
+    {
+      title:
+        "Swimming is improving, left calf pain is easing and recovery is in its usual range. Keep an eye on lower back pain.",
+      gaps: "No verdict yet for strength and running.",
+    },
+  );
+});
+
+test("one shifted measure is an exception and rules out the usual range", () => {
   assert.equal(
-    trainingSummary(training(32700, 50520, ["swimming", "strength"])),
-    "14h 02m of training in the last 14 days, 4h 57m more than in the 14 before. Swimming and strength account for most of the change.",
+    headline([recovery("changed", "sleep")]).title,
+    "Keep an eye on shorter sleep.",
   );
-  assert.match(
-    trainingSummary(training(7200, 3600, ["running"])),
-    /1h 00m less .* Running accounts for most/,
+  assert.equal(
+    headline([
+      recovery("watch", "hrv", "resting"),
+      sport("running", "lower", { highlight: { unit: "pace" } }),
+      sport("strength", "lower", { highlight: { unit: "kg" } }),
+    ]).title,
+    "Keep an eye on lower HRV, a higher resting HR, slower running and lower values in strength.",
   );
-  assert.match(trainingSummary(training(3600, 3620)), /the same as/);
 });
 
-test("missing measurements never become a change or a rest period", () => {
-  assert.match(trainingSummary(training(null, 3600)), /cannot be compared/);
-  const empty = { ...training(null, null), drivers: [] };
-  empty.previous = empty.current = block(null, 0);
-  assert.match(trainingSummary(empty), /No training recorded/);
-  assert.match(trainingSummary(training(0, 0)), /No training recorded/);
-});
-
-test("an unrated date is not a symptom-free date", () => {
-  const history = [
-    { day: "2026-01-01", level: null },
-    { day: "2026-01-02", level: 0 },
-    { day: "2026-01-03", level: 2 },
+test("missing data never reads as fine", () => {
+  const rows = [
+    { kind: "symptoms", status: "none" },
+    recovery("open"),
+    sport("swimming", "none"),
   ];
-  const other = [{ day: "2026-01-02", level: 4 }];
-  const symptoms = [{ history }, { history: other }];
-  assert.equal(ratedDays(symptoms), 2);
-  assert.match(symptomSummary(symptoms), /2 of the last 14 days/);
-  assert.equal(symptomSummary([]), "No symptom ratings in the last 14 days.");
+  assert.deepEqual(headline(rows), {
+    title: "Not enough recent data for a verdict yet.",
+    gaps: "No verdict yet for symptoms and recovery.",
+  });
+  assert.equal(verdict(rows[0]), "Not rated");
+  assert.deepEqual(rows.map(quiet), [false, false, true]);
+  assert.equal(
+    headline([sport("swimming", "steady"), sport("running", "steady")]).title,
+    "Swimming and running are steady.",
+  );
+});
+
+test("verdicts name the direction of the measure", () => {
+  const lower = (unit) =>
+    verdict(sport("running", "lower", { highlight: { unit } }));
+  assert.equal(lower("pace"), "Slower");
+  assert.equal(lower("watts"), "Lower");
+  assert.equal(verdict(symptom("Knee · Pain", "watch")), "Keep an eye on");
+});
+
+test("complaint names read inside a sentence and keep abbreviations", () => {
+  assert.equal(complaint("Lower back · Pain"), "lower back pain");
+  assert.equal(complaint("ISG · Tightness"), "ISG tightness");
+});
+
+test("a trend needs ratings on both sides", () => {
+  assert.equal(symptomTrend({ change: null }), "Too few ratings for a trend");
+  assert.equal(symptomTrend({ change: 0.5 }), "Similar to the week before");
+  assert.equal(symptomTrend({ change: 1 }), "Higher than the week before");
+  assert.equal(symptomTrend({ change: -2 }), "Lower than the week before");
+});
+
+test("quiet rows keep their last recorded value", () => {
+  assert.equal(
+    quietText(sport("cycling", "paused", { last: "2026-01-02" })),
+    "Cycling, last on 2 Jan 2026",
+  );
+  assert.equal(
+    quietText(sport("cycling", "none", { last: null })),
+    "Cycling, no sessions recorded",
+  );
+  assert.equal(
+    quietText(symptom("Right calf · Pain", "clear", { level: 0 })),
+    "Right calf · Pain 0/10",
+  );
 });
 
 test("a missing rating is never shown as symptom-free", () => {
@@ -59,38 +126,4 @@ test("a missing rating is never shown as symptom-free", () => {
   assert.equal(ratingLabel(null), "Not rated");
   assert.equal(ratingLabel(null, true), "Not yet");
   assert.equal(ratingLabel(3, true), "3/10");
-});
-
-test("football reports participation and says when there is none", () => {
-  assert.equal(
-    footballSummary({ sessions: 0, last: null }),
-    "No football sessions recorded.",
-  );
-  assert.match(
-    footballSummary({ sessions: 0, last: "2026-01-02" }),
-    /^No football sessions in the last 12 weeks · last on 2 Jan 2026$/,
-  );
-  assert.match(
-    footballSummary({ sessions: 1, last: "2026-01-02" }),
-    /^1 football session in/,
-  );
-});
-
-test("the focus uses the top priority and skips a sport without a comparison", () => {
-  const sport = (sport, delta) => ({
-    kind: "sport",
-    sport,
-    highlight: delta === undefined ? null : { delta },
-  });
-  const progress = (...evidence) => [{ goals: ["A"], evidence }];
-  assert.equal(
-    leadEvidence(progress(sport("cycling"), sport("running", 0))).sport,
-    "running",
-  );
-  assert.equal(leadEvidence(progress(sport("cycling"))).sport, "cycling");
-  assert.equal(
-    leadEvidence([{ goals: [], evidence: [sport("running", 1)] }]),
-    undefined,
-  );
-  assert.equal(leadEvidence([]), undefined);
 });

@@ -1,106 +1,73 @@
-"""One snapshot of completed comparisons and the latest local readings."""
+"""One status row per priority. Each verdict follows a fixed rule on recorded values."""
 
 from datetime import date
-from statistics import mean
+from statistics import mean, median, stdev
 
 from . import moments, priorities
 from .comparison import selected_sessions
-from .metrics import rows_for
 from .moments import DAY
 from .progress import highlight, period_progress
-from .review import (
-    DEFAULT_WEEKS,
-    RECOVERY,
-    SPORTS,
-    compare_periods,
-    last_completed_day,
-    periods,
-)
+from .review import DEFAULT_WEEKS, SPORTS, last_completed_day, periods
 from .swimming import freestyle_sets
+from .trends import representative
+
+# Display rules without clinical calibration.
+CHANGE = 3  # percent between matched medians
+PAUSE = 28  # days without a session
+NOTABLE = 3  # symptom rating out of 10
+# The direction that deserves a look, per nightly measure.
+ADVERSE = {"sleep": -1, "hrv": -1, "resting": 1}
 
 
-def drivers(sports, delta):
-    """Cover at least two thirds of the same-sign changes, before offsets."""
-    if not delta:
-        return []
-    aligned = [s for s in sports if s["delta"] is not None and s["delta"] * delta > 0]
-    total = sum(abs(s["delta"]) for s in aligned)
-    covered = 0
-    result = []
-    for row in aligned:
-        result.append(row["sport"])
-        covered += abs(row["delta"])
-        if covered >= 2 * total / 3:
-            break
-    return result
-
-
-def training(block):
-    changes = block["changes"]
-    sports = [
-        {
-            "sport": sport,
-            **{k: changes[sport][k] for k in ("previous", "current", "delta")},
-        }
-        for sport in (*SPORTS, "other")
-        if sport in changes
+def window(values, today, n, before):
+    """The last n dates and the ones before them. Today counts once it is recorded."""
+    end = today if values.get(str(today)) is not None else last_completed_day(today)
+    dates = [str(end - i * DAY) for i in range(n + before)]
+    return [
+        [values[d] for d in part if values.get(d) is not None]
+        for part in (dates[:n], dates[n:])
     ]
-    sports.sort(key=lambda s: (s["delta"] is None, -abs(s["delta"] or 0)))
-    fields = (
-        "from",
-        "to",
-        "observed",
-        "untimed",
-        "time",
-        "trainingDays",
-        "sessions",
-        "sports",
-    )
-    return {
-        "previous": {k: block["previous"][k] for k in fields},
-        "current": {k: block["current"][k] for k in fields},
-        "change": changes["time"],
-        "sports": sports,
-        "drivers": drivers(sports, changes["time"]["delta"]),
-    }
 
 
-def reading(days, key, today):
+def nightly(days, key, today):
+    """Seven nights against the 28 before, scaled by this athlete's own spread."""
     values = {
         d["day"]: d[key]
         for d in days
         if d["day"] <= str(today) and d.get(key) is not None
     }
-    if not values:
-        return None
-    day = max(values)
-    first = str(date.fromisoformat(day) - 14 * DAY)
-    prior = [v for d, v in values.items() if first <= d < day]
-    return {
+    recent, usual = window(values, today, 7, 28)
+    day = max(values, default=None)
+    result = {
         "day": day,
-        "value": values[day],
-        "usual": mean(prior) if len(prior) >= 7 else None,
-        "usualDays": len(prior),
+        "value": values.get(day),
+        "recent": mean(recent) if recent else None,
+        "usual": None,
+        "status": "open",
     }
+    if len(recent) >= 5 and len(usual) >= 21:
+        shift = (mean(recent) - mean(usual)) * ADVERSE[key]
+        spread = stdev(usual)
+        result.update(
+            usual=mean(usual),
+            status="outside" if spread and shift >= spread else "usual",
+        )
+    return result
 
 
-def check_in(conn, today):
-    rows = conn.execute(
-        "SELECT day FROM check_ins WHERE day<=? ORDER BY day DESC", (str(today),)
-    )
-    latest = next(rows, (None,))[0]
-    streak = 0
-    if latest and latest >= str(last_completed_day(today)):
-        end = date.fromisoformat(latest)
-        streak = 1
-        for (day,) in rows:
-            if day != str(end - streak * DAY):
-                break
-            streak += 1
-    return {"today": latest == str(today), "latest": latest, "streak": streak}
+def recovery(days, today):
+    readings = {key: nightly(days, key, today) for key in ADVERSE}
+    states = [r["status"] for r in readings.values()]
+    outside = states.count("outside")
+    if outside:
+        status = "watch" if outside > 1 else "changed"
+    else:
+        status = "open" if "open" in states else "usual"
+    return {"kind": "recovery", "status": status, "readings": readings}
 
 
 def symptoms(conn, today):
+    """Complaints rated in the last seven days. Level and direction both count."""
     dates = [str(today - i * DAY) for i in range(13, -1, -1)]
     ratings = {}
     for r in conn.execute(
@@ -112,63 +79,60 @@ def symptoms(conn, today):
            ORDER BY o.day DESC,o.level DESC,o.region,o.symptom""",
         (dates[0], dates[-1]),
     ):
-        key = f"symptom-{r['region']}-{r['symptom']}"
+        key = f"{r['region']}-{r['symptom']}"
         ratings.setdefault((key, r["name"]), {})[r["day"]] = r["level"]
     result = []
     for (key, name), levels in ratings.items():
         latest = next(iter(levels))
+        if latest < dates[-7]:
+            continue
+        recent, before = window(levels, today, 3, 7)
+        level = median(recent) if len(recent) >= 2 else None
+        change = (
+            level - median(before) if level is not None and len(before) >= 5 else None
+        )
+        if levels[latest] >= NOTABLE or (level or 0) >= NOTABLE or (change or 0) >= 1:
+            status = "watch"
+        elif level is None:
+            status = "open"
+        elif change is not None and change <= -1:
+            status = "better"
+        else:
+            status = "low" if any(recent) else "clear"
         result.append(
             {
+                "kind": "symptom",
+                "status": status,
                 "key": key,
                 "name": name,
                 "day": latest,
                 "level": levels[latest],
+                "change": change,
                 "history": [{"day": day, "level": levels.get(day)} for day in dates],
             }
         )
     return result
 
 
-def rank(goals, topic):
-    for i, goal in enumerate(goals):
-        area = goal["area"]
-        if topic in priorities.COMBINED.get(area, (area,)):
-            return i
-    return len(goals)
+def performance(group):
+    """A change must exceed 3% and leave the middle half of the earlier days."""
+    if not group or group["delta"] is None:
+        return "open"
+    low, high = group["earlierRange"]
+    if abs(group["percent"] or 0) < CHANGE or low <= group["current"] <= high:
+        return "steady"
+    lower_is_better = group["unit"] in ("pace", "swim")
+    return "improving" if (group["delta"] < 0) == lower_is_better else "lower"
 
 
-def changes(events, goals, end):
-    """Recent events the rest of the page cannot show, a return to a sport first."""
-
-    def returned(event):
-        return event["title"].startswith("Return")
-
-    def order(event):
-        topic = event["sport"] or (
-            "recovery" if event["metric"] in RECOVERY else "general"
-        )
-        return (
-            returned(event),
-            -rank(goals, topic),
-            event["matchedDays"],
-            event["end"],
-        )
-
-    # Training already covers total time and sport shares. The sport highlights
-    # cover matched efforts, where a second window would show conflicting medians.
-    eligible = [
-        e
-        for e in events
-        if e["end"] > str(end - 28 * DAY)
-        and (returned(e) or e["metric"] not in ("time", "performance"))
-    ]
-    fields = ("title", "text", "day", "end", "link", "sport")
-    return [
-        {k: e[k] for k in fields} for e in sorted(eligible, key=order, reverse=True)[:2]
-    ]
+def paused(last, today):
+    return last < str(today - (PAUSE - 1) * DAY)
 
 
-def sport_evidence(conn, today, summary, returns):
+def sport_rows(conn, days, today):
+    end = last_completed_day(today)
+    first, split = periods(end, DEFAULT_WEEKS)
+    summary = period_progress(conn, days, first, split, end, SPORTS)
     counts = {
         sport: (sessions, last)
         for sport, sessions, last in conn.execute(
@@ -176,88 +140,78 @@ def sport_evidence(conn, today, summary, returns):
                            THEN 'football' ELSE sport END AS area,
                       count(*) FILTER (WHERE start>=? AND start<?), substr(max(start),1,10)
                FROM training_sessions WHERE start<? GROUP BY area""",
-            (summary["previous"]["from"], str(today), str(today + DAY)),
+            (str(first), str(today), str(today + DAY)),
         )
     }
     measures = priorities.measures(conn)
-    sessions, last = counts.get("football", (0, None))
-    result = {"football": {"kind": "football", "sessions": sessions, "last": last}}
-    for sport in SPORTS:
+    rows = {}
+    for sport in (*SPORTS, "football"):
         sessions, last = counts.get(sport, (0, None))
-        item = {
-            "kind": "sport",
-            "sport": sport,
-            "sessions": sessions,
-            "last": last,
-            "highlight": summary["highlights"][sport],
-            "return": returns.get(sport),
-        }
-        if sport == "strength":
-            item["exercise"] = exercise = measures["strengthExercise"]
-            if exercise:
-                item["highlight"] = highlight(
-                    g
-                    for g in summary["sports"][sport]
-                    if g["metric"] == "load" and g["event"] == exercise
+        item = {"kind": "sport", "sport": sport, "sessions": sessions, "last": last}
+        rows[sport] = item
+        if sport == "football":
+            # Participation only. No recorded measure describes football performance.
+            item["status"] = "active"
+        else:
+            groups = summary["sports"][sport]
+            if sport == "strength":
+                item["exercise"] = exercise = measures["strengthExercise"]
+                if exercise:
+                    groups = [
+                        g
+                        for g in groups
+                        if g["metric"] == "load" and g["event"] == exercise
+                    ]
+            if sport == "swimming":
+                item["target"] = measures["swimDistance"]
+                item["longest"] = max(
+                    (
+                        {
+                            "id": s["id"],
+                            "day": s["start"][:10],
+                            "value": lap["distance"],
+                        }
+                        for s in selected_sessions(conn, sport, date.min, today)
+                        for _, lap in freestyle_sets(s)
+                    ),
+                    key=lambda p: p["value"],
+                    default=None,
                 )
-        if sport == "swimming":
-            item["target"] = measures["swimDistance"]
-            item["longest"] = max(
-                (
-                    {"id": s["id"], "day": s["start"][:10], "value": lap["distance"]}
-                    for s in selected_sessions(conn, sport, date.min, today)
-                    for _, lap in freestyle_sets(s)
-                ),
-                key=lambda p: p["value"],
-                default=None,
+            returned = moments.sport_return(conn, days, sport, end)
+            status = performance(representative(groups, include_sparse=True))
+            if status == "open" and returned and returned["day"] >= str(split):
+                status = "returning"
+            item.update(
+                highlight=highlight(groups), status=status, **{"return": returned}
             )
-        result[sport] = item
-    return result
-
-
-def goal_progress(conn, goals, today, summary, returns):
-    remaining = sport_evidence(conn, today, summary, returns)
-    areas = {}
-    for goal in goals:
-        areas.setdefault(goal["area"], []).append(goal["goal"])
-    if "health" in areas or "symptoms" in areas:
-        remaining["symptoms"] = {"kind": "symptoms"}
-    remaining["recovery"] = {"kind": "recovery", "readings": summary["recovery"]}
-    result = []
-    for area, names in areas.items():
-        topics = priorities.COMBINED.get(area, (area,))
-        evidence = [remaining.pop(topic) for topic in topics if topic in remaining]
-        result.append({"area": area, "goals": names, "evidence": evidence})
-    other = [
-        remaining[s]
-        for s in (*SPORTS, "football")
-        if s in remaining and remaining[s]["last"]
-    ]
-    if other:
-        result.append({"area": "other", "goals": [], "evidence": other})
-    return result
+        if not last:
+            item["status"] = "none"
+        elif paused(last, today):
+            item["status"] = "paused"
+    return rows
 
 
 def overview(conn, days, today):
-    end = last_completed_day(today)
-    first, split = periods(end, DEFAULT_WEEKS)
-    old, recent = periods(end, 4)
     goals = priorities.current(conn)
-    block = compare_periods(rows_for(conn, old, end), days, old, recent, end)
-    summary = period_progress(conn, days, first, split, end, SPORTS)
-    returns = {}
-    events = moments.discover(
-        conn, days, first, end, latest=block, return_details=returns
-    )
+    # An unrated priority stays visible as a gap, never as symptom-free.
+    remaining = {
+        "symptoms": symptoms(conn, today) or [{"kind": "symptoms", "status": "none"}],
+        "recovery": [recovery(days, today)],
+        **{k: [row] for k, row in sport_rows(conn, days, today).items()},
+    }
+    rows = []
+    for goal in goals:
+        for topic in priorities.COMBINED.get(goal["area"], (goal["area"],)):
+            rows += remaining.pop(topic, [])
+    # Without a goal, only what has been recorded appears.
+    rows += [r for group in remaining.values() for r in group if r["status"] != "none"]
     return {
-        "asOf": str(end),
-        "priorities": goals,
-        "training": training(block),
-        "recovery": {
-            "readings": {key: reading(days, key, today) for key in RECOVERY},
-            "checkIn": check_in(conn, today),
-            "symptoms": symptoms(conn, today),
-        },
-        "changes": changes(events, goals, end),
-        "progress": goal_progress(conn, goals, today, summary, returns),
+        "asOf": str(last_completed_day(today)),
+        "focus": goals[0]["goal"] if goals else None,
+        "checkedIn": bool(
+            conn.execute(
+                "SELECT 1 FROM check_ins WHERE day=?", (str(today),)
+            ).fetchone()
+        ),
+        "rows": rows,
     }

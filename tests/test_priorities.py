@@ -185,11 +185,8 @@ def test_measures_follow_weighted_working_sets_and_survive_an_omitted_update():
     assert client.put(PREFS, json={**prefs, "measures": cleared}).is_success
     assert client.get(EDITOR).json()["measures"] == cleared
     assert client.get("/api/progress/swimming").json()["target"] is None
-    groups = client.get("/api/overview").json()["progress"]
-    assert (
-        next(g for g in groups if g["area"] == "swimming")["evidence"][0]["target"]
-        is None
-    )
+    rows = client.get("/api/overview").json()["rows"]
+    assert next(r for r in rows if r.get("sport") == "swimming")["target"] is None
 
 
 @pytest.mark.parametrize(

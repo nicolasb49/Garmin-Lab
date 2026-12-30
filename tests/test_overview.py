@@ -1,4 +1,4 @@
-"""Overview combines completed comparisons with the latest recorded measurements."""
+"""Overview turns recorded measurements into one status row per priority."""
 
 from datetime import date, timedelta
 
@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from garmin_lab import db
 from garmin_lab.api import app
-from garmin_lab.overview import changes
+from garmin_lab.overview import performance
 
 client = TestClient(app, base_url="http://127.0.0.1")
 
@@ -24,11 +24,16 @@ def snapshot():
 
 def sports_for(data):
     return [
-        item
-        for area in data["progress"]
-        for item in area["evidence"]
-        if item["kind"] == "sport"
+        r for r in data["rows"] if r["kind"] == "sport" and r["sport"] != "football"
     ]
+
+
+def sport_row(sport):
+    return next(r for r in snapshot()["rows"] if r.get("sport") == sport)
+
+
+def recovery():
+    return next(r for r in snapshot()["rows"] if r["kind"] == "recovery")
 
 
 def session(c, n, sport, seconds):
@@ -42,254 +47,243 @@ def session(c, n, sport, seconds):
     return str(sid)
 
 
-def test_empty_overview_has_no_inferred_zeroes():
+def test_empty_overview_has_no_inferred_zeroes_or_verdicts():
     data = snapshot()
-    assert data["asOf"] == ago(1)
-    assert data["changes"] == []
-    assert data["recovery"] == {
-        "readings": {"sleep": None, "hrv": None, "resting": None},
-        "checkIn": {"today": False, "latest": None, "streak": 0},
-        "symptoms": [],
-    }
-    block = data["training"]
-    assert block["previous"]["from"] == ago(28) and block["previous"]["to"] == ago(15)
-    assert block["current"]["from"] == ago(14) and block["current"]["to"] == ago(1)
-    assert block["drivers"] == [] and all(v is None for v in block["change"].values())
-    assert len(block["sports"]) == 4
-    for s in block["sports"]:
-        assert s["current"] is s["previous"] is s["delta"] is None
-    assert [s["sport"] for s in sports_for(data)] == [
-        "strength",
-        "swimming",
-        "cycling",
-        "running",
-    ]
-    assert all(
-        s["last"] is s["highlight"] is s["return"] is None and not s["sessions"]
-        for s in sports_for(data)
-    )
-    assert sports_for(data)[1]["longest"] is None
-    assert sports_for(data)[1]["target"] == 1000
-    assert sports_for(data)[0]["exercise"] is None
-    assert "performance" not in data
-    assert data["progress"][-1]["evidence"] == [
-        {"kind": "football", "sessions": 0, "last": None}
-    ]
-
-
-@pytest.mark.parametrize("sign", [1, -1])
-def test_training_drivers_ignore_offsets_and_stop_at_two_thirds(sign):
-    with db.connect() as c:
-        c.executemany(
-            "INSERT INTO days VALUES(?, '{}')", [(ago(i),) for i in range(1, 29)]
-        )
-        db.put(c, "recovery_goals", ["Running", "Cycling", "Swimming"])
-        old, new = (15, 14) if sign > 0 else (14, 15)
-        session(c, old, "running", 5400)
-        session(c, new, "swimming", 4000)
-        session(c, new, "cycling", 3900)
-        session(c, new, "walking", 1100)
-        session(c, 0, "running", 10000)
-        session(c, 84, "cycling", 2000)
-        session(c, 85, "strength", 2000)
-    data = snapshot()
-    block = data["training"]
-    review = client.get("/api/progress?weeks=4").json()
-    assert block["change"] == review["changes"]["time"]
-    for field in ("previous", "current"):
-        assert block[field].items() <= review[field].items()
-    assert block["change"]["delta"] == sign * 3600
-    assert [s["sport"] for s in block["sports"]] == [
-        "running",
-        "swimming",
-        "cycling",
-        "other",
-        "strength",
-    ]
-    assert block["drivers"] == ["swimming", "cycling"]
-    assert not data["changes"]
-    sports = sports_for(data)
+    assert data["asOf"] == ago(1) and data["checkedIn"] is False
+    assert data["focus"].startswith("Reduce existing symptoms")
+    symptoms, nights, *sports = data["rows"]
+    assert symptoms == {"kind": "symptoms", "status": "none"}
+    assert nights["status"] == "open"
+    for r in nights["readings"].values():
+        assert r == {
+            "day": None,
+            "value": None,
+            "recent": None,
+            "usual": None,
+            "status": "open",
+        }
     assert [s["sport"] for s in sports] == [
-        "running",
-        "cycling",
-        "swimming",
         "strength",
+        "swimming",
+        "cycling",
+        "running",
+        "football",
     ]
-    assert sports[0]["sessions"] == 1 and sports[0]["last"] == ago(0)
-    assert sports[1]["sessions"] == 2
-    assert sports[-1]["sessions"] == 0 and sports[-1]["last"] == ago(85)
+    assert all(s["status"] == "none" and s["last"] is None for s in sports)
+    assert sports[1]["longest"] is None and sports[1]["target"] == 1000
+    with db.connect() as c:
+        db.put(c, "recovery_goals", [])
+    # Without a goal, an area appears once something is recorded.
+    data = snapshot()
+    assert data["focus"] is None
+    assert [r["kind"] for r in data["rows"]] == ["recovery"]
 
 
-def test_partial_log_and_untimed_sessions_do_not_infer_sport_changes():
-    with db.connect() as c:
-        session(c, 1, "running", 1800)
-        session(c, 3, "strength", None)
-    block = snapshot()["training"]
-    assert block["current"]["observed"] == 2 and block["current"]["untimed"] == 1
-    assert block["current"]["time"] == 1800
-    assert block["change"]["delta"] is block["change"]["percent"] is None
-    assert not block["drivers"]
-    assert all(s["delta"] is None and s["previous"] is None for s in block["sports"])
-    assert all(s["current"] is None for s in block["sports"] if s["sport"] != "running")
-    with db.connect() as c:
-        c.executemany(
-            "INSERT INTO days VALUES(?, '{}')", [(ago(i),) for i in range(1, 29)]
+def nights(c, key, usual, recent, *, first=1):
+    """Alternate one unit either side of the usual level, so its spread is about one."""
+    for i in range(35):
+        value = recent if i < 7 else usual + (1 if i % 2 else -1)
+        if value is None:
+            continue
+        c.execute("INSERT OR IGNORE INTO days VALUES(?, '{}')", (ago(first + i),))
+        c.execute(
+            "UPDATE days SET metrics=json_set(metrics,?,?) WHERE day=?",
+            ("$." + key, value, ago(first + i)),
         )
-    block = snapshot()["training"]
-    assert not block["drivers"] and block["change"]["delta"] is None
-    assert block["sports"][0]["delta"] == 1800
-    assert block["sports"][-1] == {
-        "sport": "strength",
-        "current": None,
-        "previous": 0,
-        "delta": None,
-    }
 
 
-def test_complete_rest_and_empty_baseline():
+def test_recovery_scales_by_own_spread_and_only_flags_the_adverse_direction():
     with db.connect() as c:
-        c.executemany(
-            "INSERT INTO days VALUES(?, '{}')", [(ago(i),) for i in range(1, 29)]
+        nights(c, "hrv", 50, 52)
+        nights(c, "resting", 50, 48)
+        nights(c, "sleep", 28000, 28002)
+    row = recovery()
+    assert row["status"] == "usual"
+    assert row["readings"]["hrv"] == {
+        "day": ago(1),
+        "value": 52,
+        "recent": 52,
+        "usual": 50,
+        "status": "usual",
+    }
+    with db.connect() as c:
+        nights(c, "hrv", 50, 49.5)
+    assert recovery()["status"] == "usual"
+    with db.connect() as c:
+        nights(c, "hrv", 50, 48)
+    row = recovery()
+    assert row["status"] == "changed" and row["readings"]["hrv"]["status"] == "outside"
+    with db.connect() as c:
+        nights(c, "resting", 50, 52)
+    assert recovery()["status"] == "watch"
+
+
+def test_recovery_needs_enough_nights_and_counts_today_once_recorded():
+    with db.connect() as c:
+        for key in ("sleep", "resting"):
+            nights(c, key, 50, 50)
+        nights(c, "hrv", 50, 50)
+        c.execute(
+            "UPDATE days SET metrics=json_remove(metrics,'$.hrv') WHERE day IN (?,?,?)",
+            (ago(1), ago(2), ago(3)),
         )
-    block = snapshot()["training"]
-    assert block["change"]["delta"] == 0 and not block["drivers"]
+    row = recovery()
+    assert row["readings"]["hrv"]["status"] == "open" and row["status"] == "open"
+    assert row["readings"]["hrv"]["recent"] == 50
+    assert row["readings"]["hrv"]["day"] == ago(4)
     with db.connect() as c:
-        session(c, 1, "running", 3000)
-        session(c, 2, "cycling", 1500)
-    block = snapshot()["training"]
-    assert block["change"] == {
-        "previous": 0,
-        "current": 4500,
-        "delta": 4500,
-        "percent": None,
-    }
-    assert block["drivers"] == ["running"]
-
-
-def test_readings_anchor_the_prior_14_dates_to_each_latest_reading():
+        c.execute("INSERT INTO days VALUES(?,?)", (ago(0), db.encode({"hrv": 57})))
+    # Seven dates through today hold four readings, still too few.
+    assert recovery()["readings"]["hrv"]["status"] == "open"
     with db.connect() as c:
-        for i in (-1, 0, 3, 4, 5, 6, 7, 8, 9, 17, 18):
-            metrics = {"sleep": 25000} if i == 0 else {}
-            if i >= 3 or i < 0:
-                metrics["hrv"] = 40 + i
-            if i != 17 and "hrv" in metrics:
-                metrics["resting"] = 60 + i
-            c.execute("INSERT INTO days VALUES(?,?)", (ago(i), db.encode(metrics)))
-    readings = snapshot()["recovery"]["readings"]
-    assert readings["sleep"] == {
-        "value": 25000,
-        "day": ago(0),
-        "usual": None,
-        "usualDays": 0,
-    }
-    assert readings["hrv"] == {"value": 43, "day": ago(3), "usual": 48, "usualDays": 7}
-    assert readings["resting"] == {
-        "value": 63,
-        "day": ago(3),
-        "usual": None,
-        "usualDays": 6,
-    }
-
-
-@pytest.mark.parametrize(("offset", "streak"), [(0, 3), (1, 3), (2, 0)])
-def test_check_in_streak_stops_at_first_gap(offset, streak):
-    with db.connect() as c:
-        c.executemany(
-            "INSERT INTO check_ins(day, notes) VALUES(?,'private note')",
-            [(ago(offset + i),) for i in (0, 1, 2, 4)],
+        c.execute(
+            "UPDATE days SET metrics=json_set(metrics,'$.hrv',50) WHERE day=?",
+            (ago(3),),
         )
-    assert snapshot()["recovery"]["checkIn"] == {
-        "today": offset == 0,
-        "latest": ago(offset),
-        "streak": streak,
-    }
+    r = recovery()["readings"]["hrv"]
+    assert r["status"] == "usual" and r["value"] == 57 and r["recent"] == 51.4
 
 
-def test_symptoms_keep_peak_and_explicit_zero_and_sort_by_latest_date_then_level():
+def test_a_flat_baseline_has_no_spread_to_exceed():
+    with db.connect() as c:
+        for i in range(1, 36):
+            c.execute(
+                "INSERT INTO days VALUES(?,?)",
+                (ago(i), db.encode({"hrv": 40 if i <= 7 else 50})),
+            )
+    assert recovery()["readings"]["hrv"]["status"] == "usual"
+
+
+def rate(c, levels, *, region=1, symptom=4, first=0):
+    """Levels from the latest date backwards. None leaves a date unrated."""
+    c.executemany(
+        "INSERT INTO observations(day,region,symptom,level,notes) VALUES(?,?,?,?,'private note')",
+        [
+            (ago(first + i), region, symptom, level)
+            for i, level in enumerate(levels)
+            if level is not None
+        ],
+    )
+
+
+@pytest.mark.parametrize(
+    ("levels", "status", "change"),
+    [
+        # A steady complaint at 3 or more never reads as fine.
+        ([4, 3, 4, 4, 4, 3, 4, 4, 3, 4], "watch", 0),
+        ([3, 3, 3, 6, 6, 6, 6, 6, 6, 6], "watch", -3),
+        # One high latest rating shows before the median moves.
+        ([5, 0, 0, 0, 0, 0, 0, 0, 0, 0], "watch", 0),
+        ([1, 1, 1, 0, 0, 0, 0, 0, 0, 0], "watch", 1),
+        ([1, 1, 0, 2, 2, 2, 2, 2, 2, 2], "better", -1),
+        ([1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "low", 0),
+        ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "clear", 0),
+        ([0, 0], "clear", None),
+        # Too few ratings on either side leave a gap.
+        ([0, None, None, 2, 2, 2, 2, 2, 2, 2], "open", None),
+        ([1, 1, None, 0, 0, 0, 0], "low", None),
+    ],
+)
+def test_symptom_status_combines_level_and_direction(levels, status, change):
+    with db.connect() as c:
+        rate(c, levels)
+    row = snapshot()["rows"][0]
+    assert (row["status"], row["change"]) == (status, change)
+    assert row["level"] == levels[0] and row["day"] == ago(0)
+
+
+def test_symptoms_keep_day_ratings_and_drop_complaints_unrated_for_a_week():
     with db.connect() as c:
         c.execute("UPDATE recovery_labels SET name='Calf', active=0 WHERE id=2")
-        c.executemany(
-            "INSERT INTO observations(day,region,symptom,level,notes) VALUES(?,?,?,?,'private note')",
-            [
-                (ago(0), 2, 4, 0),
-                (ago(0), 2, 5, 6),
-                (ago(0), 2, 5, 3),
-                (ago(13), 2, 5, 8),
-                (ago(1), 3, 5, 9),
-                (ago(14), 1, 4, 10),
-            ],
-        )
-    first, second, third = snapshot()["recovery"]["symptoms"]
-    assert first["key"] == "symptom-2-5" and first["name"] == "Calf · Tightness"
-    assert first["day"] == ago(0) and first["level"] == 6
+        rate(c, [0], region=2)
+        rate(c, [6], region=2, symptom=5)
+        rate(c, [3], region=2, symptom=5)
+        rate(c, [8], region=2, symptom=5, first=13)
+        rate(c, [9], region=3, symptom=5, first=6)
+        rate(c, [10], first=7)
+    rows = [r for r in snapshot()["rows"] if r["kind"] == "symptom"]
+    first, second, third = rows
+    assert first["key"] == "2-5" and first["name"] == "Calf · Tightness"
+    assert first["level"] == 6 and first["status"] == "watch"
     assert [r["day"] for r in first["history"]] == [ago(i) for i in range(13, -1, -1)]
     assert [r["level"] for r in first["history"]] == [8] + [None] * 12 + [6]
-    assert second["level"] == 0 and second["history"][-1]["level"] == 0
-    assert third["level"] == 9 and third["history"][-1]["level"] is None
+    # A single rating is too little for a verdict, whatever its level below 3.
+    assert second["key"] == "2-4" and second["status"] == "open"
+    assert third["level"] == 9 and third["day"] == ago(6)
+    assert third["history"][-1]["level"] is None
 
 
-def test_changes_use_timeline_evidence_and_recency_without_repeating_training():
+def test_yesterday_leads_until_today_is_rated():
     with db.connect() as c:
-        for i in range(1, 43):
-            metrics = {
-                "sleep": 25200 if i <= 14 else 28800,
-                "resting": 55 if i <= 28 else 60,
-                "hrv": 20 if i <= 14 else 100,
-            }
-            if i == 1:
-                del metrics["hrv"]
-            c.execute("INSERT INTO days VALUES(?,?)", (ago(i), db.encode(metrics)))
-        session(c, 16, "swimming", 3600)
-        session(c, 2, "cycling", 8000)
-    events = client.get("/api/timeline/events").json()
-    assert {
-        "Training time shifted",
-        "Cycling share changed",
-        "Overnight HRV shifted",
-    } <= {e["title"] for e in events}
-    shown = snapshot()["changes"]
-    assert [e["title"] for e in shown] == ["Sleep shifted", "Resting HR shifted"]
-    assert [e["end"] for e in shown] == [ago(1), ago(15)]
-    for e in shown:
-        assert set(e) == {"title", "text", "sport", "link", "day", "end"}
-        assert any(e.items() <= item.items() for item in events)
-    with db.connect() as c:
-        db.put(c, "recovery_goals", ["Running", "Recovery"])
-        session(c, 30, "running", 1800)
-        session(c, 1, "running", 1800)
-    assert [e["title"] for e in snapshot()["changes"]] == [
-        "Return to running",
-        "Sleep shifted",
-    ]
+        rate(c, [2, 2, 2, 0, 0, 0, 0, 0, 0, 0], first=1)
+    row = snapshot()["rows"][0]
+    assert row["status"] == "watch" and row["change"] == 2 and row["day"] == ago(1)
 
 
-def test_changes_skip_stale_events_and_second_performance_windows():
-    end = date(2026, 3, 31)
-
-    def event(title, metric, last, sport="", days=9):
+def test_performance_needs_a_clear_shift_in_a_known_direction():
+    def group(previous, current, unit="kg", spread=(0, 0)):
+        delta = current - previous
         return {
-            "title": title,
-            "text": "",
-            "day": last,
-            "end": last,
-            "link": "",
-            "sport": sport,
-            "metric": metric,
-            "matchedDays": days,
+            "previous": previous,
+            "current": current,
+            "delta": delta,
+            "percent": 100 * delta / previous,
+            "unit": unit,
+            "earlierRange": [previous + spread[0], previous + spread[1]],
         }
 
-    events = [
-        event("Sleep shifted", "sleep", "2026-03-03"),
-        event("Swimming · faster", "performance", "2026-03-31", "swimming"),
-        event("Training time shifted", "time", "2026-03-31"),
-        event("Overnight HRV shifted", "hrv", "2026-03-31"),
-        event("Return to running", "performance", "2026-03-20", "running", 3),
+    assert performance(None) == performance({"delta": None}) == "open"
+    assert performance(group(100, 110)) == "improving"
+    assert performance(group(100, 90)) == "lower"
+    assert performance(group(100, 102)) == performance(group(100, 98)) == "steady"
+    assert performance(group(120, 110, "swim")) == "improving"
+    assert performance(group(300, 330, "pace")) == "lower"
+    # Inside the middle half of the earlier days, 10% is ordinary variation.
+    assert performance(group(100, 110, spread=(-5, 12))) == "steady"
+
+
+def test_sports_pause_after_28_days_and_football_reports_participation():
+    with db.connect() as c:
+        session(c, 27, "cycling", 1800)
+        session(c, 28, "running", 1800)
+        session(c, 0, "soccer", 1800)
+        session(c, 30, "football", 1800)
+        session(c, -1, "strength", 1800)
+    rows = {r["sport"]: r for r in snapshot()["rows"] if r["kind"] == "sport"}
+    assert {k: r["status"] for k, r in rows.items()} == {
+        "strength": "none",
+        "swimming": "none",
+        "cycling": "open",
+        "running": "paused",
+        "football": "active",
+    }
+    assert rows["football"] == {
+        "kind": "sport",
+        "sport": "football",
+        "status": "active",
+        "last": ago(0),
+        "sessions": 1,
+    }
+
+
+def test_rows_follow_priorities_once_and_append_recorded_areas():
+    with db.connect() as c:
+        db.put(c, "recovery_goals", ["Run", "Race", "Recovery", "Health", "Endurance"])
+        session(c, 90, "swimming", 800)
+        session(c, 5, "running", 720)
+        c.execute(
+            "INSERT INTO check_ins(day,notes) VALUES(?,'private note')", (ago(0),)
+        )
+    data = snapshot()
+    assert data["focus"] == "Run" and data["checkedIn"] is True
+    assert [r.get("sport", r["kind"]) for r in data["rows"]] == [
+        "running",
+        "recovery",
+        "symptoms",
+        "cycling",
+        "swimming",
     ]
-    goals = [{"goal": "Health", "area": "health"}, {"goal": "Run", "area": "running"}]
-    assert [e["title"] for e in changes(events, goals, end)] == [
-        "Return to running",
-        "Overnight HRV shifted",
-    ]
+    assert data["rows"][-1]["status"] == "paused"
 
 
 def test_timeline_events_describe_completed_dates_and_accept_today():
@@ -308,62 +302,6 @@ def test_timeline_events_describe_completed_dates_and_accept_today():
     assert all(e["end"] <= ago(1) for e in selected)
     assert not any(e["day"] == ago(0) for e in selected)
     assert client.get(path + "?end=" + ago(-1)).status_code == 422
-
-
-def test_goal_groups_keep_priority_order_and_share_measurements_once():
-    with db.connect() as c:
-        db.put(
-            c,
-            "recovery_goals",
-            ["Health", "Run", "Recovery", "Injury", "Race", "Endurance", "Symptoms"],
-        )
-        db.put(c, "insight_settings", {"focus": {"Symptoms": "symptoms"}})
-        session(c, 90, "swimming", 800)
-        session(c, 0, "soccer", 900)
-        session(c, 5, "running", 720)
-        session(c, -1, "strength", 200)
-        for i in range(1, 85):
-            c.execute("INSERT INTO days VALUES (?,?)", (ago(i), db.encode({"hrv": i})))
-    groups = snapshot()["progress"]
-    assert [g["area"] for g in groups] == [
-        "health",
-        "running",
-        "recovery",
-        "general",
-        "endurance",
-        "symptoms",
-        "other",
-    ]
-    assert groups[0]["goals"] == ["Health", "Injury"]
-    assert [e["kind"] for e in groups[0]["evidence"]] == ["symptoms", "recovery"]
-    assert (
-        groups[0]["evidence"][1]["readings"]
-        == client.get("/api/review").json()["recovery"]
-    )
-    assert groups[1]["evidence"][0]["sport"] == "running"
-    assert groups[2] == {"goals": ["Recovery"], "area": "recovery", "evidence": []}
-    assert groups[3] == {"goals": ["Race"], "area": "general", "evidence": []}
-    assert [s["sport"] for s in groups[4]["evidence"]] == ["cycling"]
-    assert groups[5]["evidence"] == []
-    assert groups[6]["goals"] == []
-    swim, football = groups[6]["evidence"]
-    assert swim["sport"] == "swimming" and swim["last"] == ago(90)
-    assert football == {"kind": "football", "last": ago(0), "sessions": 0}
-
-
-def test_symptom_goal_uses_separate_history_and_preserves_football_evidence():
-    with db.connect() as c:
-        session(c, -1, "running", 1)
-        session(c, 1, "cycling", 100)
-        session(c, 0, "running", None)
-        session(c, 2, "soccer", 800)
-        session(c, 96, "football", 900)
-        session(c, 105, "running", 100)
-    groups = snapshot()["progress"]
-    assert groups[0]["evidence"][0] == {"kind": "symptoms"}
-    assert groups[-1]["evidence"] == [
-        {"kind": "football", "last": ago(2), "sessions": 1}
-    ]
 
 
 def lift(c, n, *sets):
@@ -392,24 +330,22 @@ def test_overview_follows_chosen_lift_at_best_covered_rep_count():
                 sets.append(("Bench press", 75, 1))
             lift(c, i, *sets)
 
-    def strength():
-        return next(s for s in sports_for(snapshot()) if s["sport"] == "strength")
-
-    assert strength()["highlight"]["event"] == "Squat"
+    assert sport_row("strength")["highlight"]["event"] == "Squat"
     prefs = client.get("/api/recovery/preferences").json()
     for name in ("Bench press", "Deadlift"):
         prefs["measures"] = {"swimDistance": None, "strengthExercise": name}
         assert client.put(
             "/api/recovery/preferences", json=prefs, headers={"X-Lab": "1"}
         ).is_success
-        row = strength()
+        row = sport_row("strength")
         assert row["exercise"] == name
         if name == "Deadlift":
-            assert row["highlight"] is None
+            assert row["highlight"] is None and row["status"] == "open"
         else:
             assert row["highlight"]["event"] == name
             assert row["highlight"]["condition"] == "5 reps"
             assert row["highlight"]["delta"] == 5
+            assert row["status"] == "improving"
 
 
 def test_return_requires_a_covered_gap_and_a_return_in_completed_window():
@@ -435,10 +371,8 @@ def test_return_requires_a_covered_gap_and_a_return_in_completed_window():
         r[k] is None
         for k in ("before", "first", "recent", "metric", "event", "condition", "unit")
     )
-    assert (
-        next(s for s in sports_for(snapshot()) if s["sport"] == "running")["return"]
-        == r
-    )
+    # Back after a break, but outside the recent six weeks and paused since then.
+    assert sport_row("running")["return"] == r
 
 
 @pytest.mark.parametrize("offset", [12, 41, 42])
@@ -466,7 +400,8 @@ def test_return_uses_one_benchmark_for_timeline_and_disjoint_windows(offset):
         if e["title"] == "Return to strength"
     )
     assert event["link"] == r["link"] and event["day"] == r["day"] == ago(offset)
-    assert event["text"] == data["changes"][0]["text"]
+    status = sports_for(data)[0]["status"]
+    assert status == ("returning" if offset == 12 else status)
     assert r["gap"] == 14 and r["last"] == ago(past)
     length = min(21, offset)
     recent = offset >= 42
@@ -507,7 +442,7 @@ def test_latest_return_per_sport_is_independent_of_the_eight_event_limit():
     assert len([e for e in events if e["title"].startswith("Return")]) == 8
     assert not any(e["title"] == "Return to running" for e in events)
     data = snapshot()
-    assert len(data["progress"]) == 1 and not data["progress"][0]["goals"]
+    assert data["focus"] is None
     assert {s["sport"]: s["return"]["day"] for s in sports_for(data)} == {
         "running": ago(84),
         "cycling": ago(5),
