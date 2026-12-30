@@ -38,7 +38,26 @@ export type Continuous = {
   duration: number;
   pool: number;
 };
+export type SwimSet = {
+  distance: number | null;
+  stroke: string | null;
+  // Verified as uninterrupted freestyle, by the rule for the longest swim.
+  freestyle: boolean;
+  pace: number | null;
+  // A length was far quicker than usual, so the watch probably missed a turn.
+  doubtful: boolean;
+  rest: number | null;
+};
+export type Swim = {
+  id: string;
+  day: string;
+  pool: number | null;
+  distance: number | null;
+  longest: number | null;
+  sets: SwimSet[];
+};
 export type SwimData = VolumeData & {
+  swims: Swim[];
   intervals: Interval[];
   records: (SetPoint & { condition: string })[];
   longest: Continuous | null;
@@ -93,6 +112,38 @@ export function cssSeries(history: CSSReference[], data: VolumeData) {
     previous = h;
     return { day: h.day, value: h.pace, rolling, source: h.source, delta };
   });
+}
+
+// Colour shows how long a freestyle set was. Pace varies with the plan for the day.
+export const setTones = [
+  { key: "short", name: "Freestyle under 100 m" },
+  { key: "middle", name: "100–199 m" },
+  { key: "long", name: "200 m or more" },
+  { key: "other", name: "Other strokes, drills or gaps" },
+] as const;
+export function setTone(set: SwimSet) {
+  if (!set.freestyle) return "other";
+  const metres = set.distance ?? 0;
+  return metres >= 200 ? "long" : metres >= 100 ? "middle" : "short";
+}
+
+// Repeats in a row read as one line, like a written workout.
+export function setGroups(sets: SwimSet[]) {
+  const groups: SwimSet[][] = [];
+  for (const set of sets) {
+    const last = groups.at(-1)?.[0];
+    if (last?.distance === set.distance && last?.stroke === set.stroke)
+      groups.at(-1)!.push(set);
+    else groups.push([set]);
+  }
+  return groups;
+}
+export function clockRange(values: (number | null)[]) {
+  const known = values.filter((v) => v != null);
+  if (!known.length) return null;
+  const low = clock(Math.min(...known)),
+    high = clock(Math.max(...known));
+  return low === high ? low : low + "–" + high;
 }
 
 export const metres = (value?: number | null) => num(value, " m", 1);

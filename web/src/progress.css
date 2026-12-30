@@ -522,3 +522,20 @@
   font-size: clamp(17px, 1.8vw, 23px);
   line-height: 1.5;
 }
+.more-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-weight: 560;
+  text-align: left;
+}
+.more-toggle svg {
+  width: 18px;
+}
+.more-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.progress-grid.single {
+  grid-template-columns: minmax(0, 1fr);
+}

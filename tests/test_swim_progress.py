@@ -208,3 +208,49 @@ def test_today_counts_for_records_and_longest_but_not_comparisons():
         "day": str(date.today()),
     }
     assert swim_status["highlight"]["current"] == 100
+
+
+def test_swims_list_sets_in_order_newest_first_through_today():
+    with db.connect() as c:
+        swim(c, 1, 40, [[25] * 4])
+        swim(c, 2, 3, [[25] * 2, [25] * 8], rest=30)
+        swim(c, 3, 0, [[25] * 4], stroke="drill")
+        c.execute("UPDATE sessions SET laps='[]' WHERE id='2-0'")
+        swim(c, 4, 2, [[25] * 2, [25] * 8], rest=30)
+    swims = client.get(url).json()["swims"]
+    assert [s["id"] for s in swims] == ["3-0", "4-0", "2-0"]
+    assert swims[0]["longest"] is None and swims[0]["sets"][0]["stroke"] == "drill"
+    assert swims[1]["longest"] == 200 and swims[1]["pool"] == 25
+    assert [(s["distance"], s["pace"], s["rest"]) for s in swims[1]["sets"]] == [
+        (50, 100, 30),
+        (200, 100, None),
+    ]
+    assert swims[2]["sets"] == [] and swims[2]["longest"] is None
+
+
+def test_a_set_with_a_timing_gap_is_shown_but_not_as_uninterrupted_freestyle():
+    with db.connect() as c:
+        swim(c, 1, 1, [[25] * 48], gap=True)
+    (row,) = client.get(url).json()["swims"]
+    assert row["longest"] is None
+    assert row["sets"][0]["distance"] == 1200 and not row["sets"][0]["freestyle"]
+
+
+def test_a_missed_turn_is_no_personal_best_and_has_no_pace():
+    with db.connect() as c:
+        swim(c, 1, 3, [[28, 28], [27, 28]] * 6)
+        swim(c, 2, 2, [[8, 15]])
+        swim(c, 3, 1, [[17, 20]])
+    data = client.get(url).json()
+    (record,) = data["records"]
+    assert record["id"] == "3-0" and record["duration"] == 37
+    assert data["swims"][1]["sets"] == [
+        {
+            "distance": 50,
+            "stroke": "freestyle",
+            "freestyle": True,
+            "pace": None,
+            "doubtful": True,
+            "rest": None,
+        }
+    ]

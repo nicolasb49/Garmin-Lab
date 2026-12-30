@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  clockRange,
   cssSeries,
+  setGroups,
+  setTone,
   intervalSelection,
   distanceRows,
   paceChange,
@@ -9,6 +12,7 @@ import {
   typical,
   weeklyDistance,
 } from "../src/swimData.ts";
+import { runHistory, spacing } from "../src/runData.ts";
 
 const day = (n) => "2026-03-" + String(n).padStart(2, "0");
 const period = {
@@ -203,4 +207,56 @@ test("filters retain matching rest and stroke bands and prefer a covered goal di
     intervalSelection({ ...data, intervals: [] }, choice).group,
     undefined,
   );
+});
+
+test("repeats in a row group like a written workout and unknown paces stay out", () => {
+  const set = (distance, stroke, pace = 100) => ({
+    distance,
+    stroke,
+    pace,
+    freestyle: stroke === "freestyle",
+  });
+  const sets = [
+    set(50, "freestyle", 96),
+    set(50, "freestyle", null),
+    set(50, "drill"),
+    set(200, "freestyle"),
+    set(50, "freestyle"),
+  ];
+  assert.deepEqual(
+    setGroups(sets).map((g) => g.length),
+    [2, 1, 1, 1],
+  );
+  assert.deepEqual(sets.slice(0, 4).map(setTone), [
+    "short",
+    "short",
+    "other",
+    "long",
+  ]);
+  assert.equal(setTone(set(100, "freestyle")), "middle");
+  const gap = { ...set(1200, "freestyle"), freestyle: false };
+  assert.equal(setTone(gap), "other");
+  assert.equal(clockRange([102, null, 113]), "1:42–1:53");
+  assert.equal(clockRange([102, 102]), "1:42");
+  assert.equal(clockRange([null]), null);
+});
+test("runs count calendar days since the run before, across clock changes", () => {
+  const run = (start, sport = "running") => ({ start, sport });
+  const log = [
+    run("2026-10-24T20:00:00"),
+    run("2026-10-26T06:00:00"),
+    run("2026-10-25T10:00:00", "swimming"),
+    run("2026-10-26T18:00:00"),
+    run("2026-10-28T18:00:00"),
+  ];
+  const gaps = (from) => runHistory(log, from, "2026-10-27").map((r) => r.gap);
+  assert.deepEqual(gaps("2026-10-01"), [0, 2, null]);
+  assert.deepEqual(gaps("2026-10-26"), [0, 2]);
+  assert.deepEqual([null, 0, 1, 2, 63].map(spacing), [
+    "First recorded run",
+    "Same day again",
+    "Back to back",
+    "1 run-free day",
+    "62 run-free days",
+  ]);
 });

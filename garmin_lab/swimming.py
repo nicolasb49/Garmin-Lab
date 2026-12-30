@@ -1,7 +1,9 @@
 """Pool time comes from active lengths. Keep elapsed time and timer time distinct."""
 
+from collections import defaultdict
 from itertools import groupby, pairwise
 from math import isclose, isfinite
+from statistics import median
 
 
 def summarize_swim(session, moving=None):
@@ -78,12 +80,7 @@ def swim_sets(lengths):
 def continuous_blocks(laps, *, freestyle_pool=None):
     """Match each recorded swim set to its lengths and reject gaps inside the set."""
     sets = [lap for lap in laps if lap["kind"] == "swim"]
-    lengths = (lap for lap in laps if lap["kind"] == "length")
-    blocks = [
-        list(group)
-        for kind, group in groupby(lengths, key=lambda x: x["type"])
-        if kind == "active"
-    ]
+    blocks = active_blocks(laps)
     if len(blocks) != len(sets):
         return
     for i, (lap, active) in enumerate(zip(sets, blocks, strict=True)):
@@ -135,6 +132,60 @@ def freestyle_sets(session):
     for i, lap, _ in continuous_sets(session["laps"], freestyle_pool=pool):
         if lap.get("stroke") == "freestyle":
             yield i, lap
+
+
+def usual_lengths(sessions):
+    """Median seconds per length for each pool and stroke recorded at least 20 times."""
+    times = defaultdict(list)
+    for s in sessions:
+        for row in s["laps"]:
+            if (
+                row["kind"] == "length"
+                and row["type"] == "active"
+                and (row.get("duration") or 0) > 0
+            ):
+                times[s.get("poolLength"), row.get("stroke")].append(row["duration"])
+    return {key: median(rows) for key, rows in times.items() if len(rows) >= 20}
+
+
+def miscounted(lengths, pool, usual):
+    """A length in under 60% of the usual time is far more likely a missed turn."""
+    return any(
+        (row.get("duration") or 0) < 0.6 * usual.get((pool, row.get("stroke")), 0)
+        for row in lengths
+    )
+
+
+def active_blocks(laps):
+    lengths = (lap for lap in laps if lap["kind"] == "length")
+    return [
+        list(group)
+        for kind, group in groupby(lengths, key=lambda x: x["type"])
+        if kind == "active"
+    ]
+
+
+def session_sets(session, usual):
+    """Every recorded set in order. A doubtful or missing pace stays unknown."""
+    sets = [lap for lap in session["laps"] if lap["kind"] == "swim"]
+    blocks = active_blocks(session["laps"])
+    if len(blocks) != len(sets):
+        blocks = [[] for _ in sets]
+    verified = {i for i, _ in freestyle_sets(session)}
+    rows = []
+    for i, (lap, lengths) in enumerate(zip(sets, blocks, strict=True)):
+        doubtful = miscounted(lengths, session.get("poolLength"), usual)
+        rows.append(
+            {
+                "distance": lap.get("distance"),
+                "stroke": lap.get("stroke"),
+                "freestyle": i in verified,
+                "pace": None if doubtful else lap.get("pace"),
+                "doubtful": doubtful,
+                "rest": lap.get("followingRest"),
+            }
+        )
+    return rows
 
 
 def pace_fade(lengths):

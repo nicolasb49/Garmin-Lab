@@ -28,6 +28,7 @@ import {
 } from "./ProgressUI";
 import { AskLink } from "./Navigation";
 import { ReturnToSport } from "./ReturnToSport";
+import { RecentRuns } from "./RecentRuns";
 import { SportProgress, type Selection } from "./SportProgress";
 
 const SwimmingProgress = lazy(() => import("./SwimmingProgress"));
@@ -215,6 +216,11 @@ export default function SportPage({
                 view={view}
                 selection={selection}
                 update={setSelection}
+                lead={
+                  sport === "running" ? (
+                    <RecentRuns view={view} from={data.previous.from} />
+                  ) : undefined
+                }
               />
               <ComparisonNote data={data} />
             </>

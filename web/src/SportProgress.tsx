@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
 import { dateText, duration, num, type View } from "./model";
 import { Blank } from "./components";
 import {
@@ -265,12 +265,16 @@ export function SportProgress({
   view,
   selection,
   update,
+  lead,
 }: {
   data: Progress;
   sport: string;
   view: View;
   selection: Selection;
   update: (s: Selection) => void;
+  // Recorded sessions shown first. The benchmark then folds away while it has
+  // nothing to compare.
+  lead?: ReactNode;
 }) {
   const groups = data.sports[sport];
   const strength = sport === "strength";
@@ -319,154 +323,165 @@ export function SportProgress({
     view.activities,
   );
   const reset = () => update(base);
+  // Decided once, so choosing a measure without a comparison keeps it open.
+  const [open, setOpen] = useState(b?.delta != null);
+  const benchmark = (
+    <section className="panel benchmark">
+      <div className="section-title">
+        <h2>
+          {current === "endurance"
+            ? "Endurance · longest distance"
+            : b?.category === "volume"
+              ? "Training volume"
+              : current === "efficiency"
+                ? "Efficiency"
+                : "Performance"}
+        </h2>
+        {strength && exercises.length > 0 && (
+          <select
+            aria-label="Exercise"
+            value={active}
+            onChange={(e) => update({ exercise: e.target.value })}
+          >
+            {exercises.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        )}
+      </div>
+      {!strength && (
+        <div className="measure-switch" role="group" aria-label="Measure">
+          {choices.map((m) => (
+            <button
+              key={m}
+              aria-pressed={current === m}
+              onClick={() => update({ metric: m })}
+            >
+              {m === "efficiency"
+                ? "Efficiency"
+                : m === "endurance"
+                  ? "Endurance"
+                  : m === "power"
+                    ? "Power"
+                    : "Pace"}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="benchmark-controls">
+        {strength && choices.length > 0 && (
+          <select
+            aria-label="Measure"
+            value={current}
+            onChange={(e) => update({ ...base, metric: e.target.value })}
+          >
+            {!choices.includes(current) && (
+              <option value={current}>{metricName(sport, current)}</option>
+            )}
+            {choices.map((m) => (
+              <option key={m} value={m}>
+                {metricName(sport, m)}
+              </option>
+            ))}
+          </select>
+        )}
+        {!strength && events.length > 1 ? (
+          <select
+            aria-label="Benchmark"
+            value={event}
+            onChange={(e) => update({ metric: current, event: e.target.value })}
+          >
+            {event && !events.includes(event) && <option>{event}</option>}
+            {events.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        ) : (
+          !strength && event && <span>{event}</span>
+        )}
+        {matches.length > 1 ? (
+          <select
+            aria-label="Matching conditions"
+            value={b?.condition ?? selection.condition}
+            onChange={(e) =>
+              update({
+                ...base,
+                metric: current,
+                event,
+                condition: e.target.value,
+              })
+            }
+          >
+            {!b && <option>{selection.condition}</option>}
+            {matches.map((o) => (
+              <option key={o.condition} value={o.condition}>
+                {o.condition} · {o.series.length}{" "}
+                {o.series.length === 1 ? "day" : "days"}
+              </option>
+            ))}
+          </select>
+        ) : (
+          (!strength || current === "load") &&
+          (b || selection.condition) && (
+            <span>{b?.condition ?? selection.condition}</span>
+          )
+        )}
+      </div>
+      {b ? (
+        <GroupChart
+          record={records?.find((r) => benchmarkKey(r) === benchmarkKey(b))}
+          key={current + b.event + b.condition}
+          item={b}
+          data={data}
+          sport={sport}
+          view={view}
+          compare={() =>
+            update({
+              ...base,
+              metric: current,
+              event: b.event,
+              condition: b.condition,
+              detail: { event: b.event, condition: b.condition },
+            })
+          }
+        />
+      ) : (
+        <Blank>
+          <b>
+            {rows.length
+              ? "No matching efforts in this range."
+              : "No sessions in this range."}
+          </b>
+          {requirements(sport, current)} Try a longer range.
+          {available.length > 0 && (
+            <button className="link" onClick={reset}>
+              Show available efforts
+            </button>
+          )}
+        </Blank>
+      )}
+      {recordError && (
+        <small role="alert">Personal records unavailable · {recordError}</small>
+      )}
+    </section>
+  );
   return (
     <>
       {strength && <MissingSets view={view} />}
       <div className="progress-grid">
-        <section className="panel benchmark">
-          <div className="section-title">
-            <h2>
-              {current === "endurance"
-                ? "Endurance · longest distance"
-                : b?.category === "volume"
-                  ? "Training volume"
-                  : current === "efficiency"
-                    ? "Efficiency"
-                    : "Performance"}
-            </h2>
-            {strength && exercises.length > 0 && (
-              <select
-                aria-label="Exercise"
-                value={active}
-                onChange={(e) => update({ exercise: e.target.value })}
-              >
-                {exercises.map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
-              </select>
-            )}
-          </div>
-          {!strength && (
-            <div className="measure-switch" role="group" aria-label="Measure">
-              {choices.map((m) => (
-                <button
-                  key={m}
-                  aria-pressed={current === m}
-                  onClick={() => update({ metric: m })}
-                >
-                  {m === "efficiency"
-                    ? "Efficiency"
-                    : m === "endurance"
-                      ? "Endurance"
-                      : m === "power"
-                        ? "Power"
-                        : "Pace"}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="benchmark-controls">
-            {strength && choices.length > 0 && (
-              <select
-                aria-label="Measure"
-                value={current}
-                onChange={(e) => update({ ...base, metric: e.target.value })}
-              >
-                {!choices.includes(current) && (
-                  <option value={current}>{metricName(sport, current)}</option>
-                )}
-                {choices.map((m) => (
-                  <option key={m} value={m}>
-                    {metricName(sport, m)}
-                  </option>
-                ))}
-              </select>
-            )}
-            {!strength && events.length > 1 ? (
-              <select
-                aria-label="Benchmark"
-                value={event}
-                onChange={(e) =>
-                  update({ metric: current, event: e.target.value })
-                }
-              >
-                {event && !events.includes(event) && <option>{event}</option>}
-                {events.map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
-              </select>
-            ) : (
-              !strength && event && <span>{event}</span>
-            )}
-            {matches.length > 1 ? (
-              <select
-                aria-label="Matching conditions"
-                value={b?.condition ?? selection.condition}
-                onChange={(e) =>
-                  update({
-                    ...base,
-                    metric: current,
-                    event,
-                    condition: e.target.value,
-                  })
-                }
-              >
-                {!b && <option>{selection.condition}</option>}
-                {matches.map((o) => (
-                  <option key={o.condition} value={o.condition}>
-                    {o.condition} · {o.series.length}{" "}
-                    {o.series.length === 1 ? "day" : "days"}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              (!strength || current === "load") &&
-              (b || selection.condition) && (
-                <span>{b?.condition ?? selection.condition}</span>
-              )
-            )}
-          </div>
-          {b ? (
-            <GroupChart
-              record={records?.find((r) => benchmarkKey(r) === benchmarkKey(b))}
-              key={current + b.event + b.condition}
-              item={b}
-              data={data}
-              sport={sport}
-              view={view}
-              compare={() =>
-                update({
-                  ...base,
-                  metric: current,
-                  event: b.event,
-                  condition: b.condition,
-                  detail: { event: b.event, condition: b.condition },
-                })
-              }
-            />
-          ) : (
-            <Blank>
-              <b>
-                {rows.length
-                  ? "No matching efforts in this range."
-                  : "No sessions in this range."}
-              </b>
-              {requirements(sport, current)} Try a longer range.
-              {available.length > 0 && (
-                <button className="link" onClick={reset}>
-                  Show available efforts
-                </button>
-              )}
-            </Blank>
-          )}
-          {recordError && (
-            <small role="alert">
-              Personal records unavailable · {recordError}
-            </small>
-          )}
-        </section>
+        {lead ?? benchmark}
         <TrainingVolume data={data} rows={rows} sport={sport} />
       </div>
+      {lead && (
+        <button
+          className="panel more-toggle"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          Pace, heart rate and endurance <ChevronDown />
+        </button>
+      )}
+      {lead && open && <div className="progress-grid single">{benchmark}</div>}
       {sport === "cycling" && <ThresholdPower view={view} data={data} />}
       {strength && active && (
         <Records name={active} records={data.records[active]} view={view} />

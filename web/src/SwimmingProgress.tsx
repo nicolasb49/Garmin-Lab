@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { clock, color, dateText, label, num, type View } from "./model";
 import { Blank, Metric } from "./components";
 import { Spark, TrainingVolume } from "./ProgressCharts";
 import { matchingDays } from "./ProgressUI";
 import { timelineLink, type Benchmark } from "./progress";
 import { useLocalData } from "./useRecovery";
+import { RecentSwims } from "./RecentSwims";
 import { SwimThreshold } from "./SwimThreshold";
 import { DevelopmentChart, Efficiency, type Mark } from "./SwimCharts";
 import {
@@ -373,6 +374,7 @@ export default function SwimmingProgress({
     view.activities,
   );
   const [chosenMode, setMode] = useState<Mode>();
+  const [detail, setDetail] = useState(false);
   const [choice, choose] = useState<IntervalChoice>({});
   const [pool, selectPool] = useState<number>();
   if (error) return <p role="alert">{error}</p>;
@@ -419,12 +421,17 @@ export default function SwimmingProgress({
   }
   function show(next: Mode) {
     setMode(next);
-    document
-      .getElementById("swim-development")
-      ?.scrollIntoView({ block: "start" });
+    setDetail(true);
+    // The charts only exist while their section is open.
+    requestAnimationFrame(() =>
+      document
+        .getElementById("swim-development")
+        ?.scrollIntoView({ block: "start" }),
+    );
   }
   return (
     <>
+      <RecentSwims data={data} open={open} />
       <section className="swim-summary">
         <div className="section-title">
           <h2>Performance summary</h2>
@@ -506,136 +513,149 @@ export default function SwimmingProgress({
           />
         </div>
       </section>
-      <section id="swim-development" className="panel benchmark">
-        <div className="section-title">
-          <h2>Performance development</h2>
-          <div role="group" aria-label="Measure" className="measure-switch">
-            {modes.map((m) => (
-              <button
-                key={m}
-                aria-pressed={mode === m}
-                onClick={() => setMode(m)}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
-        </div>
-        {interval && (
-          <div className="benchmark-controls">
-            {strokes.length > 1 && (
-              <select
-                aria-label="Stroke"
-                value={stroke}
-                onChange={(e) => choose({ stroke: e.target.value })}
-              >
-                {strokes.map((s) => (
-                  <option key={s} value={s}>
-                    {label(s)}
-                  </option>
-                ))}
-              </select>
-            )}
-            {distances.length > 0 && (
-              <select
-                aria-label="Interval distance"
-                value={distance}
-                onChange={(e) =>
-                  choose({ stroke, distance: Number(e.target.value) })
-                }
-              >
-                {distances.map((d) => (
-                  <option key={d} value={d}>
-                    {metres(d)}
-                  </option>
-                ))}
-              </select>
-            )}
-            {options.length > 1 ? (
-              <select
-                aria-label="Pool and rest"
-                value={group.condition}
-                onChange={(e) =>
-                  choose({ stroke, distance, condition: e.target.value })
-                }
-              >
-                {options.map((g) => (
-                  <option key={g.condition}>{g.condition}</option>
-                ))}
-              </select>
-            ) : (
-              group && <span>{group.condition}</span>
-            )}
-            {mode === "Efficiency" && efficiency && (
-              <select
-                aria-label="Stroke count band"
-                value={efficiency.band}
-                onChange={(e) =>
-                  choose({
-                    stroke,
-                    distance,
-                    condition: group.condition,
-                    band: e.target.value,
-                  })
-                }
-              >
-                {group.efficiency.map((g) => (
-                  <option key={g.band}>{g.band}</option>
-                ))}
-              </select>
-            )}
-          </div>
-        )}
-        {mode === "Endurance" && run && (
-          <div className="benchmark-controls">
-            {data.endurance.length > 1 ? (
-              <select
-                aria-label="Pool length"
-                value={run.pool}
-                onChange={(e) => selectPool(Number(e.target.value))}
-              >
-                {data.endurance.map((g) => (
-                  <option key={g.pool} value={g.pool}>
-                    {g.condition}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              run.condition
-            )}
-          </div>
-        )}
-        {mode === "Efficiency" && !efficiency ? (
-          <Blank>No stroke counts for the selected intervals.</Blank>
-        ) : (
-          <DevelopmentChart
-            key={[mode, item?.event, item?.condition].join("|")}
-            data={data}
-            marks={marks}
-            endurance={mode === "Endurance"}
-            open={open}
-          />
-        )}
-        {item && <Evidence item={item} compare={compare} open={open} />}
-        {mode === "CSS" && <SwimThreshold profile={profile} reload={reload} />}
-      </section>
-      <Distances
-        data={data}
-        group={group}
-        stroke={stroke}
-        open={open}
-        select={(g) => {
-          choose({ stroke, distance: g.distance, condition: g.condition });
-          show("Pace");
-        }}
-      />
-      <div className="two swim-detail">
-        <Efficiency group={group} open={open} />
-        <Endurance data={data} run={run} group={group} open={open} />
-      </div>
       <div id="swim-volume">
         <TrainingVolume data={data} rows={swims} sport="swimming" />
       </div>
+      <button
+        className="panel more-toggle"
+        aria-expanded={detail}
+        onClick={() => setDetail(!detail)}
+      >
+        Pace, stroke count, endurance and records <ChevronDown />
+      </button>
+      {detail && (
+        <>
+          <section id="swim-development" className="panel benchmark">
+            <div className="section-title">
+              <h2>Performance development</h2>
+              <div role="group" aria-label="Measure" className="measure-switch">
+                {modes.map((m) => (
+                  <button
+                    key={m}
+                    aria-pressed={mode === m}
+                    onClick={() => setMode(m)}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {interval && (
+              <div className="benchmark-controls">
+                {strokes.length > 1 && (
+                  <select
+                    aria-label="Stroke"
+                    value={stroke}
+                    onChange={(e) => choose({ stroke: e.target.value })}
+                  >
+                    {strokes.map((s) => (
+                      <option key={s} value={s}>
+                        {label(s)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {distances.length > 0 && (
+                  <select
+                    aria-label="Interval distance"
+                    value={distance}
+                    onChange={(e) =>
+                      choose({ stroke, distance: Number(e.target.value) })
+                    }
+                  >
+                    {distances.map((d) => (
+                      <option key={d} value={d}>
+                        {metres(d)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {options.length > 1 ? (
+                  <select
+                    aria-label="Pool and rest"
+                    value={group.condition}
+                    onChange={(e) =>
+                      choose({ stroke, distance, condition: e.target.value })
+                    }
+                  >
+                    {options.map((g) => (
+                      <option key={g.condition}>{g.condition}</option>
+                    ))}
+                  </select>
+                ) : (
+                  group && <span>{group.condition}</span>
+                )}
+                {mode === "Efficiency" && efficiency && (
+                  <select
+                    aria-label="Stroke count band"
+                    value={efficiency.band}
+                    onChange={(e) =>
+                      choose({
+                        stroke,
+                        distance,
+                        condition: group.condition,
+                        band: e.target.value,
+                      })
+                    }
+                  >
+                    {group.efficiency.map((g) => (
+                      <option key={g.band}>{g.band}</option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
+            {mode === "Endurance" && run && (
+              <div className="benchmark-controls">
+                {data.endurance.length > 1 ? (
+                  <select
+                    aria-label="Pool length"
+                    value={run.pool}
+                    onChange={(e) => selectPool(Number(e.target.value))}
+                  >
+                    {data.endurance.map((g) => (
+                      <option key={g.pool} value={g.pool}>
+                        {g.condition}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  run.condition
+                )}
+              </div>
+            )}
+            {mode === "Efficiency" && !efficiency ? (
+              <Blank>No stroke counts for the selected intervals.</Blank>
+            ) : (
+              <DevelopmentChart
+                key={[mode, item?.event, item?.condition].join("|")}
+                data={data}
+                marks={marks}
+                endurance={mode === "Endurance"}
+                open={open}
+              />
+            )}
+            {item && <Evidence item={item} compare={compare} open={open} />}
+            {mode === "CSS" && (
+              <SwimThreshold profile={profile} reload={reload} />
+            )}
+          </section>
+          <Distances
+            data={data}
+            group={group}
+            stroke={stroke}
+            open={open}
+            select={(g) => {
+              choose({ stroke, distance: g.distance, condition: g.condition });
+              show("Pace");
+            }}
+          />
+          <div className="two swim-detail">
+            <Efficiency group={group} open={open} />
+            <Endurance data={data} run={run} group={group} open={open} />
+          </div>
+        </>
+      )}
     </>
   );
 }
