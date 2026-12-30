@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  awaitingSets,
   exerciseNames,
+  isBlank,
+  isComplete,
+  repeatable,
+  setsSummary,
+  workingSets,
   incompleteReason,
   incompleteWorkouts,
   previousSets,
@@ -123,4 +129,100 @@ test("incomplete workouts combine missing sets and unnamed sets newest first", (
     incompleteReason({ unnamedSets: 1 }),
     "1 set without an exercise name",
   );
+});
+
+const lift = (name, ...sets) => ({ name, sets });
+const workout = (id, start, ...names) => ({
+  id,
+  start,
+  name: "Krafttraining",
+  exercises: names.map((n) => lift(n, { reps: 8, weight: 40 })),
+});
+
+test("repeat offers the latest earlier workout of each kind and names it by template", () => {
+  const library = {
+    templates: [
+      { name: "Upper", exercises: ["Bench", "Row", "Dip", "Curl"].map(lift) },
+      { name: "Legs", exercises: ["Squat", "Lunge"].map(lift) },
+    ],
+    workouts: [
+      workout("future", "2026-12-31T10:00", "Bench", "Row"),
+      workout("target", "2026-12-30T10:00", "Bench", "Row"),
+      workout("upper", "2026-12-28T10:00", "bench", "Row", "Dip"),
+      workout("legs", "2026-12-27T10:00", "Squat", "Lunge", "Calf raise"),
+      // Shares exactly half of its exercises with the newer upper workout.
+      workout("older", "2026-12-22T10:00", "Bench", "Row", "Press"),
+      workout("core", "2026-12-20T10:00", "Plank", "Crunch", "Hollow hold"),
+      workout("fourth", "2026-12-19T10:00", "Deadlift"),
+      workout("fifth", "2026-12-18T10:00", "Clean"),
+    ],
+  };
+  const kinds = repeatable(library, "2026-12-30T10:00:30", "target");
+  assert.deepEqual(
+    kinds.map((k) => [k.workout.id, k.name]),
+    [
+      ["upper", "Upper"],
+      ["legs", "Legs"],
+      ["core", "Plank, Crunch"],
+    ],
+  );
+  // Two equally good templates cannot name a workout.
+  library.templates.push({ ...library.templates[1], name: "Copy" });
+  assert.equal(
+    repeatable(library, "2026-12-30T10:00", "target")[1].name,
+    "Squat, Lunge",
+  );
+  assert.deepEqual(repeatable(library, "2026-12-18T10:00"), []);
+});
+
+test("summaries show every set and incomplete exercises never collapse", () => {
+  const top = { reps: 8, weight: 60 };
+  const sets = [{ reps: 12, weight: 20, warmup: true }, top, top, { reps: 8 }];
+  assert.equal(
+    setsSummary(sets),
+    "Warm-up · 20 kg × 12 / 60 kg × 8 (2 sets) / 8 reps",
+  );
+  assert.equal(workingSets([lift("Bench", ...sets)]), 3);
+  assert.ok(isComplete(lift("Bench", ...sets)));
+  assert.ok(isComplete(lift("Pull up", { reps: 5, bodyweight: true })));
+  for (const bad of [
+    lift(" ", top),
+    lift("Bench"),
+    lift("Bench", top, { reps: null, weight: 60 }),
+    lift("Bench", { reps: 8, weight: 0 }),
+    lift("Bench", { reps: 8, weight: 3001 }),
+    lift("Bench", { reps: -8 }),
+    lift("Bench", { reps: 8.5 }),
+    lift("Bench", { reps: 8, rpe: 11 }),
+    lift("Bench", { reps: 8, rir: 1.5 }),
+  ])
+    assert.ok(!isComplete(bad));
+  assert.ok(isBlank([lift("", { reps: null })]));
+  for (const entered of [
+    { reps: 8 },
+    { reps: null, weight: 60 },
+    { reps: null, bodyweight: true },
+    { reps: null, warmup: true },
+    { reps: null, rir: 0 },
+  ])
+    assert.ok(!isBlank([lift("", entered)]));
+  assert.ok(!isBlank([{ ...lift("", { reps: null }), notes: "Slow" }]));
+});
+
+test("only a recent Garmin recording without sets asks for them", () => {
+  const session = (start, extra) => ({
+    id: start,
+    start: start + "T10:00:00",
+    origin: "garmin",
+    needsSets: true,
+    ...extra,
+  });
+  const log = [
+    session("2026-12-27"),
+    session("2026-12-28"),
+    session("2026-12-29", { origin: "manual" }),
+    session("2026-12-30", { needsSets: false, unnamedSets: 12 }),
+  ];
+  assert.equal(awaitingSets(log, "2026-12-30").id, "2026-12-28");
+  assert.equal(awaitingSets(log, "2026-12-31"), undefined);
 });

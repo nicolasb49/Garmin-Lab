@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Bookmark, Copy, Plus, Trash2, X, Ellipsis } from "lucide-react";
+import {
+  Bookmark,
+  ChevronDown,
+  Copy,
+  Ellipsis,
+  Plus,
+  Repeat,
+  Trash2,
+  X,
+} from "lucide-react";
 import {
   api,
   type Activity,
@@ -22,6 +31,11 @@ import {
   matchingRecordings,
   exerciseKey,
   emptyExercise,
+  isBlank,
+  isComplete,
+  repeatable,
+  setsSummary,
+  workingSets,
 } from "./strength";
 
 function SetRow({
@@ -160,16 +174,30 @@ function SetRow({
   );
 }
 
+// The key keeps an exercise's own state with it when others are removed or replaced.
+// Complete exercises start as one line. Those being edited stay open.
+type Row = { key: number; open: boolean; exercise: Exercise };
+let nextKey = 0;
+const toRow = (exercise: Exercise): Row => ({
+  key: nextKey++,
+  open: false,
+  exercise,
+});
+
 function Movement({
   exercise,
   index,
   history,
+  opened,
+  toggle,
   update,
   remove,
 }: {
   exercise: Exercise;
   index: number;
   history: Map<string, PastSets>;
+  opened: boolean;
+  toggle: () => void;
   update: (exercise: Exercise) => void;
   remove: () => void;
 }) {
@@ -177,99 +205,132 @@ function Movement({
   const last = history.get(exerciseKey(name));
   const [notes, setNotes] = useState<boolean>();
   const showNotes = notes ?? !!exercise.notes;
+  const complete = isComplete(exercise);
+  const open = opened || !complete;
   function add() {
     const { reps, weight, bodyweight } = sets[sets.length - 1];
     update({ ...exercise, sets: [...sets, { reps, weight, bodyweight }] });
   }
   return (
     <section className="movement">
-      <div className="movement-name">
-        <input
-          list="exercise-library"
-          required
-          maxLength={100}
-          value={name}
-          placeholder="Pick or type exercise"
-          aria-label={"Exercise " + (index + 1)}
-          onChange={(e) => update({ ...exercise, name: e.target.value })}
-        />
-        <button
-          type="button"
-          className="icon"
-          aria-label={"Remove exercise " + (index + 1)}
-          onClick={remove}
-        >
-          <Trash2 />
-        </button>
-      </div>
-      {last && (
-        <div className="previous-sets">
+      <button
+        type="button"
+        className="movement-toggle"
+        aria-expanded={open}
+        disabled={!complete}
+        onClick={toggle}
+      >
+        {open ? (
           <small>
-            Last time · {dateText(last.start)} ·{" "}
-            {last.sets.map(setText).join(", ")}
+            Exercise {index + 1}
+            {!complete &&
+              (name.trim() && sets.every((s) => s.reps != null)
+                ? " · Check reps, weight and effort"
+                : " · Add a name and reps for every set")}
           </small>
-          <button
-            type="button"
-            className="link"
-            onClick={() => update({ ...exercise, sets: last.sets })}
-          >
-            Use sets
-          </button>
-        </div>
-      )}
-      <div className="lift-row lift-labels">
-        <span>Set</span>
-        <span>Reps</span>
-        <span>kg</span>
-        <abbr title="Bodyweight">BW</abbr>
-      </div>
-      {sets.map((set, i) => (
-        <SetRow
-          key={i}
-          index={i}
-          set={set}
-          change={(patch) =>
-            update({
-              ...exercise,
-              sets: sets.map((item, j) =>
-                i === j ? { ...item, ...patch } : item,
-              ),
-            })
-          }
-          remove={
-            sets.length > 1
-              ? () =>
-                  update({ ...exercise, sets: sets.filter((_, j) => i !== j) })
-              : undefined
-          }
-        />
-      ))}
-      <div className="lift-actions">
-        <button
-          className="link"
-          type="button"
-          disabled={sets.length >= 100}
-          onClick={add}
-        >
-          <Plus /> Add set
-        </button>
-        <button
-          type="button"
-          className="subtle"
-          aria-expanded={showNotes}
-          onClick={() => setNotes(!showNotes)}
-        >
-          Exercise notes
-        </button>
-      </div>
-      {showNotes && (
-        <textarea
-          aria-label={"Notes for exercise " + (index + 1)}
-          maxLength={1500}
-          rows={2}
-          value={exercise.notes ?? ""}
-          onChange={(e) => update({ ...exercise, notes: e.target.value })}
-        />
+        ) : (
+          <span>
+            <b>{name}</b>
+            <span>{setsSummary(sets)}</span>
+            {exercise.notes && <small>{exercise.notes}</small>}
+          </span>
+        )}
+        {complete && <ChevronDown />}
+      </button>
+      {open && (
+        <>
+          <div className="movement-name">
+            <input
+              list="exercise-library"
+              required
+              maxLength={100}
+              value={name}
+              placeholder="Pick or type exercise"
+              aria-label={"Exercise " + (index + 1)}
+              onChange={(e) => update({ ...exercise, name: e.target.value })}
+            />
+            <button
+              type="button"
+              className="icon"
+              aria-label={"Remove exercise " + (index + 1)}
+              onClick={remove}
+            >
+              <Trash2 />
+            </button>
+          </div>
+          {last && (
+            <div className="previous-sets">
+              <small>
+                Last time · {dateText(last.start)} ·{" "}
+                {last.sets.map(setText).join(", ")}
+              </small>
+              <button
+                type="button"
+                className="link"
+                onClick={() => update({ ...exercise, sets: last.sets })}
+              >
+                Use sets
+              </button>
+            </div>
+          )}
+          <div className="lift-row lift-labels">
+            <span>Set</span>
+            <span>Reps</span>
+            <span>kg</span>
+            <abbr title="Bodyweight">BW</abbr>
+          </div>
+          {sets.map((set, i) => (
+            <SetRow
+              key={i}
+              index={i}
+              set={set}
+              change={(patch) =>
+                update({
+                  ...exercise,
+                  sets: sets.map((item, j) =>
+                    i === j ? { ...item, ...patch } : item,
+                  ),
+                })
+              }
+              remove={
+                sets.length > 1
+                  ? () =>
+                      update({
+                        ...exercise,
+                        sets: sets.filter((_, j) => i !== j),
+                      })
+                  : undefined
+              }
+            />
+          ))}
+          <div className="lift-actions">
+            <button
+              className="link"
+              type="button"
+              disabled={sets.length >= 100}
+              onClick={add}
+            >
+              <Plus /> Add set
+            </button>
+            <button
+              type="button"
+              className="subtle"
+              aria-expanded={showNotes}
+              onClick={() => setNotes(!showNotes)}
+            >
+              Exercise notes
+            </button>
+          </div>
+          {showNotes && (
+            <textarea
+              aria-label={"Notes for exercise " + (index + 1)}
+              maxLength={1500}
+              rows={2}
+              value={exercise.notes ?? ""}
+              onChange={(e) => update({ ...exercise, notes: e.target.value })}
+            />
+          )}
+        </>
       )}
     </section>
   );
@@ -289,7 +350,9 @@ export default function StrengthEditor({
   done,
 }: Props) {
   const [library, setLibrary] = useState<Library>();
-  const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [rows, setRows] = useState<Row[]>([]);
+  const exercises = rows.map((row) => row.exercise);
+  const [source, setSource] = useState("");
   const [name, setName] = useState(
     target?.name || copy?.name || "Strength Training",
   );
@@ -322,6 +385,10 @@ export default function StrengthEditor({
     [library, historyStart, exclude],
   );
   const names = useMemo(() => exerciseNames(library), [library]);
+  const kinds = useMemo(
+    () => (library ? repeatable(library, historyStart, exclude) : []),
+    [library, historyStart, exclude],
+  );
   useEffect(() => {
     let stale = false;
     Promise.all([
@@ -331,10 +398,10 @@ export default function StrengthEditor({
       .then(([data, local]) => {
         if (stale) return;
         setLibrary(data);
-        const initial =
-          local?.exercises ??
-          data.workouts.find((w) => w.id === copy?.id)?.exercises;
-        setExercises(initial?.length ? initial : [emptyExercise()]);
+        const copied = data.workouts.find((w) => w.id === copy?.id);
+        const initial = local?.exercises ?? copied?.exercises;
+        setRows((initial?.length ? initial : [emptyExercise()]).map(toRow));
+        if (!local && copied) setSource(dateText(copied.start));
       })
       .catch((e) => {
         if (!stale) setError(e.message);
@@ -348,19 +415,25 @@ export default function StrengthEditor({
       close();
   }
   function reuse(item: Template | Library["workouts"][number]) {
-    if (
-      exercises.some((e) => e.name || e.sets.some((s) => s.reps)) &&
-      !confirm("Replace the current exercise list?")
-    )
+    if (!isBlank(exercises) && !confirm("Replace the current exercise list?"))
       return;
     setTemplate("start" in item ? undefined : item);
     setTemplateName(item.name);
     setMessage("");
     setError("");
     if (!target) setName(item.name);
-    setExercises(item.exercises);
+    setRows(item.exercises.map(toRow));
+    setSource("start" in item ? dateText(item.start) : item.name);
     setDirty(true);
+    // The chosen shortcut disappears, so continue at the first exercise.
+    requestAnimationFrame(() =>
+      form.current
+        ?.querySelector<HTMLButtonElement>(".movement-toggle")
+        ?.focus({ preventScroll: true }),
+    );
   }
+  const change = (key: number, patch: Partial<Row>) =>
+    setRows(rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   async function manageTemplate(action: "new" | "update" | "delete") {
     if (!library || busy) return;
     const endpoint =
@@ -431,7 +504,7 @@ export default function StrengthEditor({
   }
   function addExercise() {
     setDirty(true);
-    setExercises([...exercises, emptyExercise()]);
+    setRows([...rows, { ...toRow(emptyExercise()), open: true }]);
     requestAnimationFrame(() =>
       form.current
         ?.querySelector<HTMLInputElement>(".movement:last-child input")
@@ -469,6 +542,26 @@ export default function StrengthEditor({
           </p>
         ) : (
           <>
+            {isBlank(exercises) && kinds.length > 0 && (
+              <div className="repeat-workouts">
+                {kinds.map(({ workout, name }) => (
+                  <button
+                    key={workout.id}
+                    type="button"
+                    onClick={() => reuse(workout)}
+                  >
+                    <Repeat />
+                    <span>
+                      <b>Repeat {name}</b>
+                      <small>
+                        {dateText(workout.start)} · {workout.exercises.length}{" "}
+                        exercises · {workingSets(workout.exercises)} sets
+                      </small>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="formgrid reuse-row">
               <label>
                 <span>
@@ -622,23 +715,24 @@ export default function StrengthEditor({
             <div>
               <h3>Exercises</h3>
               <small>
-                BW means bodyweight. Use the three dots for RPE, reps in reserve
-                (RIR) or warm-up sets.
+                Select an exercise to change it. BW means bodyweight. The three
+                dots hold RPE, reps in reserve (RIR) and warm-up.
               </small>
-              {exercises.map((exercise, i) => (
+              {rows.map(({ key, open, exercise }, i) => (
                 <Movement
-                  key={i}
+                  key={key}
                   exercise={exercise}
                   index={i}
                   history={history}
+                  opened={open}
+                  toggle={() => change(key, { open: !open })}
                   update={(value) => {
-                    setExercises(
-                      exercises.map((e, j) => (i === j ? value : e)),
-                    );
+                    change(key, { open: true, exercise: value });
                     setDirty(true);
                   }}
                   remove={() => {
-                    setExercises(exercises.filter((_, j) => i !== j));
+                    setRows(rows.filter((row) => row.key !== key));
+                    if (rows.length === 1) setSource("");
                     setDirty(true);
                   }}
                 />
@@ -699,7 +793,11 @@ export default function StrengthEditor({
               {message && <small role="status">{message}</small>}
             </details>
             {error && <p role="alert">{error}</p>}
-            <div className="flex justify-end gap-3">
+            <div className="editor-actions">
+              <small>
+                {workingSets(exercises.filter(isComplete))} working sets
+                {source && " · copied from " + source}
+              </small>
               <button type="button" className="secondary" onClick={dismiss}>
                 Cancel
               </button>

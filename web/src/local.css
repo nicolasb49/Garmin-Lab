@@ -115,6 +115,82 @@
   border-radius: 10px;
   padding: 14px;
 }
+.movement-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+}
+.movement-toggle > span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  color: var(--dim);
+}
+.movement-toggle b {
+  font-size: 14px;
+  color: var(--bright);
+}
+.movement-toggle svg {
+  flex-shrink: 0;
+  width: 18px;
+  color: var(--muted);
+}
+.movement-toggle[aria-expanded="true"] {
+  margin-bottom: 8px;
+}
+.movement-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.repeat-workouts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 10px;
+}
+.repeat-workouts button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  text-align: left;
+}
+.repeat-workouts svg {
+  flex-shrink: 0;
+  width: 18px;
+  color: var(--accent);
+}
+.repeat-workouts span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-block: -10px;
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.editor-actions small {
+  flex: 1 1 130px;
+}
+.strength-editor :is(input, select, textarea, button) {
+  scroll-margin-bottom: 90px;
+}
 .movement-name,
 .lift-actions,
 .previous-sets {

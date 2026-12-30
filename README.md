@@ -33,7 +33,7 @@ Start with the question. Each one has one place to begin.
 
 | View | What you can do |
 | --- | --- |
-| Overview | See your season focus, the last 14 days of training against the 14 before, the latest dated sleep, HRV, resting HR and symptoms and up to two recorded changes. **Priorities and progress** lists the recorded evidence for each priority. **Daily check-in** logs how you feel. Expand **Weekly overview** for distances, heart rate zones and an optional interpretation, or **Volume and recovery history** for longer ranges. |
+| Overview | See your season focus, the last 14 days of training against the 14 before, the latest dated sleep, HRV, resting HR and symptoms and up to two recorded changes. **Priorities and progress** lists the recorded evidence for each priority. **Daily check-in** logs how you feel. **Log sets** appears when a Garmin strength workout from the last three days has no sets yet. Expand **Weekly overview** for distances, heart rate zones and an optional interpretation, or **Volume and recovery history** for longer ranges. |
 | Timeline | Line up comparable efforts, training, recovery and symptoms by date. Tap a day to inspect it or drag across dates to compare any two periods. |
 | Performance | Opens the sport of your highest sport-specific priority. Switch between **Swimming**, **Cycling**, **Running**, **Strength** and **Bricks**. In a sport, **Progress** shows a trend and training volume. Select a point to find its session. **Compare efforts** shows the individual observations and matching rules. **Weekly stats** includes calendar-week averages, totals and heart rate zones. **Bricks** compares your pace after a ride with your standalone runs. |
 | Recovery | **Trends** charts recovery, symptoms and training exposure. **Daily check-in** logs wellbeing, fatigue, symptoms and notes together and reopens entries from the last 28 days. **Physio-Bericht** reviews symptoms and training in German and downloads a one-page PDF. |
@@ -128,6 +128,8 @@ These are personal observations for reviewing patterns and discussing them with 
 If Garmin recorded strength on that date, choose the matching recording or explicitly log a separate session. Two strength sessions cannot be entered manually with the same start minute. If a recording arrives later, open the manual workout and choose **Link to** for the matching unedited recording on the same day. Until you link them they remain separate sessions. Linking keeps Garmin's name and time, moves your sets and any journal, and removes the separate manual session. If both have journals, combine your notes and clear one before linking.
 
 ### Faster strength entry
+
+An empty exercise list offers **Repeat …** with your latest workout of up to three kinds. Workouts that share at least half of their exercises count as the same kind, and a similar template provides the name. Each exercise then shows its sets in one line. Select only the ones that were different, change them and save. Nothing is recorded until you save. Effort ratings and notes are not copied. Exercises with missing or invalid values stay open.
 
 Choose an exercise from the suggestions or type a new name. The library includes saved workouts and templates. **Use sets** copies the last recorded weights and reps. **Add set** repeats the previous reps and load. Enter external weight in kilograms, select **BW** for bodyweight or leave the load blank if unknown. Use **…** to mark warm-ups or record either set RPE (1–10) or repetitions in reserve (RIR, 0–10). Exercise notes belong to that exercise.
 

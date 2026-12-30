@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CalendarCheck,
   ChartNoAxesCombined,
+  Dumbbell,
   HeartPulse,
   Moon,
 } from "lucide-react";
@@ -40,6 +41,7 @@ import {
 } from "./overviewData";
 import { type Progress, type RangeProps, weeklyReadings } from "./progress";
 import { Priorities } from "./Priorities";
+import { awaitingSets } from "./strength";
 import { useLocalData } from "./useRecovery";
 import { WeeklyOverview } from "./WeeklySummary";
 import "./overview.css";
@@ -357,6 +359,7 @@ export default function Overview({
   );
   const { data, error } = useLocalData<OverviewData>("overview", version);
   const done = data?.recovery.checkIn.today;
+  const pending = awaitingSets(activities, today());
   const week = activities.filter(
     (a) => a.start.slice(0, 10) >= monday(today()),
   );
@@ -374,12 +377,25 @@ export default function Overview({
             {data && " · Comparisons end " + dateText(data.asOf)}
           </p>
         </div>
-        <button
-          className={data && !done ? "primary" : "secondary"}
-          onClick={() => checkIn(true)}
-        >
-          <CalendarCheck /> {done ? "Edit check-in" : "Daily check-in"}
-        </button>
+        <div className="actions flex-wrap">
+          {pending && (
+            <button
+              className="secondary"
+              onClick={() => view.logStrength({ target: pending })}
+            >
+              <Dumbbell /> Log sets ·{" "}
+              {pending.start.startsWith(today())
+                ? "today"
+                : dateText(pending.start)}
+            </button>
+          )}
+          <button
+            className={data && !done ? "primary" : "secondary"}
+            onClick={() => checkIn(true)}
+          >
+            <CalendarCheck /> {done ? "Edit check-in" : "Daily check-in"}
+          </button>
+        </div>
       </div>
       {!status.configured && (
         <a className="notice" href="#settings">

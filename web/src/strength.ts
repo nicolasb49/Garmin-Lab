@@ -1,4 +1,4 @@
-import type { Activity } from "./model";
+import { type Activity, plus, setText } from "./model.ts";
 
 export type Lift = {
   reps: number | null;
@@ -49,6 +49,105 @@ export const matchingRecordings = (activities: Activity[], day: string) =>
       a.sport === "strength" &&
       a.origin === "garmin" &&
       a.start.startsWith(day),
+  );
+
+const within = (value: number | null | undefined, min: number, max: number) =>
+  value == null || (value >= min && value <= max);
+// A one-line summary has no inputs for the browser to check, so nothing missing
+// or outside the limits of the inputs may hide behind it.
+export const isComplete = ({ name, sets }: Exercise) =>
+  !!name.trim() &&
+  sets.length > 0 &&
+  sets.every(
+    (s) =>
+      Number.isInteger(s.reps) &&
+      within(s.reps, 1, 10000) &&
+      within(s.weight, 0.001, 3000) &&
+      within(s.rpe, 1, 10) &&
+      within(s.rir, 0, 10) &&
+      Number.isInteger(s.rir ?? 0),
+  );
+export const isBlank = (exercises: Exercise[]) =>
+  exercises.every(
+    (e) =>
+      !e.name &&
+      !e.notes &&
+      e.sets.every(
+        (s) =>
+          !s.bodyweight &&
+          !s.warmup &&
+          [s.reps, s.weight, s.rpe, s.rir].every((value) => value == null),
+      ),
+  );
+export const workingSets = (exercises: Exercise[]) =>
+  exercises.flatMap((e) => e.sets).filter((s) => !s.warmup).length;
+
+// Every set stays visible. Only identical ones in a row are counted together.
+export function setsSummary(sets: Lift[]) {
+  const runs: { text: string; count: number }[] = [];
+  for (const text of sets.map(setText)) {
+    const last = runs.at(-1);
+    if (last?.text === text) last.count++;
+    else runs.push({ text, count: 1 });
+  }
+  return runs
+    .map((r) => r.text + (r.count > 1 ? ` (${r.count} sets)` : ""))
+    .join(" / ");
+}
+
+function similarity(a: Exercise[], b: Exercise[]) {
+  const names = (list: Exercise[]) =>
+    new Set(list.map((e) => exerciseKey(e.name)).filter(Boolean));
+  const first = names(a),
+    second = names(b);
+  const shared = [...first].filter((name) => second.has(name)).length;
+  return shared / (first.size + second.size - shared || 1);
+}
+
+// The latest workout of each kind before this one. Workouts sharing at least half
+// of their exercises are the same kind.
+export function repeatable(library: Library, start: string, exclude?: string) {
+  const kinds: { workout: Previous; name: string }[] = [];
+  for (const workout of library.workouts) {
+    if (
+      workout.id === exclude ||
+      workout.start.slice(0, 16) >= start.slice(0, 16) ||
+      !workout.exercises.every((e) => e.name.trim()) ||
+      kinds.some(
+        (k) => similarity(k.workout.exercises, workout.exercises) >= 0.5,
+      )
+    )
+      continue;
+    const [best, next] = library.templates
+      .map((t) => ({
+        name: t.name,
+        match: similarity(t.exercises, workout.exercises),
+      }))
+      .sort((a, b) => b.match - a.match);
+    const named = best?.match >= 0.5 && best.match !== next?.match;
+    kinds.push({
+      workout,
+      name: named
+        ? best.name
+        : workout.exercises
+            .slice(0, 2)
+            .map((e) => e.name)
+            .join(", "),
+    });
+    if (kinds.length === 3) break;
+  }
+  return kinds;
+}
+
+// The newest recording of the last three days without any sets. Recorded sets that
+// only lack a name stay under Workouts to complete.
+export const awaitingSets = (activities: Activity[], day: string) =>
+  incompleteWorkouts(activities).find(
+    (a) =>
+      a.needsSets &&
+      a.origin === "garmin" &&
+      a.start.slice(0, 10) >= plus(day, -2) &&
+      a.start.slice(0, 10) <= day,
   );
 
 export function incompleteWorkouts(activities: Activity[]) {
