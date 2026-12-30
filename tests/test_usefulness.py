@@ -1,8 +1,7 @@
-"""Local usefulness accounting and the rolling automatic screen."""
+"""Local feedback, recording and visibility settings."""
 
 from datetime import date
 
-import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -31,87 +30,23 @@ def stamp():
         return conn.execute("SELECT stamp FROM insight_revision").fetchone()[0]
 
 
-def test_history_recomputes_complete_periods_and_uses_current_settings():
-    end = date.today() - DAY
-    rng = np.random.default_rng(42)
-    with db.connect() as conn:
-        for i in range(84):
-            day = str(end - i * DAY)
-            hours = int(rng.integers(5, 10))
-            level = 10 - hours + int(rng.integers(-1, 2))
-            conn.execute(
-                "INSERT INTO days VALUES(?,?)",
-                (day, db.encode({"sleep": 3600 * hours})),
-            )
-            conn.execute(
-                "INSERT INTO observations(day,region,symptom,level,notes) VALUES(?,2,4,?,'')",
-                (day, level),
-            )
-    data = review()
-    assert data["history"] == [
-        {
-            "end": str(end - i * 28 * DAY),
-            "total": 20 if i < 3 else 15,
-            "ready": int(i < 2),
-            "reported": int(i < 2),
-        }
-        for i in reversed(range(6))
-    ]
-    best = next(q for q in data["questions"] if q["stage"] == "supported")
-    assert (best["n"], best["recent"], best["needed"]) == (83, 28, 8)
+def test_settings_without_screening_and_restore_outside_current_range():
+    assert review()["settings"] == {"minimum": 24, "coverage": 60}
     assert client.put("/api/insights/settings", json={"minimum": 100}).is_success
-    updated = review()
-    assert not any(h["ready"] for h in updated["history"])
-    assert all(q["needed"] == 34 and q["minimum"] == 100 for q in updated["questions"])
-
-
-def test_limits_count_dates_for_self_logged_measures_and_group_symptom_changes():
-    end = date.today() - DAY
+    key = '["exercise:squat","change:2:4",1,"","",""]'
     with db.connect() as conn:
-        for i in [-1, 0, 27, 28, 83, 84]:
-            day = str(end - i * DAY)
-            conn.execute("INSERT INTO days VALUES(?,?)", (day, '{"sleep":25200}'))
-            conn.execute(
-                "INSERT INTO check_ins VALUES(?,3,?,'')", (day, 1 if i != 0 else None)
-            )
-            for _ in range(2):
-                conn.execute(
-                    "INSERT INTO observations(day,region,symptom,level,notes) VALUES(?,2,4,0,'')",
-                    (day,),
-                )
-            conn.execute(
-                "INSERT INTO rehab(day,kind,minutes,notes) VALUES(?,'exercise',?,'')",
-                (day, 10 if i == 27 else None),
-            )
-        for i in range(2):
-            conn.execute(
-                "INSERT INTO manual_strength VALUES(?,?, 'Session', 1800)",
-                (str(i), f"{end}T1{i}:00:00"),
-            )
-            conn.execute("INSERT INTO strength_entries VALUES(?,'[]')", (str(i),))
-            conn.execute("INSERT INTO journals VALUES(?,?)", (str(i), '{"rpe":6}'))
+        db.put(conn, "hidden_questions", [key])
     data = review()
-    assert [(m["key"], m["days"], m["questions"]) for m in data["limits"]] == [
-        ("symptom:2:4", 4, 5),
-        ("fatigue", 3, 4),
-        ("rpe", 1, 1),
-        ("rehab", 1, 1),
+    assert data["settings"]["minimum"] == 100
+    assert data["hidden"] == [
+        {
+            "key": key,
+            "title": "Squat vs other strength days and Change in Left calf · Pain · Next day",
+        }
     ]
-    assert all(m["of"] == 84 for m in data["limits"])
-    assert data["limits"][0]["name"] == "Left calf · Pain"
-    sleep = next(
-        q
-        for q in data["questions"]
-        if q["title"].startswith("Sleep duration and Left calf")
-    )
-    assert (sleep["n"], sleep["recent"]) == (4, 2)
-    with db.connect() as conn:
-        for region in [1, 3]:
-            conn.execute(
-                "INSERT INTO observations(day,region,symptom,level,notes) VALUES(?,?,4,0,'')",
-                (str(end), region),
-            )
-    assert len(review()["limits"]) == 5
+    assert not ({"history", "questions", "limits"} & data.keys())
+    assert client.put(url + "/hidden", json={"key": key, "hidden": False}).is_success
+    assert not review()["hidden"]
 
 
 def test_recording_is_local_daily_optional_and_independent_of_revision():
@@ -131,7 +66,7 @@ def test_recording_is_local_daily_optional_and_independent_of_revision():
         usefulness.asked("answered")
     for outcome in ("failed", "insufficient", "unmatched", "unknown"):
         usefulness.asked(outcome)
-    key = data["questions"][0]["key"]
+    key = client.get("/api/insights").json()["questions"][0]["key"]
     assert client.put(url + "/hidden", json={"key": key, "hidden": True}).is_success
     assert client.put(url + "/settings", json={"enabled": False}).is_success
     assert client.post(url + "/use", json={"feature": "overview"}).is_success
@@ -156,7 +91,7 @@ def test_recording_is_local_daily_optional_and_independent_of_revision():
     cleared = review()
     assert not cleared["feedback"] and not any(cleared["ask"].values())
     assert not any(f["days"] for f in cleared["features"])
-    assert cleared["questions"][0]["hidden"]
+    assert cleared["hidden"][0]["key"] == key
     assert cleared["tracking"] == {
         "enabled": False,
         "since": None,
@@ -191,7 +126,7 @@ def test_rolling_counts_and_newest_feedback():
             [(str(i), str(today)) for i in range(31)],
         )
     data = review()
-    assert len(data["feedback"]) == 30 and data["feedback"][0]["key"] == "30"
+    assert len(data["feedback"]) == 34 and data["feedback"][0]["key"] == "30"
     assert data["outcomes"]["informed"] == 31
 
 

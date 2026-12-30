@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { type View, dateText, dist, duration } from "./model";
-import { type Moment, aroundTraining } from "./monitoring";
+import { type Moment, aroundTraining, selectedComplaint } from "./monitoring";
 import { ratingLabel } from "./overviewData";
 import { useLocalData } from "./useRecovery";
 import "./complaintHistory.css";
@@ -33,6 +33,13 @@ export type ComplaintData = {
   complaint: string | null;
   sports: Record<string, string>;
   sport: string;
+  changes: {
+    label: string;
+    days: number;
+    worse: number;
+    same: number;
+    better: number;
+  }[];
   days: Day[];
   more: boolean;
 };
@@ -145,12 +152,54 @@ function sessionTitle(s: Session, name: string, de: boolean) {
   return parts.join(" · ");
 }
 
+function Changes({ data }: { data: ComplaintData }) {
+  if (!data.changes.length)
+    return (
+      <small className="w-full">
+        No days to compare yet. The day before and the day after both need a
+        rating.
+      </small>
+    );
+  return (
+    <div className="complaint-changes">
+      <small>
+        All history · We compare the day after with the day before when both
+        have ratings. Days with several sports count separately. Timing alone
+        does not show cause.
+      </small>
+      <table aria-label="Change in rating by training day">
+        <thead>
+          <tr>
+            <th scope="col">Training</th>
+            <th scope="col">Days</th>
+            <th scope="col">Worse</th>
+            <th scope="col">Same</th>
+            <th scope="col">Better</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.changes.map((group) => (
+            <tr key={group.label}>
+              <th scope="row">{group.label}</th>
+              <td>{group.days}</td>
+              <td>{group.worse}</td>
+              <td>{group.same}</td>
+              <td>{group.better}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export type HistoryFilters = { complaint: string; sport: string };
 type Props = Partial<Pick<View, "activities" | "open">> & {
   version: unknown;
   start?: string;
   end?: string;
   initial?: ComplaintData;
+  initialComplaint?: string;
   selection?: HistoryFilters;
   onFilter?: (filters: HistoryFilters) => void;
 };
@@ -162,11 +211,13 @@ export function ComplaintHistory({
   start,
   end,
   initial,
+  initialComplaint,
   selection,
   onFilter,
 }: Props) {
   const de = !!initial;
   const week = !!start && !de;
+  const unrestricted = !de && !week;
   const [local, setLocal] = useState<HistoryFilters>();
   const filters = selection ?? local;
   const [page, setPage] = useState(0);
@@ -185,10 +236,10 @@ export function ComplaintHistory({
     refresh,
   );
   const defaults = initial ?? base.data;
-  const complaint =
-    filters && defaults?.complaints[filters.complaint]
-      ? filters.complaint
-      : defaults?.complaint;
+  const complaint = selectedComplaint(
+    defaults,
+    filters?.complaint ?? initialComplaint,
+  );
   const sport = filters?.sport ?? defaults?.sport;
   const changed =
     complaint !== defaults?.complaint || sport !== defaults?.sport;
@@ -207,7 +258,11 @@ export function ComplaintHistory({
     (onFilter ?? setLocal)({ complaint, sport });
     setPage(0);
   }
-  const heading = de ? "Beschwerden und Training" : "Symptoms and training";
+  const heading = de
+    ? "Beschwerden und Training"
+    : unrestricted
+      ? "Symptoms after training"
+      : "Symptoms and training";
   const previous = de ? "Neuere Tage" : "Newer days";
   const older = de ? "Ältere Tage" : "Older days";
   const labels = de
@@ -221,13 +276,13 @@ export function ComplaintHistory({
   return (
     <section className="complaint-history" aria-label={heading}>
       <div className="complaint-title">
-        <h3>{heading}</h3>
+        {unrestricted ? <h2>{heading}</h2> : <h3>{heading}</h3>}
         {week && start && end && (
           <small>
             {dateText(start)} – {dateText(end, { dateStyle: "medium" })}
           </small>
         )}
-        {!de && !week && (
+        {unrestricted && (
           <a className="link" href="#recovery">
             Symptom history
           </a>
@@ -248,8 +303,9 @@ export function ComplaintHistory({
               ))}
             </select>
           </label>
+          {unrestricted && data && <Changes data={data} />}
           <label>
-            {de ? "Sportart" : "Sport"}
+            {de ? "Sportart" : unrestricted ? "Filter dates by sport" : "Sport"}
             <select
               value={sport}
               onChange={(e) => select(complaint, e.target.value)}
@@ -281,9 +337,18 @@ export function ComplaintHistory({
         <p role="status">{de ? "Verlauf wird geladen…" : "Loading history…"}</p>
       ) : !data.complaint ? (
         <p>
-          {de
-            ? "Keine Bewertungen im Zeitraum."
-            : "No symptoms rated in this period."}
+          {de ? (
+            "Keine Bewertungen im Zeitraum."
+          ) : unrestricted ? (
+            <>
+              No symptoms rated yet.{" "}
+              <a className="link" href="#check-in">
+                Daily check-in
+              </a>
+            </>
+          ) : (
+            "No symptoms rated in this period."
+          )}
         </p>
       ) : !data.days.length ? (
         <p role="status">
@@ -291,7 +356,10 @@ export function ComplaintHistory({
         </p>
       ) : (
         <>
-          <table aria-label={data.complaints[data.complaint]}>
+          <table
+            className="complaint-days"
+            aria-label={data.complaints[data.complaint]}
+          >
             <thead>
               <tr>
                 <th scope="col">
@@ -359,19 +427,21 @@ export function ComplaintHistory({
               ))}
             </tbody>
           </table>
-          <small>
-            {hasStrength &&
-              (de
-                ? "Arbeitssätze · Änderung zum letzten Höchstgewicht derselben Übung. "
-                : "Working sets · Change from the last top weight for that exercise. ")}
-            {hasAround &&
-              (de
-                ? "Klein daneben: Werte rund ums Training. "
-                : "Smaller values are ratings around training. ")}
-            {de
-              ? "Die zeitliche Abfolge belegt keine Ursache."
-              : "Timing alone does not show cause."}
-          </small>
+          {(!unrestricted || hasStrength || hasAround) && (
+            <small>
+              {hasStrength &&
+                (de
+                  ? "Arbeitssätze · Änderung zum letzten Höchstgewicht derselben Übung. "
+                  : "Working sets · Change from the last top weight for that exercise. ")}
+              {hasAround &&
+                (de
+                  ? "Klein daneben: Werte rund ums Training. "
+                  : "Smaller values are ratings around training. ")}
+              {de
+                ? "Die zeitliche Abfolge belegt keine Ursache."
+                : !unrestricted && "Timing alone does not show cause."}
+            </small>
+          )}
         </>
       )}
       {(page > 0 || data?.more) && (

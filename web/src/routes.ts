@@ -65,16 +65,19 @@ export function parseRoute(hash: string) {
   const params = new URLSearchParams(query);
   // Bookmarks from earlier versions. Performance with a date was Training review.
   const name =
-    route === "symptoms"
-      ? "check-in"
-      : route === "performance" && params.has("end")
-        ? "review"
-        : route;
+    route === "insights" && (tab === "settings" || tab === "usefulness")
+      ? "settings"
+      : route === "symptoms"
+        ? "check-in"
+        : route === "performance" && params.has("end")
+          ? "review"
+          : route;
   return {
     page: pages.has(name) ? name : "overview",
     tab,
     query,
     group: params.get("group"),
+    complaint: params.get("complaint") ?? undefined,
     through: validDay(params.get("end")),
   };
 }

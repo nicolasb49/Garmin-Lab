@@ -71,6 +71,15 @@ export const intensity = [
 export const levelLabel = (n: number) => n + " · " + intensity[n];
 export const pair = (o: Complaint) => "symptom-" + o.region + "-" + o.symptom;
 
+export function selectedComplaint(
+  defaults?: { complaints: Record<string, string>; complaint: string | null },
+  requested?: string,
+) {
+  return requested && defaults && Object.hasOwn(defaults.complaints, requested)
+    ? requested
+    : defaults?.complaint;
+}
+
 type Rating = { phase: Moment; level: number | null };
 const highest = (items: Rating[]) =>
   items.reduce<number | null>(

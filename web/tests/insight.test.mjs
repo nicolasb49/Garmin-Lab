@@ -92,7 +92,7 @@ test("evidence tiers are disjoint and respect server ranking", () => {
   });
   assert.deepEqual(groups.emerging, [questions[0]]);
   assert.deepEqual(groups.supported, [questions[3], questions[1]]);
-  assert.deepEqual(groups.withheld, [questions[4], questions[2]]);
+  assert.deepEqual(Object.keys(groups), ["emerging", "supported"]);
 });
 
 test("observation changes describe pace and volume in native units", () => {

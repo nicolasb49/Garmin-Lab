@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from garmin_lab import db, usefulness
+from garmin_lab import db
 from garmin_lab.api import app
 from garmin_lab.insights import router
 from garmin_lab.insights.catalog import Query, Settings
@@ -83,15 +83,12 @@ def test_default_screen_ranked_tiers_and_manual_limits():
     )
 
 
-def test_hiding_keeps_the_family_and_intervals_and_both_caches(monkeypatch):
+def test_hiding_keeps_the_family_and_intervals_and_cached_screen(monkeypatch):
     with db.connect() as c:
         recorded_example(c, date.today() - DAY)
     review = "/api/usefulness"
     original = client.get(url).json()
-    before = client.get(review).json()
-    assert before["history"][-1]["reported"] == len(
-        original["supported"] + original["emerging"]
-    )
+    assert not client.get(review).json()["hidden"]
     hidden = [original["supported"][0], original["emerging"][0]]
 
     def miss(*args):
@@ -100,7 +97,6 @@ def test_hiding_keeps_the_family_and_intervals_and_both_caches(monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr(router, "prepare", miss)
         patch.setattr(router, "screen", miss)
-        patch.setattr(usefulness, "prepare", miss)
         for i in hidden:
             key = original["questions"][i]["key"]
             assert client.put(
@@ -112,8 +108,9 @@ def test_hiding_keeps_the_family_and_intervals_and_both_caches(monkeypatch):
             assert detail["hidden"]
         current = client.get(url).json()
         after = client.get(review).json()
-    assert after["history"] == before["history"]
-    assert all(after["questions"][i]["hidden"] for i in hidden)
+    assert {q["key"] for q in after["hidden"]} == {
+        original["questions"][i]["key"] for i in hidden
+    }
     assert not set(hidden).intersection(
         current["top"] + current["supported"] + current["emerging"]
     )

@@ -41,8 +41,8 @@ const Timeline = lazy(() => import("./Timeline"));
 const Bricks = lazy(() => import("./Bricks"));
 const Physio = lazy(() => import("./Physio"));
 function App() {
-  const [{ page, tab, group, through, query }, setPage] = useState(() =>
-      parseRoute(location.hash),
+  const [{ page, tab, group, through, query, complaint }, setPage] = useState(
+      () => parseRoute(location.hash),
     ),
     [log, setLog] = useState<Log>(),
     [status, setStatus] = useState<Status>(),
@@ -194,7 +194,12 @@ function App() {
                     />
                   )}
                   {page === "insights" && (
-                    <Insights {...view} tab={tab} inspecting={!!detail} />
+                    <Insights
+                      {...view}
+                      tab={tab}
+                      complaint={complaint}
+                      inspecting={!!detail}
+                    />
                   )}
                   {page === "recovery" && <RecoveryHistory {...view} />}
                   {sports.includes(page) && (

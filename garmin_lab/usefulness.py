@@ -1,23 +1,19 @@
 """Local counts and explicit feedback on the usefulness of analyses."""
 
+import json
 import sqlite3
-from collections import Counter
 from datetime import date
-from math import ceil
-from threading import Lock
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Path
 from pydantic import Field, StrictBool
 
 from . import db
-from .insights.catalog import Settings, measures
-from .insights.data import DAY, prepare
-from .insights.engine import screen
-from .insights.features import recorded
+from .insights.catalog import Query, Settings, measures
+from .insights.data import DAY, Snapshot
+from .insights.engine import label, timing
 from .insights.router import cached_question
 from .planning import Input
-from .review import last_completed_day
 
 router = APIRouter(prefix="/api/usefulness")
 FEATURES = {
@@ -43,9 +39,6 @@ FEATURES = {
 ASK_OUTCOMES = ("answered", "insufficient", "unmatched", "failed")
 Outcome = Literal["changed", "informed", "unhelpful"]
 DAYS = 84
-STEP = 28
-_lock = Lock()
-_cache = {}
 
 
 class Use(Input):
@@ -95,74 +88,31 @@ def asked(outcome):
         pass
 
 
-def limits(data, results):
-    names, _ = measures(data)
-    logged = {"fatigue", "wellbeing", "rpe", "rehab", *data.symptoms}
-    counts = Counter()
-    for r in results:
-        if r["stage"] in ("none", "waiting"):
-            keys = {r["query"][k].replace("change:", "symptom:") for k in ("x", "y")}
-            counts.update(sorted(keys & logged))
-    return [
-        {
-            "key": key,
-            "name": names[key].name,
-            "days": sum(recorded(data, d, key) is not None for d in data.dates()),
-            "of": DAYS,
-            "questions": count,
-        }
-        for key, count in counts.most_common(5)
-    ]
-
-
-def question(result, recent_from):
-    fields = (
-        "key",
-        "title",
-        "topicLabel",
-        "decision",
-        "stage",
-        "n",
-        "minimum",
-        "reason",
-    )
-    return {
-        **{k: result[k] for k in fields},
-        "recent": sum(r["day"] >= recent_from for r in result["rows"]),
-        "needed": ceil(result["minimum"] * STEP / DAYS),
-    }
-
-
-def analyze_history(conn, end):
-    settings = Settings.model_validate(db.get(conn, "insight_settings", {}))
-    points = []
-    for i in reversed(range(6)):
-        through = end - i * STEP * DAY
-        data = prepare(conn, through - (DAYS - 1) * DAY, through)
-        results = screen(data, settings)
-        stages = Counter(r["stage"] for r in results)
-        reported = stages["supported"] + stages["emerging"]
-        points.append(
-            {
-                "end": str(through),
-                "total": len(results),
-                "ready": reported + stages["inconclusive"],
-                "reported": reported,
-            }
-        )
-    recent_from = str(end - (STEP - 1) * DAY)
-    questions = [question(r, recent_from) for r in results]
-    return points, questions, limits(data, results)
-
-
-def history(conn, end):
-    """Keep compact results separately so an open Insights period stays cached."""
-    stamp = conn.execute("SELECT stamp FROM insight_revision").fetchone()[0]
-    key = (db.DATABASE, stamp, end)
-    with _lock:
-        if _cache.get("key") != key:
-            _cache.update(key=key, results=analyze_history(conn, end))
-        return _cache["results"]
+def hidden_questions(conn):
+    """Use the stored keys even when a question no longer appears in Findings."""
+    keys = db.get(conn, "hidden_questions", [])
+    if not keys:
+        return []
+    labels = dict(conn.execute("SELECT id,name FROM recovery_labels"))
+    names = Snapshot(date.today(), date.today())
+    hidden = []
+    for key in keys:
+        try:
+            x, y, lag, sport, partner, window = json.loads(key)
+            q = Query(x=x, y=y, lag=lag, sport=sport, partner=partner, window=window)
+            if x.startswith("exercise:"):
+                names.exercises[x.removeprefix("exercise:")] = 1
+            if y.startswith(("symptom:", "change:")):
+                _, region, symptom = y.split(":")
+                names.symptoms[f"symptom:{region}:{symptom}"] = (
+                    f"{labels[int(region)]} · {labels[int(symptom)]}"
+                )
+            predictors, outcomes = measures(names)
+            title = f"{label(q, predictors[x])} and {outcomes[y].name} · {timing(q)}"
+        except (ValueError, KeyError, TypeError):
+            title = "Former question"
+        hidden.append({"key": key, "title": title})
+    return hidden
 
 
 def tracking(conn, today):
@@ -223,9 +173,7 @@ def usage(conn, today):
         "outcomes": outcomes,
         "feedback": [
             dict(row)
-            for row in conn.execute(
-                "SELECT * FROM feedback ORDER BY day DESC,id DESC LIMIT 30"
-            )
+            for row in conn.execute("SELECT * FROM feedback ORDER BY day DESC,id DESC")
         ],
     }
 
@@ -234,14 +182,11 @@ def usage(conn, today):
 def overview():
     with db.connect() as conn:
         conn.execute("BEGIN")
-        today = date.today()
-        points, questions, entries = history(conn, last_completed_day(today))
-        hidden = db.get(conn, "hidden_questions", [])
+        settings = Settings.model_validate(db.get(conn, "insight_settings", {}))
         return {
-            "history": points,
-            "questions": [{**q, "hidden": q["key"] in hidden} for q in questions],
-            "limits": entries,
-            **usage(conn, today),
+            "settings": settings.model_dump(exclude={"focus"}),
+            "hidden": hidden_questions(conn),
+            **usage(conn, date.today()),
         }
 
 
@@ -277,9 +222,7 @@ def hide(data: Hidden):
         hidden = set(db.get(conn, "hidden_questions", []))
         stamp = conn.execute("SELECT stamp FROM insight_revision").fetchone()[0]
         if data.key not in hidden and not cached_question(stamp, data.key):
-            _, questions, _ = history(conn, last_completed_day())
-            if not any(q["key"] == data.key for q in questions):
-                raise HTTPException(422, "Unknown automatic question.")
+            raise HTTPException(422, "Unknown automatic question. Refresh Insights.")
         if data.hidden:
             hidden.add(data.key)
         else:

@@ -59,6 +59,8 @@ SPORTS = {
 
 def choices(conn, start, end, german):
     """Rank by the last fortnight's peak, then by the latest rated date."""
+    # For one exposure date, both qualifying ratings can be outside the range.
+    margin = DAY if start == end and not german and end < date.today() else 0 * DAY
     rows = conn.execute(
         """SELECT o.region, o.symptom, r.name AS area, s.name AS symptom_name,
                   max(CASE WHEN o.day>=? THEN o.level END) AS recent
@@ -67,8 +69,15 @@ def choices(conn, start, end, german):
            JOIN recovery_labels s ON s.id=o.symptom
            WHERE o.day BETWEEN ? AND ?
            GROUP BY o.region,o.symptom
+           HAVING max(o.day BETWEEN ? AND ?) OR count(*) = 2
            ORDER BY recent DESC, max(o.day) DESC, o.region, o.symptom""",
-        (str(end - 13 * DAY), str(start), str(end)),
+        (
+            str(end - 13 * DAY),
+            str(start - margin),
+            str(end + margin),
+            str(start),
+            str(end),
+        ),
     )
     labels = LABELS if german else {}
     return {
@@ -174,6 +183,44 @@ def ratings_for(conn, complaint, dates, today):
     return ratings
 
 
+def sport_group(sport):
+    return "football" if "soccer" in sport or "football" in sport else sport
+
+
+def training_changes(conn, complaint, by_day, start, end, today):
+    """Group exposure dates independently of the session filter and pagination."""
+    rows = conn.execute(
+        """WITH ratings AS (
+               SELECT day,level FROM symptom_days
+               WHERE region=? AND symptom=? AND day BETWEEN ? AND ?
+           )
+           SELECT date(a.day,'+1 day') AS exposure, b.level-a.level AS change,
+                  d.day IS NOT NULL AS synced
+           FROM ratings a JOIN ratings b ON b.day=date(a.day,'+2 days')
+           LEFT JOIN days d ON d.day=date(a.day,'+1 day')""",
+        (*complaint.split("-"), str(start - DAY), str(min(end + DAY, today))),
+    )
+    groups = {}
+    for row in rows:
+        day = date.fromisoformat(row["exposure"])
+        sports = {sport_group(s["sport"]) for s in by_day.get(day, [])}
+        if not sports:
+            if not row["synced"]:
+                continue
+            label = "No recorded training"
+        elif len(sports) > 1:
+            label = "Several sports"
+        else:
+            label = sports.pop().replace("_", " ").capitalize() + " only"
+        group = groups.setdefault(
+            label, {"label": label, "days": 0, "worse": 0, "same": 0, "better": 0}
+        )
+        change = row["change"]
+        group["days"] += 1
+        group["worse" if change > 0 else "better" if change < 0 else "same"] += 1
+    return sorted(groups.values(), key=lambda g: (-g["days"], g["label"]))
+
+
 def history(
     conn, start, end, complaint=None, sport=None, limit=14, german=False, offset=0
 ):
@@ -187,6 +234,7 @@ def history(
             "complaint": None,
             "sports": {},
             "sport": "all",
+            "changes": [],
             "days": [],
             "more": False,
         }
@@ -232,6 +280,9 @@ def history(
         "complaint": complaint,
         "sports": sports,
         "sport": sport,
+        "changes": []
+        if german
+        else training_changes(conn, complaint, by_day, start, end, today),
         "days": days,
         "more": next(matches, None) is not None,
     }

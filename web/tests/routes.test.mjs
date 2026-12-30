@@ -28,6 +28,14 @@ test("every page has one section and existing bookmarks still open", () => {
   assert.equal(parseRoute("#unknown").page, "overview");
 });
 
+test("Insights accepts complaint links and old settings bookmarks", () => {
+  const route = parseRoute("#insights?complaint=2-5");
+  assert.equal(route.page, "insights");
+  assert.equal(route.complaint, "2-5");
+  assert.equal(parseRoute("#insights/settings").page, "settings");
+  assert.equal(parseRoute("#insights/usefulness").page, "settings");
+});
+
 test("old Performance links with a date open Training review", () => {
   assert.equal(parseRoute("#performance").page, "performance");
   const old = parseRoute("#performance?end=2026-01-04");

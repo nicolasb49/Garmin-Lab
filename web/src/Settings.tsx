@@ -1,3 +1,4 @@
+import { InsightSettings } from "./InsightSettings";
 import { LocalAI } from "./LocalAI";
 import { useState, type FormEvent } from "react";
 import { RefreshCw, Check } from "lucide-react";
@@ -88,6 +89,7 @@ export function Settings({
               Training review and Insights.
             </p>
           </section>
+          <InsightSettings />
           <LocalAI />
           {tracking && (
             <TrackingOptions

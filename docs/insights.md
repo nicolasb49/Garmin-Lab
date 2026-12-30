@@ -2,18 +2,28 @@
 
 Garmin Lab treats one athlete’s history as a series of observations. A finding describes that athlete, those dates and the selected comparison. Associations can reflect training choices, reporting habits, season, equipment or other unmeasured differences. There is no readiness score, medical assessment or automatic change to a plan.
 
+## Symptoms after training
+
+Findings opens on the full complaint history. Choose a region and symptom to see counts by training type, then filter the day table to inspect dates, workouts and strength exercises. A link such as `#insights?complaint=2-5` selects a known complaint. An unknown ID leaves the default selection in place.
+
+For a training date D, compare the rating on D+1 with D−1. A higher value counts as worse, an equal value as same and a lower value as better. The rating on D may already reflect training. Both neighbouring dates must have explicit ratings for the same complaint. The day rating takes precedence, with the highest rating around training as a fallback. Zero counts only when recorded. Tomorrow never counts.
+
+Each date counts once. Repeated sessions of one sport stay together. Football and soccer count as one sport. Dates with two or more sports count only under **Several sports**. A date without sessions needs a Garmin record in `days` to count under **No recorded training**. Even then a workout might be missing. Groups appear from the first qualifying date, most dates first and then alphabetically. Timing alone does not establish cause.
+
+The API applies the date range to D. Ratings on either side can fall outside it. The sport filter and pagination affect only the table, where choosing one sport includes mixed days. The counts are independent of the statistical checks below. **Period** and **Through** control observations, associations and Explore.
+
 ## Reading a result
 
 - **Observations** compare the two windows independently of the association screen. Sleep duration, overnight HRV and resting HR use the same means as Training review. Each reading needs a partner on the corresponding weekday in the other window. A missing partner excludes both dates for that measure. At least 75% of dates must pair, or 32 of 42 by default. Both counts and middle 50% ranges describe only the matched readings. Insights reports sleep in hours and the review API uses seconds.
 - Other observations compare medians on recorded dates. Each window needs at least three dates, or five for swim pace. Training minutes measure time per training day and require a positive duration for every session on that date. Symptoms use the rating for the day per region and symptom. Missing values stay missing. A zero change means the two means or medians were equal.
 - **Emerging patterns** shows tentative associations that pass the basic checks. Open a result to see the specific limitations, such as a skipped adjustment. A custom search can reach this category at most.
-- **Supported associations** shows automatic comparisons that also pass the stricter checks below. Each category previews three associations and retains the rest in an expandable list. **Evidence checks** includes every withheld question and its reason.
+- **Supported associations** shows automatic comparisons that also pass the stricter checks below. Each nonempty category previews up to three associations and retains the rest in an expandable list.
 - The **adjusted estimate** uses the outcome’s own units. For a continuous predictor, it compares the 75th and 25th percentiles. For two groups, it compares the group with the exposure against the reference group. A negative time or pace difference means faster. A higher daily change in symptoms can mean a smaller decrease. The dots are unadjusted, so their apparent slope can differ from the adjusted estimate.
 - **Statistics, method and limitations** lists coverage, exclusions, model adjustments, missing controls, chronological checks and question-specific cautions. The interval quantifies model uncertainty under the stated assumptions. It cannot tell you the probability that a relationship is true.
 
 - **Explore this question** copies the comparison into the manual form. Changing the filters changes which observations qualify. Repeated searches, including changing the date range until something looks interesting, raise the risk of chance patterns. A separate period can help check whether a pattern recurs.
-- **Evidence & goals** shares one list with Settings and Recovery. The first priority sets the [season focus](../README.md#season-focus). Automatic suggestions use English and German keywords. Manual area selections follow goals through renaming and reordering. The combined health area puts symptoms before recovery. Cycling and running can be prioritised separately or together. Additional areas follow in the default order. Changing the list preserves the evidence requirements.
-- The optional continuous freestyle target and selected strength exercise affect the goal comparisons shown in Overview. Insights still screens the same questions with the same coverage rules. The latest three runs and football sessions in Overview show individual same-day and next-day ratings. These few dates alone cannot establish an association.
+- **Settings → Training priorities & tracking** shares one list with Recovery. The first priority sets the [season focus](../README.md#season-focus). Automatic suggestions use English and German keywords. Manual area selections follow goals through renaming and reordering. The combined health area puts symptoms before recovery. Cycling and running can be prioritised separately or together. Additional areas follow in the default order. Changing the list preserves the evidence requirements.
+- The optional continuous freestyle target and selected strength exercise affect the goal comparisons shown in Overview. Insights still screens the same questions with the same coverage rules.
 - **Explore** starts with the question with the most paired dates in the first available area. This is a starting point for investigation, even when the evidence is insufficient for a finding. Your own question and filters take precedence.
 
 ## Which questions get checked
@@ -31,15 +41,11 @@ The catalog chooses a bounded family before fitting models. It never searches al
 
 There are 15 core questions and at most 34 in total. The first recorded football type in sorted order is used. Symptoms are selected by number of distinct reported dates, keeping one frequent calf category if its region or symptom name contains “calf”, then filling up to three in total. The automatic exercise comparison uses the most frequently observed exercise by date. Ties use sorted keys. **Explore** includes other recorded symptoms, named exercises, sport combinations, estimated 1RM, working sets, volume, wellbeing, bodyweight, sleep score and HRV relative to baseline.
 
-## Reviewing usefulness
+## Settings and feedback
 
-Every automatic question names a decision a clear answer could inform. Add a new analytical method only for a specific unanswered question and identify the decision it would help someone make.
+**Settings → Evidence requirements** explains the checks and sets the paired-date and coverage minimums. **Stop showing this** hides a question from ranked findings. It stays in the multiple-comparison count, so other intervals stay unchanged. Choose **Show again** under **Settings → Hidden questions** to restore it, even outside the original date range.
 
-**No matching dates** means no date was eligible. **Waiting** means the available pairs have yet to yield an estimate with an interval. **Inconclusive** means an estimate was possible but failed a reporting check. **Emerging** and **Supported** are the two reporting stages. Hiding a question removes it from ranked findings. It stays in the full list and in the multiple-comparison count, so other intervals stay unchanged. Choose **Show again** to restore it.
-
-**Usefulness** recomputes six 12-week screens from today’s log and current settings, ending 28 days apart through yesterday. Edits can change earlier counts. Each screen counts all questions with an estimate, including inconclusive and hidden ones. The 28-day comparison uses one third of the minimum paired dates, rounded up. Coverage, observed weeks and other checks still apply.
-
-Local recording keeps one entry per view and day and daily Ask outcome counts. It omits question text. Ratings are explicit saves, including any optional note or question you choose to keep. They work while recording is off. Re-enabling starts a new 84-day observation period. **Delete ratings and counts** clears these records and resets the period. Hidden questions and the recording preference stay in place.
+**Usage recording** keeps one local entry per view and day and daily Ask outcome counts. It omits question text. **Saved feedback** lists explicit ratings and any notes or questions you choose to keep. You can save and delete ratings while recording is off. **Delete ratings and counts** clears these records. Hidden questions and the recording preference stay in place.
 
 ## Forming one pair per date
 
@@ -77,6 +83,6 @@ Coverage divides retained dates by eligible dates before missing measurements ar
 
 Use the same database contents, version, date range, profile thresholds, settings, measures, lag and matching filters. Results use deterministic calculations without random sampling. The API returns the method, period, query and revision with each detail. The current question can be recomputed after an edit, so a later revision may legitimately differ.
 
-The pipeline under `garmin_lab/insights/` separates normalized data preparation, the measure catalog, date pairing and matching, statistical estimation, evidence ranking and local API routes. SQLite change triggers invalidate the in-memory snapshot and separate usefulness history on activity, journal, health, profile, goal, evidence setting and recovery edits. A stale detail request returns HTTP 409. Reopening Insights or changing the period loads a new snapshot. The database stores settings and the revision marker. The app does not archive screens. Training notes and coordinates stay out of Insights responses. Garmin Connect Personal API remains the only external data source.
+The pipeline under `garmin_lab/insights/` separates normalized data preparation, the measure catalog, date pairing and matching, statistical estimation, evidence ranking and local API routes. SQLite change triggers invalidate the in-memory snapshot on activity, journal, health, profile, goal, evidence setting and recovery edits. A stale detail request returns HTTP 409. Reopening Insights or changing the period loads a new snapshot. The database stores settings and the revision marker. The app does not archive screens. Training notes and coordinates stay out of Insights responses. Garmin Connect Personal API remains the only external data source.
 
 Run `.venv/bin/python -m pytest -q tests/test_insights.py` and `pnpm --dir web test` from the repository root. Tests use synthetic data including confounding, gaps, repeated dates, exposure boundaries, chance associations and known effects. No test depends on personal measurements or a live Garmin connection.

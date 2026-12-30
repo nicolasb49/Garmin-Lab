@@ -96,31 +96,44 @@
   border-top: 1px solid var(--line);
   padding-top: 16px;
 }
+.complaint-changes {
+  width: 100%;
+}
+.complaint-changes table {
+  table-layout: auto;
+  font-variant-numeric: tabular-nums;
+}
+.complaint-changes :is(th, td):not(:first-child) {
+  text-align: right;
+  padding-inline: 3px;
+  white-space: nowrap;
+}
 @container (max-width: 615px) {
-  .complaint-history thead {
+  .complaint-days thead {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .complaint-history :is(table, tbody) {
+  .complaint-days,
+  .complaint-days tbody {
     display: block;
   }
-  .complaint-history tr {
+  .complaint-days tr {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     border-top: 1px solid var(--line);
   }
-  .complaint-history th:first-child {
+  .complaint-days th:first-child {
     grid-column: 1/-1;
     width: 100%;
     padding-bottom: 0;
   }
-  .complaint-history :is(th, td) {
+  .complaint-days :is(th, td) {
     border: 0;
   }
-  .complaint-history td > small {
+  .complaint-days td > small {
     display: block;
     font-weight: 550;
   }
@@ -129,14 +142,14 @@
   .complaint-history .complaint-filters label {
     width: 100%;
   }
-  .complaint-history td {
+  .complaint-days td {
     grid-column: 1/-1;
     display: grid;
     grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
     gap: 2px 8px;
     padding-block: 3px;
   }
-  .complaint-history td > :not(small) {
+  .complaint-days td > :not(small) {
     grid-column: 2;
   }
 }

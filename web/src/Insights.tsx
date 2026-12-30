@@ -11,8 +11,7 @@ import {
   type View,
 } from "./model";
 import { FeedbackRow } from "./FeedbackRow";
-import { UsefulnessReview } from "./Usefulness";
-import { TrackingOptions } from "./TrackingOptions";
+import { ComplaintHistory } from "./ComplaintHistory";
 import { useLocalData } from "./useRecovery";
 import {
   initialQuery,
@@ -80,7 +79,7 @@ function Loaded({
         )}
       </div>
       {failed && <p role="alert">{failed}</p>}
-      {q.key && q.status !== "insufficient" && (
+      {q.key && (
         <FeedbackRow source="insight" keyName={q.key} title={q.title} />
       )}
     </>
@@ -184,7 +183,7 @@ function Observations({ data }: { data: Overview }) {
 function Findings(props: Context & Investigate & { refresh: () => void }) {
   const { data } = props;
   const [opened, show] = useState<number>();
-  const { emerging, supported, withheld } = groupedQuestions(data);
+  const { emerging, supported } = groupedQuestions(data);
   function card(q: Question) {
     const active = opened === q.index;
     return (
@@ -194,34 +193,19 @@ function Findings(props: Context & Investigate & { refresh: () => void }) {
           aria-expanded={active}
           onClick={() => show(active ? undefined : q.index)}
         >
-          {q.status === "insufficient" ? (
-            <div>
-              <b>
-                {q.xName} and {q.yName}
-              </b>
-              <p>
-                {q.timing} · {q.n} paired dates
-              </p>
-            </div>
-          ) : (
-            <Heading q={q} />
-          )}
+          <Heading q={q} />
           <ChevronDown size={18} />
         </button>
         {active && <Loaded {...props} q={q} />}
       </article>
     );
   }
-  function section(
-    title: string,
-    items: Question[],
-    note: string,
-    empty: string,
-  ) {
+  function section(title: string, items: Question[], note: string) {
+    if (!items.length) return null;
     return (
       <section className="panel associations">
         <h2>{title}</h2>
-        <p>{items.length ? note : empty}</p>
+        <p>{note}</p>
         {items.slice(0, 3).map(card)}
         {items.length > 3 && (
           <details>
@@ -241,35 +225,15 @@ function Findings(props: Context & Investigate & { refresh: () => void }) {
         "Emerging patterns",
         emerging,
         "Tentative associations. Chance, gaps or unmeasured factors may explain them.",
-        "No tentative patterns to report in this period.",
       )}
       {section(
         "Supported associations",
         supported,
         "Consistent across both windows after correction for multiple comparisons.",
-        "No relationship met the full evidence requirements in this period.",
       )}
-      <details className="panel question-list">
-        <summary>Evidence checks · {data.questions.length} questions</summary>
-        <p>
-          Each comparison needs at least {data.settings.minimum} paired dates
-          across eight weeks and {data.settings.coverage}% coverage. Both
-          windows must agree in direction. Automatic intervals account for all
-          planned questions, including those with missing data.
-        </p>
-        <p>
-          Support also requires 40 dates across 12 weeks, 75% coverage, at least
-          a quarter of dates in each window, all planned adjustments and no
-          single date changing the estimate by more than 25%. Manual searches
-          always remain exploratory.
-        </p>
-        {withheld.length > 0 && (
-          <>
-            <h3>Insufficient evidence · {withheld.length}</h3>
-            {withheld.map(card)}
-          </>
-        )}
-      </details>
+      {!emerging.length && !supported.length && (
+        <small>No associations to show for this period.</small>
+      )}
     </div>
   );
 }
@@ -491,112 +455,20 @@ function Explore({
   );
 }
 
-function Preferences({
-  data,
-  refresh,
-}: {
-  data: Overview;
-  refresh: () => void;
-}) {
-  const [settings, edit] = useState(data.settings),
-    [dialog, show] = useState(false),
-    [busy, start] = useState(false),
-    [error, fail] = useState("");
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    start(true);
-    try {
-      await api("insights/settings", "PUT", {
-        minimum: settings.minimum,
-        coverage: settings.coverage,
-      });
-      refresh();
-    } catch (e) {
-      fail((e as Error).message);
-      start(false);
-    }
-  }
-  return (
-    <section className="panel">
-      <form className="form" onSubmit={save}>
-        <div>
-          <h2>Evidence requirements</h2>
-          <p>
-            Set the minimum for paired dates and coverage. Checks on
-            uncertainty, time trends and individual dates always apply.
-          </p>
-        </div>
-        <div className="formgrid">
-          <label>
-            Minimum paired dates
-            <input
-              type="number"
-              min={16}
-              max={120}
-              required
-              value={settings.minimum || ""}
-              onChange={(e) =>
-                edit({ ...settings, minimum: Number(e.target.value) })
-              }
-            />
-          </label>
-          <label>
-            Minimum coverage (%)
-            <input
-              type="number"
-              min={50}
-              max={100}
-              required
-              value={settings.coverage || ""}
-              onChange={(e) =>
-                edit({ ...settings, coverage: Number(e.target.value) })
-              }
-            />
-          </label>
-        </div>
-        <div>
-          <h3>Season focus & training priorities</h3>
-          <p>
-            Among findings with similar evidence, your first goals come first.
-          </p>
-        </div>
-        {data.goals.map((goal, i) => (
-          <div className="priority-mapping" key={i}>
-            <span className="season-goal">
-              {i + 1}. {goal}
-            </span>
-            <small>{data.topics[settings.focus[goal]]}</small>
-          </div>
-        ))}
-        <div className="actions">
-          <button className="primary" disabled={busy}>
-            Save evidence requirements
-          </button>
-          <button type="button" className="link" onClick={() => show(true)}>
-            Edit goals and analysis areas
-          </button>
-        </div>
-        {error && <p role="alert">{error}</p>}
-      </form>
-      {dialog && <TrackingOptions close={() => show(false)} saved={refresh} />}
-    </section>
-  );
-}
-
 const tabs = [
   ["", "Findings"],
   ["explore", "Explore"],
-  ["settings", "Evidence & goals"],
-  ["usefulness", "Usefulness"],
 ];
 export default function Insights({
   tab,
+  complaint,
   activities,
   inspecting,
   open,
   go,
 }: Pick<View, "activities" | "open" | "go"> & {
   tab?: string;
+  complaint?: string;
   inspecting: boolean;
 }) {
   const yesterday = plus(today(), -1);
@@ -604,7 +476,7 @@ export default function Insights({
     [through, end] = useState(""),
     [version, reload] = useState(0),
     [input, update] = useState<Query>();
-  const selected = tabs.some(([id]) => id === tab) ? tab : "";
+  const selected = tab === "explore" ? tab : "";
   const range = "weeks=" + weeks + "&end=" + (through || yesterday);
   const stamp = useMemo(
     () => ({ version, activities, inspecting }),
@@ -622,57 +494,14 @@ export default function Insights({
   const context = data && { data, range, source };
   function refresh() {
     reload((v) => v + 1);
-    go("insights");
   }
   return (
     <div className="insights">
       <div className="pagehead">
-        <div>
-          <h1>Insights</h1>
-          <p>Associations in your log cannot establish cause and effect.</p>
-        </div>
-        {selected !== "usefulness" && (
-          <div className="review-range">
-            {data && (
-              <a
-                className="link"
-                href={
-                  weeks > 104
-                    ? "#timeline?end=" + data.end
-                    : `#timeline?previous=${data.start}&from=${data.recentFrom}&end=${data.end}`
-                }
-              >
-                Open timeline <ArrowRight />
-              </a>
-            )}
-            {data && <AskLink start={data.start} end={data.end} />}
-            <label>
-              Period
-              <select
-                value={weeks}
-                onChange={(e) => period(Number(e.target.value))}
-              >
-                {[8, 12, 26, 52, 104, 156, 260].map((n) => (
-                  <option key={n} value={n}>
-                    {n} weeks
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Through
-              <input
-                type="date"
-                min="1990-01-01"
-                max={yesterday}
-                value={through || yesterday}
-                onChange={(e) => {
-                  if (e.target.validity.valid) end(e.target.value);
-                }}
-              />
-            </label>
-          </div>
-        )}
+        <h1>Insights</h1>
+        <a className="link" href="#settings">
+          Evidence settings
+        </a>
       </div>
       <nav className="analysis-nav" aria-label="Insights">
         {tabs.map(([id, text]) => (
@@ -685,6 +514,62 @@ export default function Insights({
           </a>
         ))}
       </nav>
+      {!selected && (
+        <div className="panel mb-[var(--gap)]">
+          <ComplaintHistory
+            key={complaint}
+            initialComplaint={complaint}
+            activities={activities}
+            open={open}
+            version={stamp}
+          />
+        </div>
+      )}
+      <div className="pagehead">
+        <h2>
+          {selected ? "Compare measures" : "Observations and associations"}
+        </h2>
+        <div className="review-range">
+          {data && (
+            <a
+              className="link"
+              href={
+                weeks > 104
+                  ? "#timeline?end=" + data.end
+                  : `#timeline?previous=${data.start}&from=${data.recentFrom}&end=${data.end}`
+              }
+            >
+              Open timeline <ArrowRight />
+            </a>
+          )}
+          {data && <AskLink start={data.start} end={data.end} />}
+          <label>
+            Period
+            <select
+              value={weeks}
+              onChange={(e) => period(Number(e.target.value))}
+            >
+              {[8, 12, 26, 52, 104, 156, 260].map((n) => (
+                <option key={n} value={n}>
+                  {n} weeks
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Through
+            <input
+              type="date"
+              min="1990-01-01"
+              max={yesterday}
+              value={through || yesterday}
+              onChange={(e) => {
+                if (e.target.validity.valid) end(e.target.value);
+              }}
+            />
+          </label>
+        </div>
+      </div>
       {error ? (
         <p role="alert">
           {error}{" "}
@@ -700,10 +585,6 @@ export default function Insights({
               input={input ?? initialQuery(data)}
               update={update}
             />
-          ) : selected === "usefulness" ? (
-            <UsefulnessReview refresh={() => reload((v) => v + 1)} />
-          ) : selected === "settings" ? (
-            <Preferences data={data} refresh={refresh} />
           ) : (
             <Findings {...context} explore={explore} refresh={refresh} />
           )}

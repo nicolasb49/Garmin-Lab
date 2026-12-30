@@ -135,6 +135,70 @@ def test_week_limits_filter_middle_day_only_keep_every_session_and_calendar_gaps
     assert first["days"] + get(**WEEK, limit=3, offset=3)["days"] == week["days"][1:]
 
 
+def test_changes_use_both_neighbours_across_the_range_and_count_each_date_once():
+    with db.connect() as c:
+        # Dates 1 and 7 need ratings outside the range. Day 1 itself is already high.
+        start = date.fromisoformat(WEEK["start"])
+        for i, level in enumerate([0, 9, 2, 1, 2, 0, 3, 0, 1], -1):
+            rate(c, start + timedelta(days=i), level)
+        rate(c, "2024-01-02", 8, "during")
+        for day in [1, 2, 3, 4]:
+            session(c, f"2024-01-0{day}T08:00", "swimming")
+        session(c, "2024-01-01T10:00", "swimming")
+        session(c, "2024-01-04T10:00", "cycling")
+        session(c, "2024-01-05T10:00", "soccer_football")
+        session(c, "2024-01-05T12:00", "soccer")
+        session(c, "2024-01-05T14:00", "football")
+        c.execute("INSERT INTO days VALUES('2024-01-06','{}')")
+        session(c, "2024-01-08", "running")
+    expected = [
+        {"label": "Swimming only", "days": 3, "worse": 1, "same": 1, "better": 1},
+        {"label": "Football only", "days": 1, "worse": 1, "same": 0, "better": 0},
+        {
+            "label": "No recorded training",
+            "days": 1,
+            "worse": 0,
+            "same": 1,
+            "better": 0,
+        },
+        {"label": "Several sports", "days": 1, "worse": 0, "same": 0, "better": 1},
+    ]
+    assert get(**WEEK, limit=1)["changes"] == expected
+    assert get(**WEEK, sport="swimming", limit=1, offset=3)["changes"] == expected
+    assert get(**WEEK, german=True)["changes"] == []
+    assert get(start="2024-01-05", end="2024-01-05")["changes"] == expected[1:2]
+
+
+def test_single_exposure_needs_no_rating_on_the_day_itself():
+    with db.connect() as c:
+        manual(c, "2024-01-03T08:00", lift("Squat", {"weight": 40}))
+        rate(c, "2024-01-02", 0)
+        rate(c, "2024-01-04", 1)
+        rate(c, "2024-01-02", 2, region=2)
+    result = get(start="2024-01-03", end="2024-01-03")
+    assert list(result["complaints"]) == ["1-4"]
+    assert result["changes"] == [
+        {"label": "Strength only", "days": 1, "worse": 1, "same": 0, "better": 0}
+    ]
+    assert result["days"][0]["same"]["level"] is None
+
+
+def test_changes_require_explicit_ratings_for_the_same_complaint_and_no_future_day():
+    today = date.today()
+    with db.connect() as c:
+        for i in range(3):
+            session(c, str(today - timedelta(days=i)), "running")
+        rate(c, today - timedelta(days=3), 0, region=2)
+        rate(c, today - timedelta(days=2), 1)
+        rate(c, today - timedelta(days=1), 3)
+        rate(c, today, 0, "after")
+        rate(c, today + timedelta(days=1), 8)
+    assert get(complaint="1-4")["changes"] == [
+        {"label": "Running only", "days": 1, "worse": 0, "same": 0, "better": 1}
+    ]
+    assert not get(complaint="2-4")["changes"]
+
+
 def test_strength_lookback_uses_previous_performance_including_unknown_and_same_day():
     with db.connect() as c:
         rate(c, "2024-01-06", 4)
@@ -255,7 +319,7 @@ def test_empty_and_invalid_filters():
         )
 
 
-def test_overview_reaches_older_training_and_preserves_explicit_zero_in_pdf():
+def test_insights_reaches_older_training_and_preserves_explicit_zero_in_pdf():
     today = date.today()
     old = today - timedelta(days=100)
     with db.connect() as c:

@@ -48,7 +48,7 @@ function KeepQuestion({ question }: { question: string }) {
   async function keep() {
     try {
       await api("usefulness/feedback", "POST", unanswered(question));
-      set("Kept under Insights → Usefulness.");
+      set("Kept under Settings → Saved feedback.");
     } catch (e) {
       set((e as Error).message);
     }

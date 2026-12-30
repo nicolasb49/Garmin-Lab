@@ -15,6 +15,7 @@ import {
   dayLevel,
   ratingText,
   symptomChanges,
+  selectedComplaint,
   withDayRows,
 } from "../src/monitoring.ts";
 import { plus } from "../src/model.ts";
@@ -29,6 +30,17 @@ const pain = {
   phase: "daily",
 };
 const key = pair(pain);
+
+test("complaint links select only known region and symptom pairs", () => {
+  const data = {
+    complaints: { "1-4": "Back", "2-5": "Calf" },
+    complaint: "1-4",
+  };
+  assert.equal(selectedComplaint(data, "2-5"), "2-5");
+  for (const id of [undefined, "9-9", "constructor", "__proto__"])
+    assert.equal(selectedComplaint(data, id), "1-4");
+  assert.equal(selectedComplaint(undefined, "2-5"), undefined);
+});
 
 test("each 0–10 intensity has a distinct description, including an explicit zero", () => {
   assert.equal(new Set(intensity).size, 11);

@@ -1,5 +1,4 @@
 import { clock, duration, num } from "./model.ts";
-import type { Stage } from "./usefulnessData";
 type Measure = {
   name: string;
   unit: string;
@@ -19,11 +18,6 @@ export type Query = {
   condition: string;
   temperature: boolean;
   tag: string;
-};
-export type Settings = {
-  minimum: number;
-  coverage: number;
-  focus: Record<string, string>;
 };
 export type Question = {
   index: number;
@@ -58,8 +52,6 @@ export type Question = {
   // Automatic questions only.
   key?: string;
   decision?: string;
-  stage?: Stage;
-  hidden?: boolean;
   family: number;
   manual: boolean;
   minimum: number;
@@ -114,8 +106,6 @@ export type Overview = Period & {
   tags: string[];
   goals: string[];
   order: string[];
-  settings: Settings;
-  topics: Record<string, string>;
 };
 export const evidence = {
   consistent: "Supported association",
@@ -197,13 +187,6 @@ export function groupedQuestions(data: Overview) {
   return {
     emerging: data.emerging.map((i) => data.questions[i]),
     supported: data.supported.map((i) => data.questions[i]),
-    withheld: data.questions
-      .filter((q) => q.status === "insufficient" && !q.hidden)
-      .sort(
-        (a, b) =>
-          b.n - a.n ||
-          data.order.indexOf(a.topic) - data.order.indexOf(b.topic),
-      ),
   };
 }
 
