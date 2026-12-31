@@ -29,7 +29,7 @@ import {
 import { AskLink } from "./Navigation";
 import { ReturnToSport } from "./ReturnToSport";
 import { RecentRuns } from "./RecentRuns";
-import { RunningLevelPanel } from "./RunningLevel";
+import { SameEffortPanel } from "./SameEffort";
 import { SportProgress, type Selection } from "./SportProgress";
 
 const SwimmingProgress = lazy(() => import("./SwimmingProgress"));
@@ -156,7 +156,7 @@ export default function SportPage({
       {!weekly &&
         !compare &&
         (sport === "running" ? (
-          <RunningLevelPanel view={view} />
+          <SameEffortPanel sport="running" view={view} />
         ) : (
           <ReturnToSport sport={sport} activities={view.activities} />
         ))}
@@ -227,6 +227,9 @@ export default function SportPage({
                   ) : undefined
                 }
               />
+              {sport === "cycling" && (
+                <SameEffortPanel sport="cycling" view={view} />
+              )}
               <ComparisonNote data={data} />
             </>
           )}

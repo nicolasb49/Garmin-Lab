@@ -7,6 +7,7 @@ import { matchingDays } from "./ProgressUI";
 import { timelineLink, type Benchmark } from "./progress";
 import { useLocalData } from "./useRecovery";
 import { RecentSwims } from "./RecentSwims";
+import { SameEffortPanel } from "./SameEffort";
 import { SwimThreshold } from "./SwimThreshold";
 import { DevelopmentChart, Efficiency, type Mark } from "./SwimCharts";
 import {
@@ -656,6 +657,7 @@ export default function SwimmingProgress({
           </div>
         </>
       )}
+      <SameEffortPanel sport="swimming" view={view} />
     </>
   );
 }

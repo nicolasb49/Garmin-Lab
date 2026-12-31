@@ -1,7 +1,7 @@
 import { type Day, dateText, label, plus, today } from "./model.ts";
 import { fatigue, wellbeing } from "./monitoring.ts";
 import type { Highlight } from "./progress";
-import type { LevelSummary } from "./runData";
+import type { Effort } from "./effortData";
 
 // The response of GET /api/overview. The server applies every rule behind a verdict.
 export type NightlyKey = "sleep" | "hrv" | "resting";
@@ -57,7 +57,7 @@ export type SportRow = {
     | "steady"
     | "lower"
     | "returning"
-    // Running only: still slower than before a break, at the same heart rate.
+    // Still below the level from before a break, at the same heart rate.
     | "rebuilding"
     | "open"
     | "paused"
@@ -69,8 +69,10 @@ export type SportRow = {
   last: string | null;
   highlight?: Highlight | null;
   return?: SportReturn | null;
-  // Running only, in place of the return. Missing without a steady outdoor run.
-  level?: LevelSummary;
+  // Running and cycling, in place of the return. Missing without a steady session.
+  level?: Omit<Effort, "status" | "highlight">;
+  // Swimming only, once it has a verdict. It then decides the status.
+  effort?: Effort;
   // Strength only: the exercise chosen in Settings, or null for the best covered one.
   exercise?: string | null;
   // Swimming only. The all-time longest continuous freestyle set and the optional target.
@@ -224,15 +226,13 @@ export function headline(rows: StatusRow[]) {
   const good: string[] = [],
     watch: string[] = [],
     gaps: string[] = [];
-  const back = rows.some(
-    (r) => r.kind === "sport" && r.status === "rebuilding",
-  );
   const sports = (status: string) =>
     rows.flatMap((r) =>
       r.kind === "sport" && r.status === status
         ? [label(r.sport).toLowerCase()]
         : [],
     );
+  const back = sports("rebuilding");
   for (const status of ["improving", "steady"]) {
     const found = sports(status);
     if (found.length)
@@ -274,7 +274,14 @@ export function headline(rows: StatusRow[]) {
         .filter(Boolean)
         .join(" ") || "Not enough recent data for a verdict yet.",
     gaps: [
-      back && "Running is not back at its level from before the break.",
+      back.length &&
+        sentence(
+          list(back) +
+            (back.length > 1
+              ? " are not back at their"
+              : " is not back at its") +
+            " level from before the break",
+        ),
       gaps.length && sentence("no verdict yet for " + list(gaps)),
     ]
       .filter(Boolean)

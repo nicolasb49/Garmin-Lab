@@ -1,21 +1,21 @@
-.running-level > strong {
+.same-effort > strong {
   display: block;
   margin-top: 6px;
   font-size: 22px;
   letter-spacing: -0.02em;
   line-height: 1.35;
 }
-.running-level > p {
+.same-effort > p {
   color: var(--dim);
 }
-.running-level > p b {
+.same-effort > p b {
   color: var(--bright);
 }
-.level-chart {
+.same-effort-chart {
   height: 240px;
   margin: 14px 0 8px;
 }
-.running-level details p {
+.same-effort details p {
   max-width: 80ch;
   margin-top: 8px;
 }

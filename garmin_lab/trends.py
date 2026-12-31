@@ -1,11 +1,13 @@
 """One definition of a comparable day, period change and numeric status."""
 
 from collections import defaultdict
+from datetime import timedelta
 from statistics import median, quantiles
 
 from .review import median_change
 
 CHANGE = 3  # percent between matched medians. A display rule, not a clinical one.
+PAUSE = 28  # days without a session
 
 
 def category(metric):
@@ -76,6 +78,10 @@ def daily_trend(rows, metric, unit, split, *, separated=False):
     if unit == "swim" and "recentRange" in result:
         result["paceRange"] = result["recentRange"]
     return result
+
+
+def paused(last, today):
+    return last < str(today - timedelta(days=PAUSE - 1))
 
 
 def performance(group):

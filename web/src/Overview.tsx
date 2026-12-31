@@ -65,7 +65,14 @@ import {
 } from "./progress";
 import { RecentTraining } from "./RecentTraining";
 import { ReturnLine } from "./ReturnToSport";
-import { type LevelSummary, levelNote, levelTitle } from "./runData";
+import {
+  effortNote,
+  effortTitle,
+  heartRate,
+  measured,
+  sameEffortLine,
+  sessionWords,
+} from "./effortData";
 import { awaitingSets } from "./strength";
 import { metres } from "./swimData";
 import { useLocalData } from "./useRecovery";
@@ -103,7 +110,9 @@ function SportDetail({ row }: { row: SportRow }) {
       </>
     );
   if (row.level && b)
-    return <LevelDetail row={row} level={row.level} item={b} />;
+    return (
+      <LevelDetail level={{ ...row.level, status: row.status }} item={b} />
+    );
   // The return has its own benchmark. A second one without a change adds nothing.
   if (row.status === "returning" && row.return)
     return <ReturnLine item={row.return} />;
@@ -130,6 +139,7 @@ function SportDetail({ row }: { row: SportRow }) {
       ) : (
         "No comparable efforts yet"
       )}
+      {row.effort && <small>{sameEffortLine(row.effort)}</small>}
       {target != null && (
         <small>
           {longest
@@ -142,40 +152,37 @@ function SportDetail({ row }: { row: SportRow }) {
   );
 }
 
-// Pace at one heart rate, against the weeks before or the ones before a break.
+// Pace or power at one heart rate, against the weeks before or before a break.
 function LevelDetail({
-  row: { status },
   level,
   item: b,
 }: {
-  row: SportRow;
-  level: LevelSummary;
+  level: NonNullable<SportRow["level"]> & { status: SportRow["status"] };
   item: Highlight;
 }) {
-  const { back, bpm, pause } = level;
-  const note = levelNote({ ...level, highlight: b });
+  const { back, pause, sport, apart } = level;
+  const at = `${measured(sport)} at ${heartRate(level)}`;
+  const note = effortNote({ ...level, highlight: b });
   if (b.delta == null)
     return (
       <>
         {back
-          ? `Back since ${dateText(pause!.day)} after ${pause!.gap} days without a run`
-          : `Pace at ${bpm} bpm`}
+          ? `Back since ${dateText(pause!.day!)} after ${pause!.gap} days without a ${sessionWords(sport).one}`
+          : at}
         <small>
-          {back || level.apart
-            ? note
-            : `${matchingDays(b)}, needs ${b.window} each`}
+          {back || apart ? note : `${matchingDays(b)}, needs ${b.window} each`}
         </small>
       </>
     );
   return (
     <>
-      Pace at {bpm} bpm{" "}
+      {at}{" "}
       <b>
         {formatValue(b.previous, b.unit, true)} →{" "}
         {formatValue(b.current, b.unit)}
       </b>
       <small>
-        {back ? levelTitle({ status, highlight: b, back }) : matchingDays(b)}
+        {back ? effortTitle({ ...level, highlight: b }) : matchingDays(b)}
       </small>
       {note && <small>{note}</small>}
     </>
@@ -578,10 +585,12 @@ function Headline({ data }: { data: OverviewData }) {
           explain a difference.
         </p>
         <p>
-          Running converts every steady run to one heart rate, so easy and hard
-          runs compare. Both sides need similar heart rates. After two weeks or
-          more without a run, the comparison is with the six weeks before that
-          break.
+          A faster session can simply be a harder one, so endurance sports
+          compare at the same heart rate. Steady runs and rides are converted to
+          one heart rate, and both sides need similar efforts. Swims compare
+          sets of one distance at a similar heart rate, or matched sets alone
+          while those are too few. After two weeks or more off, the comparison
+          is with the six weeks before that break.
         </p>
         <p>
           Recovery compares seven nights with the 28 before. A measure stands

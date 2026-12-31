@@ -9,12 +9,11 @@ from .moments import DAY
 from .progress import highlight, period_progress
 from .reaction import training_board
 from .review import DEFAULT_WEEKS, SPORTS, last_completed_day, periods
-from .running_level import running_level
+from .same_effort import UNITS, same_effort
 from .swimming import freestyle_sets
-from .trends import performance, representative
+from .trends import paused, performance, representative
 
 # Display rules without clinical calibration.
-PAUSE = 28  # days without a session
 NOTABLE = 3  # symptom rating out of 10
 # The direction that deserves a look, per nightly measure.
 ADVERSE = {"sleep": -1, "hrv": -1, "resting": 1}
@@ -170,10 +169,6 @@ def symptoms(conn, today):
     return result
 
 
-def paused(last, today):
-    return last < str(today - (PAUSE - 1) * DAY)
-
-
 def sport_rows(conn, days, today):
     end = last_completed_day(today)
     first, split = periods(end, DEFAULT_WEEKS)
@@ -222,10 +217,13 @@ def sport_rows(conn, days, today):
                     key=lambda p: p["value"],
                     default=None,
                 )
-            level = running_level(conn, days, end) if sport == "running" else None
+            level = None
+            if sport in UNITS and last and not paused(last, today):
+                level = same_effort(conn, days, sport, end)
             if level:
-                # Every steady outdoor run counts, at one common heart rate.
-                del level["runs"], level["windows"]
+                del level["sessions"], level["windows"]
+            if level and sport != "swimming":
+                # Every steady run or ride counts, at one common heart rate.
                 item.update(
                     highlight=level.pop("highlight"),
                     status=level.pop("status"),
@@ -240,6 +238,9 @@ def sport_rows(conn, days, today):
                     **{"return": returned},
                 )
                 back = returned and returned["day"] >= str(split)
+                if level and level["status"] != "open":
+                    # A faster swim can be a harder one, so equal effort decides.
+                    item.update(status=level["status"], effort=level)
             if item["status"] == "open" and back:
                 item["status"] = "returning"
         if not last:

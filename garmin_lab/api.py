@@ -27,7 +27,7 @@ from .planning import Plan, Profile, analysis_profile
 from .progress import period_progress, progress, records_for_sport
 from .recent_training import recent_training
 from .review import DEFAULT_WEEKS, last_completed_day, periods, review
-from .running_level import running_level
+from .same_effort import same_effort
 from .swim_progress import swimming_progress
 from .sync import Sync
 from .usefulness import router as usefulness_router
@@ -207,11 +207,11 @@ def sport_return(sport: Literal["running", "cycling", "swimming", "strength"]):
         return moments.sport_return(conn, days(conn), sport, last_completed_day())
 
 
-@app.get("/api/progress/running")
-def pace_at_one_heart_rate():
+@app.get("/api/progress/effort")
+def output_at_the_same_heart_rate(sport: Literal["running", "cycling", "swimming"]):
     with db.connect() as conn:
         conn.execute("BEGIN")
-        return running_level(conn, days(conn), last_completed_day())
+        return same_effort(conn, days(conn), sport, last_completed_day())
 
 
 @app.get("/api/progress/records")
