@@ -1,4 +1,4 @@
-import type { Activity, Day } from "./model";
+import { plus, type Activity, type Day } from "./model.ts";
 
 export type Category = {
   id: number;
@@ -69,6 +69,8 @@ export const intensity = [
   "Worst imaginable",
 ];
 export const levelLabel = (n: number) => n + " · " + intensity[n];
+// Ratings 1–2, 3–4, 5–6 and 7–10 each get one shade. Zero stays neutral.
+export const painStep = (level: number) => Math.min(4, Math.ceil(level / 2));
 export const pair = (o: Complaint) => "symptom-" + o.region + "-" + o.symptom;
 
 export function selectedComplaint(
@@ -78,6 +80,28 @@ export function selectedComplaint(
   return requested && defaults && Object.hasOwn(defaults.complaints, requested)
     ? requested
     : defaults?.complaint;
+}
+
+// The complaint that stands highest now, by its latest day rating within two weeks.
+// Equal ratings go to the more recent one. Older ratings only count without any.
+export function leadingComplaint(readings: Reading[], end: string) {
+  const latest = new Map<string, { day: string; level: number }>();
+  const groups = dayRatings(readings)
+    .filter((group) => group[0].observed_day <= end)
+    .sort((a, b) => b[0].observed_day.localeCompare(a[0].observed_day));
+  for (const group of groups) {
+    const key = pair(group[0]);
+    if (!latest.has(key))
+      latest.set(key, { day: group[0].observed_day, level: dayLevel(group)! });
+  }
+  const since = plus(end, -13);
+  const rated = [...latest].sort(
+    ([, a], [, b]) =>
+      Number(b.day >= since) - Number(a.day >= since) ||
+      b.level - a.level ||
+      b.day.localeCompare(a.day),
+  );
+  return rated[0]?.[0];
 }
 
 type Rating = { phase: Moment; level: number | null };

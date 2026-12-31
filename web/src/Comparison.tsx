@@ -267,7 +267,7 @@ function EffortChart({
                 isAnimationActive={false}
                 strokeWidth={2}
                 dot={{ r: 2 }}
-                stroke="#22334d"
+                stroke="var(--bright)"
                 connectNulls
               />
             )}

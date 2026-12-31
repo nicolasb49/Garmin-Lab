@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { num, clock, duration, dist, dateText } from "./model";
+import {
+  axisTime,
+  num,
+  clock,
+  duration,
+  dist,
+  dateText,
+  timeTicks,
+} from "./model";
 import { axis, grid, tooltip, Blank } from "./components";
 import {
   CartesianGrid,
@@ -69,10 +77,10 @@ export default function TrendChart({
   const key = measure?.key ?? (present.includes(chosen) ? chosen : present[0]);
   const baseline = measure && data.some((row) => row.baseline != null);
   const scale = key?.startsWith("symptom-")
-    ? [0, 10]
+    ? [0, 2, 4, 6, 8, 10]
     : ["fatigue", "wellbeing"].includes(key)
-      ? [1, 5]
-      : null;
+      ? [1, 2, 3, 4, 5]
+      : undefined;
   const bars = [
     "duration",
     "activeTime",
@@ -86,6 +94,10 @@ export default function TrendChart({
     "count",
     "reps",
   ].includes(key);
+  const hours =
+    bars && ["duration", "activeTime", "elapsedTime", "restTime"].includes(key)
+      ? timeTicks(data.map((d) => d[key] as number | null))
+      : undefined;
   return (
     <section className="trend">
       {!measure && (
@@ -141,11 +153,20 @@ export default function TrendChart({
               />
               <YAxis
                 {...axis}
-                domain={scale ?? (bars ? [0, "auto"] : ["auto", "auto"])}
+                domain={
+                  scale
+                    ? [scale[0], scale[scale.length - 1]]
+                    : hours
+                      ? [0, hours[hours.length - 1]]
+                      : bars
+                        ? [0, "auto"]
+                        : ["auto", "auto"]
+                }
+                ticks={scale ?? hours}
                 reversed={key === "pace" || key === "swimPace"}
                 allowDecimals={!["count", "reps", "sets"].includes(key)}
                 width={70}
-                tickFormatter={(v) => fmt(key, v)}
+                tickFormatter={(v) => (hours ? axisTime(v) : fmt(key, v))}
               />
               <CartesianGrid {...grid} />
               <Tooltip
@@ -168,7 +189,7 @@ export default function TrendChart({
               {baseline && (
                 <Line
                   dataKey="baseline"
-                  stroke="#74869d"
+                  stroke="var(--faint)"
                   strokeDasharray="5 4"
                   strokeWidth={1.6}
                   dot={false}

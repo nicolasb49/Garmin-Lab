@@ -24,8 +24,8 @@
 }
 .week-interpretation {
   border-radius: 10px;
-  background: #f0f9f7;
-  border: 1px solid #d5ece6;
+  background: var(--bg);
+  border: 1px solid var(--line);
 }
 .week-toggle,
 .week-more {
@@ -39,16 +39,16 @@
   border-radius: inherit;
   font-size: 14px;
   font-weight: 600;
-  color: #126657;
+  color: var(--bright);
   text-align: left;
 }
 .week-toggle svg {
   flex: none;
 }
 .week-toggle span {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 470;
-  color: #41685f;
+  color: var(--muted);
   margin-left: auto;
   text-align: right;
 }
@@ -56,7 +56,7 @@
   transform: rotate(180deg);
 }
 .week-reading {
-  border-top: 1px solid #d5ece6;
+  border-top: 1px solid var(--line);
   padding: 16px;
 }
 .week-reading .analyst-answer {
@@ -101,7 +101,7 @@
 }
 .week-breakdown .sport-name small {
   font-weight: 450;
-  font-size: 11px;
+  font-size: 12px;
 }
 .week-breakdown .sport {
   width: 32px;
@@ -120,6 +120,7 @@
   border-radius: 5px;
   overflow: hidden;
   display: flex;
+  gap: 2px;
   margin: 18px 0 12px;
 }
 .week-zone {
@@ -128,7 +129,7 @@
   align-items: center;
   gap: 4px;
   color: var(--dim);
-  font-size: 12px;
+  font-size: 13px;
   min-height: 29px;
   white-space: nowrap;
 }
@@ -172,7 +173,7 @@
   align-items: center;
 }
 .week-chart > small {
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 3px;
   color: var(--muted);
 }
@@ -193,7 +194,7 @@
 .week-bars button:is(:hover, .highlight) {
   color: inherit;
   opacity: 1;
-  background: #f3f6fb;
+  background: var(--soft);
 }
 .week-bars button:not(:has(span)) {
   align-items: center;
@@ -296,7 +297,7 @@
 @container (max-width: 340px) {
   .week-breakdown :is(td, th) {
     white-space: normal;
-    font-size: 11px;
+    font-size: 12px;
   }
   .week-zone {
     grid-template-columns: auto 1fr 1fr 0.8fr;
@@ -307,7 +308,7 @@
   }
   .week-zone,
   .week-zone b {
-    font-size: 11px;
+    font-size: 12px;
   }
   .week-zones select {
     padding-inline: 5px;

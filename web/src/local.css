@@ -1,6 +1,6 @@
 .local-source {
-  color: var(--accent);
-  font-size: 11px;
+  color: var(--muted);
+  font-size: 12px;
 }
 .volume-note {
   margin-top: 16px;
@@ -123,6 +123,10 @@
   width: 100%;
   text-align: left;
 }
+/* The hint it carries must stay readable while it cannot be closed. */
+.movement-toggle:disabled {
+  opacity: 1;
+}
 .movement-toggle > span {
   display: grid;
   gap: 3px;
@@ -156,7 +160,7 @@
   align-items: center;
   gap: 12px;
   padding: 14px;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--control);
   border-radius: 10px;
   text-align: left;
 }
@@ -214,7 +218,7 @@
 }
 .lift-row > span,
 .lift-row > abbr {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 .lift-row > abbr {
@@ -249,7 +253,7 @@
 .effort-label {
   margin: 4px 0 2px 36px;
   color: var(--accent);
-  font-size: 12px;
+  font-size: 13px;
 }
 .lift-actions {
   margin-top: 10px;
@@ -266,7 +270,7 @@
   font-size: 13px;
 }
 .template-tools small {
-  color: #08745c;
+  color: var(--good);
 }
 @media (max-width: 760px) {
   .sport-head:has(.actions .secondary) .actions {
@@ -320,7 +324,7 @@
   }
   .effort-fields label.inline-check {
     gap: 3px;
-    font-size: 11px;
+    font-size: 12px;
   }
   .strength-editor .effort-fields input {
     padding: 6px;
@@ -347,7 +351,7 @@
     width: 22px;
   }
   .reuse-row span {
-    font-size: 11px;
+    font-size: 12px;
   }
 }
 

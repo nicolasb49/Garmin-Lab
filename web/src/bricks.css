@@ -9,8 +9,8 @@
   flex-wrap: wrap;
 }
 .brick-title > svg {
-  color: #088976;
-  background: #e4f6f1;
+  color: var(--dim);
+  background: var(--soft);
   width: 48px;
   height: 48px;
   border-radius: 14px;
@@ -37,7 +37,7 @@
   flex: none;
 }
 .brick-review {
-  border-top: 3px solid #21a98a;
+  border-top: 3px solid var(--warn);
 }
 .brick-pair {
   display: grid;
@@ -78,7 +78,7 @@
 .brick-fields label,
 .brick-fields legend,
 .brick-filter-note {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--dim);
 }
 .brick-fields input {
@@ -195,7 +195,7 @@
 .brick-baseline th {
   position: sticky;
   top: 0;
-  background: white;
+  background: var(--surface);
   z-index: 1;
 }
 .bricks .brick-method,

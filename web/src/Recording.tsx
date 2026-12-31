@@ -223,8 +223,8 @@ export default function Recording({ a }: { a: Activity }) {
                     height={20}
                     travellerWidth={7}
                     tickFormatter={clock}
-                    stroke="#738087"
-                    fill="#f3f6fa"
+                    stroke="var(--faint)"
+                    fill="var(--soft)"
                   />
                 </LineChart>
               </ResponsiveContainer>

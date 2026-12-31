@@ -1,4 +1,4 @@
-import { dateText, label } from "./model.ts";
+import { type Day, dateText, label, plus, today } from "./model.ts";
 import { fatigue, wellbeing } from "./monitoring.ts";
 import type { Highlight } from "./progress";
 
@@ -160,11 +160,20 @@ const list = (items: string[]) => new Intl.ListFormat("en-GB").format(items);
 const sentence = (text: string) =>
   text.replace(/^./, (c) => c.toUpperCase()) + ".";
 
-// Rows without anything to act on or judge share one line below the others.
-export const quiet = (row: StatusRow) =>
-  row.status === "paused" ||
-  row.status === "clear" ||
-  (row.kind === "sport" && row.status === "none");
+// Sports without anything to act on or judge share one line below the others.
+export const quiet = (row: SportRow) =>
+  row.status === "paused" || row.status === "none";
+
+// The 28 usual nights and the seven recent ones behind a reading, oldest first.
+// Today counts once it is recorded, as on the server.
+export function nights(days: Day[], key: NightlyKey, now = today()) {
+  const values = new Map(days.map((d) => [d.day, d[key] ?? null]));
+  const end = values.get(now) != null ? now : plus(now, -1);
+  return Array.from({ length: 35 }, (_, i) => {
+    const day = plus(end, i - 34);
+    return { day, value: values.get(day) ?? null };
+  });
+}
 
 // Name what goes well, then every exception, then every gap. Never an overall verdict.
 export function headline(rows: StatusRow[]) {
@@ -227,9 +236,7 @@ export function symptomTrend({ change }: Pick<SymptomRow, "change">) {
   return (change > 0 ? "Higher" : "Lower") + " than the week before";
 }
 
-export function quietText(row: StatusRow) {
-  if (row.kind === "symptom") return row.name + " " + ratingLabel(row.level);
-  if (row.kind !== "sport") return "";
+export function quietText(row: SportRow) {
   return (
     label(row.sport) +
     (row.last

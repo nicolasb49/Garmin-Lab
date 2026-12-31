@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sportMetrics, monday, plus } from "../src/model.ts";
+import {
+  axisTime,
+  dailyTraining,
+  monday,
+  plus,
+  sportMetrics,
+  timeTicks,
+} from "../src/model.ts";
 
 test("swim pace uses only matched active time and distance", () => {
   const [time, distance, pace] = sportMetrics("swimming", [
@@ -54,4 +61,32 @@ test("strength distinguishes missing sets from measured zero reps", () => {
 test("a Monday week can cross a year boundary", () => {
   assert.equal(monday("2027-01-03"), "2026-12-28");
   assert.equal(plus(monday("2027-01-03"), 7), "2027-01-04");
+});
+
+test("time axes use whole steps that cover the largest value", () => {
+  const hours = (list) => list.map((s) => s / 3600);
+  assert.deepEqual(hours(timeTicks([40020, null])), [0, 4, 8, 12]);
+  assert.deepEqual(hours(timeTicks([16260])), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(timeTicks([1500]), [0, 300, 600, 900, 1200, 1500]);
+  assert.deepEqual(timeTicks([]), [0, 60]);
+  assert.ok(timeTicks([1e7]).at(-1) >= 1e7);
+  assert.ok(timeTicks([1e7]).length < 8);
+  assert.deepEqual([0, 1800, 7200].map(axisTime), ["0", "30m", "2h"]);
+});
+
+test("daily training groups sports and skips unknown durations", () => {
+  const rows = dailyTraining(
+    [
+      { start: "2026-03-10T08:00", sport: "running", duration: 600 },
+      { start: "2026-03-10T18:00", sport: "running", duration: 300 },
+      { start: "2026-03-10T19:00", sport: "soccer", duration: 100 },
+      { start: "2026-03-11T08:00", sport: "strength", duration: null },
+      { start: "2026-03-12T08:00", sport: "running", duration: 900 },
+    ],
+    ["2026-03-10", "2026-03-11"],
+  );
+  assert.deepEqual(rows, [
+    { day: "2026-03-10", total: 1000, sports: { running: 900, other: 100 } },
+    { day: "2026-03-11", total: 0, sports: {} },
+  ]);
 });

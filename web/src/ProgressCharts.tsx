@@ -22,6 +22,8 @@ import {
   sports,
   duration,
   num,
+  axisTime,
+  timeTicks,
 } from "./model";
 import { axis, grid, tooltip, Blank } from "./components";
 import {
@@ -156,6 +158,10 @@ export function TrainingVolume({
     undefined,
   );
   const totalWeeks = result.weeks.length;
+  const ticks =
+    chosen === "time" || chosen === "activeTime"
+      ? timeTicks(result.weeks.map((w) => w.value))
+      : undefined;
   return (
     <section className="panel training-volume">
       <div className="section-title">
@@ -230,19 +236,22 @@ export function TrainingVolume({
                   {...axis}
                   width={chosen === "distance" ? 62 : 48}
                   allowDecimals={false}
-                  domain={chosen === "trainingDays" ? [0, 7] : [0, "auto"]}
+                  domain={
+                    ticks
+                      ? [0, ticks[ticks.length - 1]]
+                      : chosen === "trainingDays"
+                        ? [0, 7]
+                        : [0, "auto"]
+                  }
+                  ticks={ticks}
                   tickFormatter={(v) =>
-                    chosen === "time" || chosen === "activeTime"
-                      ? v
-                        ? num(v / 3600, "h", 1)
-                        : "0"
-                      : volumeValue(v, chosen, true)
+                    ticks ? axisTime(v) : volumeValue(v, chosen, true)
                   }
                 />
                 <ReferenceLine
                   x={data.current.from}
                   position="start"
-                  stroke="#92a4bc"
+                  stroke="var(--faint)"
                   strokeDasharray="4 4"
                 />
                 <Tooltip
@@ -280,7 +289,9 @@ export function TrainingVolume({
                     dataKey={k}
                     stackId="volume"
                     maxBarSize={44}
-                    fill={color(sport ?? (stacked ? k : "swimming"))}
+                    fill={sport || stacked ? color(sport ?? k) : "var(--total)"}
+                    stroke="var(--surface)"
+                    strokeWidth={stacked ? 1 : 0}
                     radius={i === series.length - 1 ? [3, 3, 0, 0] : 0}
                     isAnimationActive={false}
                   />
@@ -475,13 +486,17 @@ export function PerformanceChart({
                       { x: h.start, y: h.value },
                       { x: h.end, y: h.value },
                     ]}
-                    stroke="#405878"
+                    stroke="var(--dim)"
                     strokeWidth={1.6}
                     strokeDasharray="6 4"
                   />
                 ),
             )}
-            <ReferenceLine x={split} stroke="#92a4bc" strokeDasharray="4 4" />
+            <ReferenceLine
+              x={split}
+              stroke="var(--faint)"
+              strokeDasharray="4 4"
+            />
             <Tooltip
               {...tooltip}
               content={({ active, payload }) => {
@@ -509,7 +524,12 @@ export function PerformanceChart({
               stroke={c}
               strokeOpacity={0}
               strokeWidth={1.5}
-              dot={{ fill: c, stroke: "white", strokeOpacity: 1, r: 4 }}
+              dot={{
+                fill: c,
+                stroke: "var(--surface)",
+                strokeOpacity: 1,
+                r: 4,
+              }}
               activeDot={{ r: 5 }}
               isAnimationActive={false}
             />
@@ -530,7 +550,7 @@ export function PerformanceChart({
                 r={6}
                 stroke={c}
                 strokeWidth={2}
-                fill="white"
+                fill="var(--surface)"
               />
             )}
             {record &&
@@ -540,7 +560,7 @@ export function PerformanceChart({
                   x={stamp(record.day)}
                   y={record.value}
                   fill="none"
-                  stroke="#b37c0e"
+                  stroke="var(--record)"
                   strokeWidth={2}
                   r={8}
                   ifOverflow="extendDomain"

@@ -60,7 +60,7 @@
 }
 .evidence,
 .evidence-meta {
-  font-size: 12px;
+  font-size: 13px;
 }
 .evidence {
   font-weight: 620;
@@ -68,7 +68,7 @@
   margin-right: 12px;
 }
 .evidence.consistent {
-  color: #06795c;
+  color: var(--good);
 }
 .evidence.exploratory {
   color: var(--accent);
@@ -81,7 +81,7 @@
   gap: 3px;
   text-align: right;
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--dim);
 }
 .difference strong {
@@ -139,7 +139,7 @@
 }
 .pair-plot {
   min-width: 0;
-  font-size: 12px;
+  font-size: 13px;
   text-align: center;
 }
 .pair-plot figcaption {
@@ -151,7 +151,7 @@
 }
 .pair-tip {
   padding: 8px 12px;
-  background: white;
+  background: var(--surface);
   border-radius: 8px;
   border: 1px solid var(--line);
   text-align: left;
@@ -220,7 +220,7 @@
 }
 .observation-head {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .observation-head span:first-child,
 .insights .observation summary span:first-child {
@@ -250,7 +250,7 @@
   font-weight: 650;
 }
 .insights .observation summary small {
-  font-size: 12px;
+  font-size: 13px;
   margin-left: 14px;
   color: var(--dim);
 }

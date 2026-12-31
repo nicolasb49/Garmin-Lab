@@ -121,7 +121,7 @@ export function DevelopmentChart({
             />
             <ReferenceLine
               x={stamp(data.current.from) - 43200000}
-              stroke="#92a4bc"
+              stroke="var(--faint)"
               strokeDasharray="4 4"
             />
             {endurance && data.target != null && (
@@ -204,7 +204,10 @@ export function Efficiency({ group, open }: { group?: Interval; open: Open }) {
       first === last
         ? 1
         : (stamp(p.day) - stamp(first)) / (stamp(last!) - stamp(first));
-    return { ...p, fill: `hsl(215 78% ${78 - f * 42}%)` };
+    return {
+      ...p,
+      fill: `color-mix(in srgb, var(--swim-long) ${f * 100}%, var(--swim-short))`,
+    };
   });
   const technique = group?.technique;
   return (

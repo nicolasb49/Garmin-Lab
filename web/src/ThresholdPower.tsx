@@ -90,7 +90,7 @@ function EstimateChart({
             strokeWidth={2.5}
             dot={{
               fill: color("cycling"),
-              stroke: "white",
+              stroke: "var(--surface)",
               strokeWidth: 1.5,
               r: 4,
             }}

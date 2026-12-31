@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import { dateText, num, plus, stamp, type View } from "./model";
+import { color, dateText, num, plus, stamp, type View } from "./model";
 import { useLocalData } from "./useRecovery";
 import "./recentTraining.css";
 
@@ -51,6 +51,40 @@ const states = {
 const range = (key: Measure, low: number, high: number) =>
   amount(key, low).split(" ")[0] + "–" + amount(key, high);
 
+const measureSport: Record<Measure, string> = {
+  running: "running",
+  cycling: "cycling",
+  swimming: "swimming",
+  lower: "strength",
+  upper: "strength",
+};
+
+// Each measure has its own scale, up to its largest week shown.
+function UsualBar({
+  current,
+  usual,
+  history,
+  ink,
+}: Pick<Recent["rows"][number], "usual" | "history"> & {
+  current: number;
+  ink: string;
+}) {
+  const max =
+    Math.max(current, usual?.high ?? 0, ...history.map((w) => w.total)) || 1;
+  const at = (v: number) => (100 * v) / max + "%";
+  return (
+    <span className="usual-bar" aria-hidden="true">
+      {usual && (
+        <i
+          className="usual"
+          style={{ left: at(usual.low), width: at(usual.high - usual.low) }}
+        />
+      )}
+      <i className="value" style={{ width: at(current), background: ink }} />
+    </span>
+  );
+}
+
 function RunLine({ run }: { run: NonNullable<Recent["latestRun"]> }) {
   const { distance, longest, percent } = run;
   return (
@@ -82,8 +116,8 @@ export function RecentTraining({
     <section className="panel recent-training">
       <h2>Last 7 days</h2>
       <p>
-        {dateText(start)} – {dateText(end)} · Usual means the middle half of
-        your eight weeks before
+        {dateText(start)} – {dateText(end)} · The grey band is your usual week,
+        the middle half of the eight before
       </p>
       {rows.map(({ key, current, history, usual, state }) => {
         const format = (n: number) => amount(key, n);
@@ -96,6 +130,12 @@ export function RecentTraining({
                   <small>Working sets</small>
                 )}
               </span>
+              <UsualBar
+                current={current.total}
+                usual={usual}
+                history={history}
+                ink={color(measureSport[key])}
+              />
               <strong>
                 {!current.complete && "At least "}
                 {format(current.total)}

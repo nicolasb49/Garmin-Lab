@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CalendarDays, ChevronDown, Download } from "lucide-react";
 import { today, type View } from "./model";
+import { painStep } from "./monitoring";
 import { useLocalData } from "./useRecovery";
 import {
   ComplaintHistory,
@@ -95,7 +96,12 @@ function SymptomCourse({ report }: { report: Report }) {
             >
               <span aria-hidden="true">{level ?? "–"}</span>
               {level !== null && level > 0 && (
-                <div style={{ height: level * 3.6 }} />
+                <div
+                  style={{
+                    height: level * 3.6,
+                    background: `var(--pain-${painStep(level)})`,
+                  }}
+                />
               )}
             </li>
           );
@@ -371,13 +377,21 @@ function Recovery({ metrics }: Pick<Report, "metrics">) {
   );
 }
 
+// The PDF keeps its own print colours. Bands run from zero to 7–10.
+const bandColors = [
+  "var(--usual)",
+  "var(--pain-1)",
+  "var(--pain-3)",
+  "var(--pain-4)",
+];
+
 function Details({ report }: { report: Report }) {
   const { symptoms: s, prior, metrics } = report;
   let offset = 0;
-  const segments = s.bands.map(({ color, count }) => {
+  const segments = s.bands.map(({ count }, i) => {
     const start = offset;
     offset += s.rated ? (count * 100) / s.rated : 0;
-    return color + " " + start + "% " + offset + "%";
+    return bandColors[i] + " " + start + "% " + offset + "%";
   });
   return (
     <details className="physio-details">
@@ -392,9 +406,9 @@ function Details({ report }: { report: Report }) {
           <div>
             <b>Höchster Symptomwert pro Tag</b>
             <div className="legend">
-              {s.bands.map(({ color, label, count }) => (
+              {s.bands.map(({ label, count }, i) => (
                 <span key={label}>
-                  <i style={{ background: color }} />
+                  <i style={{ background: bandColors[i] }} />
                   {label} · {days(count)}
                 </span>
               ))}

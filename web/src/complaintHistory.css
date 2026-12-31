@@ -20,7 +20,7 @@
   display: grid;
   gap: 3px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   min-width: 0;
   max-width: min(100%, 360px);
   grid-template-columns: minmax(0, 1fr);
@@ -69,7 +69,7 @@
 }
 .complaint-history .complaint-around {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .complaint-history details {
@@ -78,7 +78,7 @@
   border: none;
 }
 .complaint-history details summary {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--accent);
   margin: 2px 0;
 }
@@ -101,10 +101,52 @@
   table-layout: auto;
   font-variant-numeric: tabular-nums;
 }
-.complaint-changes :is(th, td):not(:first-child) {
+.complaint-history .complaint-changes :is(th, td) {
+  vertical-align: middle;
+}
+.complaint-history .complaint-changes th:first-child {
+  width: 30%;
+}
+.complaint-changes :is(th, td):nth-child(n + 3) {
   text-align: right;
   padding-inline: 3px;
   white-space: nowrap;
+}
+.change-days,
+.change-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.change-days i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  color: var(--surface);
+  font:
+    700 13px/1 system-ui,
+    sans-serif;
+}
+.change-bar {
+  flex-wrap: nowrap;
+  max-width: 320px;
+}
+.change-bar i {
+  flex-basis: 0;
+  width: auto;
+  height: 14px;
+  border-radius: 3px;
+}
+.complaint-changes .worse {
+  background: var(--pain-3);
+}
+.complaint-changes .same {
+  background: var(--faint);
+}
+.complaint-changes .better {
+  background: var(--good);
 }
 @container (max-width: 615px) {
   .complaint-days thead {

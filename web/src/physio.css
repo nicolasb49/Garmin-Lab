@@ -23,7 +23,7 @@
   gap: 12px 24px;
 }
 .physio-controls .switch {
-  background: #e9eef5;
+  background: var(--soft);
 }
 .physio-controls button {
   padding-block: 7px;
@@ -45,9 +45,9 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 10px;
-  border: 1px solid #d5dfea;
+  border: 1px solid var(--control);
   border-radius: 7px;
-  background: white;
+  background: var(--surface);
   pointer-events: none;
 }
 .physio .physio-range input {
@@ -77,7 +77,7 @@
 }
 .physio .section-title > span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .physio-summary {
   display: grid;
@@ -96,7 +96,7 @@
 }
 .physio-highlight strong {
   font-size: 26px;
-  color: var(--accent);
+  color: var(--bright);
   letter-spacing: -0.035em;
 }
 .physio-highlight strong span {
@@ -119,16 +119,16 @@
 .physio-latest details summary {
   color: var(--accent);
   margin-bottom: 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 .physio-latest time {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
 }
 .physio-course {
   container-type: inline-size;
   color: var(--dim);
-  font-size: 12px;
+  font-size: 13px;
 }
 .physio-course figcaption,
 .physio-axis {
@@ -150,23 +150,20 @@
   align-items: center;
   justify-content: flex-end;
   height: 52px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 16px;
 }
 .physio-course li div {
   width: min(72%, 26px);
   border-radius: 3px 3px 0 0;
-  background: #6894d4;
+  background: var(--pain-2);
 }
 .physio-course .latest {
-  color: var(--accent);
+  color: var(--bright);
   font-weight: 700;
 }
-.physio-course .latest div {
-  background: var(--accent);
-}
 .physio-axis {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 @container (max-width: 439px) {
@@ -219,7 +216,7 @@
 .physio-strength summary {
   width: fit-content;
   max-width: 100%;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--accent);
   padding: 1px 0 6px;
 }
@@ -245,7 +242,7 @@
 }
 .physio-strength p {
   margin: 4px 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 .physio-strength ul {
   max-height: 210px;
@@ -256,7 +253,7 @@
 }
 .physio-strength li {
   grid-template-columns: 1fr 1fr 1fr;
-  font-size: 12px;
+  font-size: 13px;
 }
 .physio-prior,
 .physio-recovery {
@@ -306,7 +303,7 @@
 }
 .physio-values span {
   margin-left: 8px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--dim);
   white-space: nowrap;
 }
@@ -392,7 +389,7 @@
     font-size: 22px;
   }
   .physio-strength li {
-    font-size: 11px;
+    font-size: 12px;
     gap: 4px;
   }
   .physio-values > div {
@@ -411,7 +408,7 @@
     white-space: normal;
   }
   .physio-details :is(th, td) {
-    font-size: 11px;
+    font-size: 12px;
     padding: 8px 3px;
   }
 }

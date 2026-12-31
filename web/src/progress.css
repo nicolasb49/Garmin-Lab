@@ -20,21 +20,21 @@
   max-width: 100%;
   display: flex;
   border-radius: 10px;
-  background: #e9eef5;
+  background: var(--soft);
 }
 .progress-range :is(a, button) {
   border-radius: 7px;
   color: var(--dim);
   padding: 7px clamp(9px, 0.9vw, 16px);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
   white-space: nowrap;
 }
 .progress-range [aria-pressed="true"],
 .progress-range [aria-current] {
-  color: var(--accent);
-  background: white;
-  box-shadow: 0 1px 4px #17294b1a;
+  color: var(--bright);
+  background: var(--raised);
+  box-shadow: 0 1px 4px var(--shadow);
 }
 .effort-switch {
   width: fit-content;
@@ -55,7 +55,7 @@
 .progress-grid select {
   min-height: 34px;
   padding: 6px 9px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 530;
   color: var(--dim);
   text-overflow: ellipsis;
@@ -86,7 +86,7 @@
 .benchmark-note,
 .chart-caption,
 .recovery-summary p {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   margin: 4px 0 12px;
 }
@@ -117,7 +117,7 @@
   display: flex;
   gap: 7px;
   align-items: center;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--dim);
 }
 .volume-legend a:hover {
@@ -189,7 +189,7 @@
 }
 .progress-change.unknown {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 460;
 }
 .comparison-note {
@@ -198,7 +198,7 @@
   border: 0;
 }
 .comparison-note summary {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   width: fit-content;
 }
@@ -239,7 +239,7 @@
   margin: 9px 0 17px;
 }
 .chart-caption .link {
-  font-size: 12px;
+  font-size: 13px;
 }
 .guidance {
   border-top: 1px solid var(--line);
@@ -307,7 +307,7 @@
   }
   .progress-range button {
     padding: 8px 2px;
-    font-size: 11px;
+    font-size: 12px;
     flex: auto;
   }
   .progress-heading .actions:has(:only-child) {
@@ -362,7 +362,7 @@
     grid-template-columns: 1fr 0 63px 54px;
   }
   .progress-range button {
-    font-size: 10px;
+    font-size: 12px;
   }
   .progress-heading .sport {
     display: none;
@@ -383,8 +383,8 @@
   padding: 7px 14px;
 }
 .measure-switch button[aria-pressed="true"] {
-  background: #e8f1ff;
-  color: #1858be;
+  background: var(--bright);
+  color: var(--on);
 }
 .benchmark-unit {
   color: var(--dim);
@@ -412,6 +412,7 @@
   }
   .progress-heading .actions:has(:nth-child(2)) {
     width: 100%;
+    flex-wrap: wrap;
   }
 }
 

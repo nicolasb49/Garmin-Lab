@@ -132,12 +132,12 @@ function Breakdown({ current, previous }: { current: Week; previous: Week }) {
 }
 
 const zoneColors = [
-  "#aebaca",
-  "#498be6",
-  "#12a082",
-  "#e7b444",
-  "#eb803b",
-  "#d34c61",
+  "var(--step-0)",
+  "var(--step-1)",
+  "var(--step-2)",
+  "var(--step-3)",
+  "var(--step-4)",
+  "var(--step-5)",
 ];
 
 function Zones({ rows, floors }: { rows: Activity[]; floors: number[] }) {
@@ -267,7 +267,7 @@ function Trends({ weeks, isCurrent }: { weeks: Week[]; isCurrent: boolean }) {
               </div>
               <div
                 className="week-bars"
-                style={{ color: training ? "var(--accent)" : color(key) }}
+                style={{ color: training ? "var(--total)" : color(key) }}
               >
                 {values.map(({ value, complete }, i) => (
                   <button

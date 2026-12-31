@@ -94,7 +94,7 @@ function PenaltyPlot({
             domain={[Math.min(0, ...vals) - 3, Math.max(0, ...vals) + 3]}
             tickFormatter={(v) => signed(v, "s")}
           />
-          <ReferenceLine y={0} stroke="#8797ae" strokeDasharray="4 4" />
+          <ReferenceLine y={0} stroke="var(--faint)" strokeDasharray="4 4" />
           <Tooltip
             {...tooltip}
             content={({ payload }) => {
@@ -116,7 +116,7 @@ function PenaltyPlot({
           />
           <Scatter
             dataKey="y"
-            fill={byPower ? "#09876e" : "#2164da"}
+            fill={byPower ? "var(--cycling)" : "var(--running)"}
             isAnimationActive={false}
             onClick={(point) => {
               if (point.payload?.row) select(point.payload.row.run);
@@ -258,7 +258,7 @@ function Kilometres({ rows }: { rows: Row[] }) {
             <Line
               dataKey="solo"
               name="Standalone"
-              stroke="#74869f"
+              stroke="var(--body)"
               strokeDasharray="5 3"
               strokeWidth={2}
               dot={{ r: 4 }}
@@ -267,7 +267,7 @@ function Kilometres({ rows }: { rows: Row[] }) {
             <Line
               dataKey="brick"
               name="After cycling"
-              stroke="#e16f29"
+              stroke="var(--running)"
               strokeWidth={2.5}
               dot={{ r: 4 }}
               isAnimationActive={false}
@@ -277,12 +277,12 @@ function Kilometres({ rows }: { rows: Row[] }) {
       </div>
       <div className="legend">
         <span>
-          <i style={{ background: "#e16f29" }} />
+          <i style={{ background: "var(--running)" }} />
           After cycling
         </span>
         {data.some((d) => d.solo != null) && (
           <span>
-            <i style={{ background: "#74869f" }} />
+            <i style={{ background: "var(--body)" }} />
             Standalone
           </span>
         )}

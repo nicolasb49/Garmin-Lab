@@ -1,6 +1,11 @@
 import { useMemo, useState } from "react";
 import { type View, dateText, dist, duration } from "./model";
-import { type Moment, aroundTraining, selectedComplaint } from "./monitoring";
+import {
+  type Moment,
+  aroundTraining,
+  painStep,
+  selectedComplaint,
+} from "./monitoring";
 import { ratingLabel } from "./overviewData";
 import { useLocalData } from "./useRecovery";
 import "./complaintHistory.css";
@@ -78,7 +83,7 @@ function DayRating({
     );
   return (
     <div>
-      <b>{ratingLabel(level)}</b>
+      <b className={"pain-tag pain-" + painStep(level)}>{ratingLabel(level)}</b>
       {around && <span className="complaint-around"> {around}</span>}
     </div>
   );
@@ -155,6 +160,12 @@ function sessionTitle(s: Session, name: string, de: boolean) {
   return parts.join(" · ");
 }
 
+const outcomes = [
+  ["worse", "↑"],
+  ["same", "="],
+  ["better", "↓"],
+] as const;
+
 function ChangeTable({
   groups,
   strength = false,
@@ -173,10 +184,11 @@ function ChangeTable({
       <thead>
         <tr>
           <th scope="col">{strength ? "Focus" : "Training"}</th>
-          <th scope="col">Days</th>
+          <th scope="col">Rating the day after</th>
           <th scope="col">Worse</th>
           <th scope="col">Same</th>
           <th scope="col">Better</th>
+          <th scope="col">Days</th>
         </tr>
       </thead>
       <tbody>
@@ -188,10 +200,33 @@ function ChangeTable({
                 <small>{group.withOtherSport} with another sport</small>
               )}
             </th>
-            <td>{group.days}</td>
+            <td>
+              {/* One square per day while they fit, then shares of one bar. */}
+              <div
+                className={group.days > 30 ? "change-bar" : "change-days"}
+                aria-hidden="true"
+              >
+                {outcomes.flatMap(([key, sign]) =>
+                  group.days > 30
+                    ? group[key] > 0 && (
+                        <i
+                          key={key}
+                          className={key}
+                          style={{ flexGrow: group[key] }}
+                        />
+                      )
+                    : Array.from({ length: group[key] }, (_, i) => (
+                        <i key={key + i} className={key}>
+                          {sign}
+                        </i>
+                      )),
+                )}
+              </div>
+            </td>
             <td>{group.worse}</td>
             <td>{group.same}</td>
             <td>{group.better}</td>
+            <td>{group.days}</td>
           </tr>
         ))}
       </tbody>

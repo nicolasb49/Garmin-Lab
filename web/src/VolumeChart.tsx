@@ -10,7 +10,7 @@ import {
 } from "recharts";
 
 import { axis, grid, tooltip } from "./components";
-import { color, dateText, duration, label } from "./model";
+import { axisTime, color, dateText, duration, label, timeTicks } from "./model";
 
 export default function VolumeChart({
   chart,
@@ -21,6 +21,9 @@ export default function VolumeChart({
   groups: string[];
   start?: string;
 }) {
+  const ticks = timeTicks(
+    chart.map((row) => groups.reduce((s, k) => s + Number(row[k] ?? 0), 0)),
+  );
   return (
     <div className="chart">
       <ResponsiveContainer width="100%" height="100%">
@@ -37,7 +40,13 @@ export default function VolumeChart({
             }
             minTickGap={12}
           />
-          <YAxis {...axis} width={57} tickFormatter={(v) => duration(v)} />
+          <YAxis
+            {...axis}
+            width={48}
+            ticks={ticks}
+            domain={[0, ticks[ticks.length - 1]]}
+            tickFormatter={axisTime}
+          />
           <Tooltip
             {...tooltip}
             formatter={(v, k) => [duration(Number(v)), label(String(k))]}
@@ -49,13 +58,13 @@ export default function VolumeChart({
             <ReferenceLine
               x={start}
               position="start"
-              stroke="#818b8f"
+              stroke="var(--faint)"
               strokeDasharray="3 4"
               label={{
                 value: "Recent window →",
                 position: "top",
-                fontSize: 10,
-                fill: "#576987",
+                fontSize: 12,
+                fill: "var(--muted)",
               }}
             />
           )}
@@ -65,6 +74,7 @@ export default function VolumeChart({
               dataKey={k}
               stackId="time"
               fill={color(k)}
+              stroke="var(--surface)"
               isAnimationActive={false}
               maxBarSize={38}
             />

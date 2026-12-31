@@ -1,18 +1,62 @@
 @import "tailwindcss";
 
+/* Strong colour belongs to data. Each sport, symptoms and warnings keep one hue
+   everywhere, and controls stay neutral. Both sport sets pass a separation
+   check for normal and colour-blind vision. */
 :root {
   font-family: "Inter Variable", Inter, system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.55;
   font-weight: 450;
-  color-scheme: light;
-  --bg: #f6f8fb;
+  color-scheme: light dark;
+  --bg: #f4f6f8;
   --surface: #fff;
-  --line: #e4e9f1;
-  --muted: #647289;
-  --bright: #152238;
-  --accent: #2164da;
-  --dim: #45556e;
+  --soft: #edf0f4;
+  --raised: #fff;
+  --line: #e3e7ec;
+  --control: #ccd4de;
+  --bright: #17202e;
+  --dim: #4d5a6c;
+  --muted: #5f6c7f;
+  --faint: #8593a7;
+  --accent: #2c4263;
+  --on: #fff;
+  --swimming: #3a88dd;
+  --cycling: #12a28c;
+  --running: #e56022;
+  --strength: #6639a8;
+  --triathlon: #a87400;
+  --other: #8a96a6;
+  --swim-short: #88b7ee;
+  --swim-long: #1a4c8f;
+  /* Time across all sports, and what the watch or a check-in says about the body. */
+  --total: #354256;
+  --body: #69788d;
+  --usual: #d3dae3;
+  /* Symptom ratings 1–2, 3–4, 5–6 and 7–10. */
+  --pain-1: #e8a0ad;
+  --pain-2: #dc7788;
+  --pain-3: #c24a63;
+  --pain-4: #8f2543;
+  --on-pain-1: #3d0f1a;
+  --on-pain-2: #2b0710;
+  --on-pain-3: #fff;
+  --on-pain-4: #fff;
+  /* Ordered steps without a hue, for heart rate zones and time per day. */
+  --step-0: #a3afbf;
+  --step-1: #8593a7;
+  --step-2: #69788d;
+  --step-3: #4e5c71;
+  --step-4: #354256;
+  --step-5: #1c2738;
+  --good: #0b6b51;
+  --good-bg: #e4f4ec;
+  --warn: #87500a;
+  --warn-bg: #fdf0dc;
+  --error: #b42f3f;
+  --record: #a87400;
+  --shadow: #17202e14;
+  --backdrop: #17202e66;
   --sidebar: 228px;
   --gap: 22px;
   --inset: clamp(20px, 2vw, 28px);
@@ -21,6 +65,55 @@
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #10141b;
+    --surface: #171c24;
+    --soft: #232b36;
+    --raised: #3b4757;
+    --line: #29313d;
+    --control: #3b4757;
+    --bright: #eaeff6;
+    --dim: #b4bfcd;
+    --muted: #94a1b3;
+    --faint: #66748a;
+    --accent: #b9cdea;
+    --on: #10141b;
+    --swimming: #54a1f9;
+    --cycling: #2baf98;
+    --running: #f4741e;
+    --strength: #7d52c3;
+    --triathlon: #d9a53a;
+    --other: #7d8a9b;
+    --swim-short: #2f5f9b;
+    --swim-long: #b5d6ff;
+    --total: #b8c4d4;
+    --body: #93a4ba;
+    --usual: #3b4757;
+    --pain-1: #8a3d50;
+    --pain-2: #b04d63;
+    --pain-3: #d86f83;
+    --pain-4: #f3a3b0;
+    --on-pain-1: #fff;
+    --on-pain-2: #fff;
+    --on-pain-3: #2b0710;
+    --on-pain-4: #2b0710;
+    --step-0: #4d5a6b;
+    --step-1: #66748a;
+    --step-2: #808ea4;
+    --step-3: #9ba8bc;
+    --step-4: #b8c4d4;
+    --step-5: #d8e1ec;
+    --good: #74d3b3;
+    --good-bg: #12332a;
+    --warn: #f2c071;
+    --warn-bg: #3a2a10;
+    --error: #ff9a9f;
+    --record: #d9a53a;
+    --shadow: #0006;
+    --backdrop: #000a;
+  }
 }
 body {
   margin: 0;
@@ -57,11 +150,11 @@ a:hover {
   outline-offset: 3px;
 }
 ::selection {
-  background: #b4d7ff;
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
 .sidebar {
-  background: white;
+  background: var(--surface);
   position: fixed;
   inset: 0 auto 0 0;
   display: flex;
@@ -130,9 +223,9 @@ dl > div,
   color: var(--bright);
 }
 .sidebar nav a[aria-current] {
-  background: #eaf2ff;
-  color: var(--accent);
-  font-weight: 620;
+  background: var(--soft);
+  color: var(--bright);
+  font-weight: 640;
 }
 .preferences {
   margin-top: auto;
@@ -152,13 +245,13 @@ dl > div,
   font-size: 13px;
 }
 .connection small {
-  font-size: 11px;
+  font-size: 12px;
 }
 .connected {
-  color: #079975;
+  color: var(--good);
 }
 .warning {
-  color: #b4650c;
+  color: var(--warn);
 }
 i {
   display: inline-block;
@@ -183,7 +276,7 @@ main {
   overflow-x: auto;
   margin-bottom: 22px;
   padding: 3px;
-  background: #e9eef5;
+  background: var(--soft);
   border-radius: 9px;
 }
 .section-tabs a {
@@ -195,9 +288,9 @@ main {
   white-space: nowrap;
 }
 .section-tabs a[aria-current] {
-  background: white;
-  color: var(--accent);
-  box-shadow: 0 1px 3px #162c541c;
+  background: var(--raised);
+  color: var(--bright);
+  box-shadow: 0 1px 3px var(--shadow);
 }
 h1,
 h2,
@@ -261,13 +354,13 @@ dl > div,
 .eyebrow,
 .weekday {
   font-weight: 650;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--muted);
 }
 th {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 510;
   color: var(--muted);
 }
@@ -292,21 +385,20 @@ th {
   min-height: 40px;
 }
 .primary {
-  color: white;
-  background: var(--accent);
+  color: var(--on);
+  background: var(--bright);
 }
 .primary:not(:disabled):hover {
-  background: #174eae;
-  color: white;
+  background: var(--accent);
+  color: var(--on);
 }
 .secondary {
-  background: white;
-  border: 1px solid #d5deea;
-  box-shadow: 0 1px 2px #17294b06;
+  background: var(--surface);
+  border: 1px solid var(--control);
 }
 .secondary:not(:disabled):hover,
 .icon:not(:disabled):hover {
-  background: #edf3fc;
+  background: var(--soft);
   color: var(--bright);
 }
 .icon {
@@ -331,13 +423,20 @@ th {
 .link {
   color: var(--accent);
   font-size: 13px;
+  text-decoration: underline;
+  text-decoration-color: var(--control);
+  text-underline-offset: 3px;
 }
 .link svg {
   width: 14px;
   height: 14px;
 }
+.link.justify-self-start {
+  white-space: normal;
+  text-align: left;
+}
 .link:hover {
-  text-decoration: underline;
+  text-decoration-color: currentColor;
 }
 p,
 small,
@@ -353,7 +452,7 @@ details {
 }
 small {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
 }
 b {
@@ -366,7 +465,6 @@ b {
   border: 1px solid var(--line);
   border-radius: 15px;
   padding: var(--inset);
-  box-shadow: 0 2px 4px #0e2b5703;
   min-width: 0;
 }
 .back {
@@ -412,26 +510,26 @@ section {
   margin-top: 5px;
 }
 .metric small {
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 3px;
 }
 .chart {
   height: 240px;
   width: 100%;
   min-width: 0;
-  font-size: 11px;
+  font-size: 12px;
 }
 .legend {
   gap: 20px;
   flex-wrap: wrap;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--dim);
 }
 .legend > span {
   gap: 7px;
 }
 .listrow > svg {
-  color: #90a0b6;
+  color: var(--faint);
 }
 .blank {
   display: flex;
@@ -475,7 +573,7 @@ tr:hover b {
 .laplist {
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: #b6c4d6 transparent;
+  scrollbar-color: var(--control) transparent;
 }
 table {
   width: 100%;
@@ -546,7 +644,7 @@ th:last-child {
   width: 25px;
 }
 td svg:not(.sport svg) {
-  color: #90a0b6;
+  color: var(--faint);
   margin-left: auto;
 }
 tbody tr:has(button) {
@@ -554,15 +652,15 @@ tbody tr:has(button) {
 }
 tbody tr:has(button):hover,
 .picked {
-  background: #f5f9ff;
+  background: var(--bg);
 }
 input,
 select,
 textarea {
   width: 100%;
   color: var(--bright);
-  background: #fff;
-  border: 1px solid #d5dfea;
+  background: var(--surface);
+  border: 1px solid var(--control);
   border-radius: 7px;
   font: inherit;
   font-size: 13px;
@@ -575,7 +673,7 @@ input:focus,
 textarea:focus,
 select:focus {
   border-color: var(--accent);
-  outline: 3px solid #2164da20;
+  outline: 3px solid color-mix(in srgb, var(--accent) 18%, transparent);
 }
 input[type="checkbox"] {
   width: 15px;
@@ -623,16 +721,16 @@ select {
   max-width: 100%;
   flex-wrap: wrap;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .switch button {
   padding: 5px 13px;
   border-radius: 5px;
 }
 .switch button[aria-pressed="true"] {
-  background: white;
+  background: var(--raised);
   color: var(--bright);
-  box-shadow: 0 1px 3px #162c541c;
+  box-shadow: 0 1px 3px var(--shadow);
 }
 .daily-volume {
   margin: 0 0 18px;
@@ -645,7 +743,7 @@ select {
 }
 .calendar {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr)) minmax(76px, 0.62fr);
   min-width: 0;
   border-top: 1px solid var(--line);
   border-left: 1px solid var(--line);
@@ -662,13 +760,20 @@ select {
 .calday {
   min-height: 123px;
 }
+.week-total {
+  background: var(--bg);
+}
+.week-total b {
+  display: block;
+  font-size: 15px;
+}
 .week .calday {
   min-height: 160px;
 }
 .dayhead {
   width: 100%;
   color: var(--dim);
-  font-size: 12px;
+  font-size: 13px;
   margin-bottom: 6px;
 }
 .agenda-weekday {
@@ -682,29 +787,44 @@ select {
   opacity: 0.55;
 }
 .current {
-  background: #f5f9ff;
+  background: var(--bg);
 }
 .current .dayhead span:first-child {
-  background: var(--accent);
-  color: white;
+  background: var(--bright);
+  color: var(--on);
   border-radius: 100%;
 }
 .outside {
-  background: #f8fafc;
+  background: var(--bg);
 }
 .outside .dayhead {
-  color: #798084;
+  color: var(--muted);
 }
 .entry {
   display: block;
-  padding: 7px;
+  padding: 5px 7px 5px 9px;
+  border-left: 3px solid;
+  color: var(--bright);
   width: 100%;
   margin-bottom: 5px;
-  font-size: 11px;
+  font-size: 12px;
   text-align: left;
-  border-radius: 6px;
+  border-radius: 4px 6px 6px 4px;
   overflow-wrap: anywhere;
-  line-height: 1.45;
+  line-height: 1.4;
+}
+.entry :is(b, small) {
+  display: block;
+  line-height: 1.4;
+}
+.entry small {
+  color: var(--dim);
+}
+.entry .entry-name {
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .entry:hover {
   filter: brightness(0.94);
@@ -717,7 +837,13 @@ select {
 }
 .planned,
 .dash {
-  border: 1px dashed currentColor;
+  border: 1px dashed var(--faint);
+}
+.solid {
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--dim);
 }
 .dash {
   height: 11px;
@@ -730,7 +856,7 @@ dialog {
   width: min(670px, 94vw);
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: white;
+  background: var(--surface);
   color: var(--bright);
   overflow: auto;
 }
@@ -738,7 +864,7 @@ dialog.wide {
   width: min(925px, 94vw);
 }
 dialog::backdrop {
-  background: #16284266;
+  background: var(--backdrop);
 }
 .dialogbody {
   padding: 32px;
@@ -765,7 +891,7 @@ dialog::backdrop {
   display: grid;
   gap: 7px;
   min-width: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--dim);
 }
 .form select {
@@ -797,7 +923,7 @@ dialog::backdrop {
 }
 [role="alert"],
 .danger {
-  color: #ba3340;
+  color: var(--error);
 }
 .titles {
   margin: 20px 0;
@@ -813,7 +939,7 @@ dialog::backdrop {
 .facts span {
   display: block;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   margin-bottom: 5px;
 }
 .facts b {
@@ -846,7 +972,7 @@ dialog::backdrop {
   grid-template-columns: 45px 1fr 76px 47px;
   gap: 12px;
   align-items: center;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   padding: 7px 0;
 }
@@ -857,7 +983,7 @@ dialog::backdrop {
 .zone div {
   height: 7px;
   border-radius: 5px;
-  background: #eaf0f6;
+  background: var(--soft);
 }
 details {
   margin-top: 26px;
@@ -904,21 +1030,21 @@ dd {
   margin: 20px 0;
 }
 .swim-highlight {
-  color: var(--accent);
+  color: var(--bright);
 }
 .time-track {
   height: 8px;
-  background: #d8e6fa;
+  background: var(--soft);
   border-radius: 4px;
   overflow: hidden;
   margin: 9px 0 10px;
 }
 .time-track > div {
   height: 100%;
-  background: var(--accent);
+  background: var(--swimming);
 }
 .laplist tr.picked {
-  background: #eaf2ff;
+  background: var(--soft);
 }
 .dialogbody section {
   margin-top: 24px;
@@ -936,6 +1062,58 @@ dd {
 }
 .sport-summary {
   margin-bottom: 4px;
+}
+/* Symptom ratings use one scale on every page. */
+.pain-0 {
+  background: var(--soft);
+  color: var(--muted);
+}
+.pain-1 {
+  background: var(--pain-1);
+  color: var(--on-pain-1);
+}
+.pain-2 {
+  background: var(--pain-2);
+  color: var(--on-pain-2);
+}
+.pain-3 {
+  background: var(--pain-3);
+  color: var(--on-pain-3);
+}
+.pain-4 {
+  background: var(--pain-4);
+  color: var(--on-pain-4);
+}
+.pain-cell {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 28px;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 620;
+}
+.pain-cell.pain-0 {
+  font-weight: 450;
+}
+.pain-cell.unrated {
+  border: 1px dashed var(--control);
+}
+.pain-tag {
+  display: inline-block;
+  border-radius: 5px;
+  padding: 2px 7px;
+}
+/* Asking for an explanation always sits at the end of a heading or control row. */
+.section-title > .explain {
+  order: 1;
+}
+.section-title > .explain + select {
+  margin-left: auto;
+}
+.analysis-controls > .explain {
+  align-self: end;
+  min-height: 40px;
 }
 @media (min-width: 961px) and (max-height: 940px) {
   .sidebar {
@@ -998,7 +1176,7 @@ dd {
     padding-inline: 3px;
   }
   .connection small {
-    font-size: 10px;
+    font-size: 12px;
   }
   .dashboard {
     grid-template-columns: minmax(0, 1fr) 330px;
@@ -1067,6 +1245,20 @@ dd {
     padding-top: 24px;
   }
 }
+@media (min-width: 761px) and (max-width: 1090px) {
+  .calendar > div {
+    padding: 5px;
+  }
+  .entry {
+    padding-inline: 5px 3px;
+  }
+  .entry-name {
+    font-size: 12px;
+  }
+  .week-total b {
+    font-size: 14px;
+  }
+}
 @media (max-width: 800px) {
   .dashboard,
   .two {
@@ -1132,6 +1324,16 @@ dd {
   .month .outside {
     display: none;
   }
+  .calendar .week-total {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    border-right: 0;
+    padding: 8px 10px;
+  }
+  .calendar .week-total:empty {
+    display: none;
+  }
   .planner .section-title {
     gap: 14px;
   }
@@ -1151,7 +1353,7 @@ dd {
     flex-direction: column;
     padding: 8px 4px;
     gap: 6px;
-    font-size: 11px;
+    font-size: 12px;
     white-space: nowrap;
   }
   .connection {
@@ -1303,7 +1505,7 @@ dd {
     font-size: 12px;
   }
   .activities small {
-    font-size: 11px;
+    font-size: 12px;
   }
   .activities td button {
     gap: 8px;

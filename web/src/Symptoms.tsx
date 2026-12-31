@@ -10,6 +10,7 @@ import {
   byComplaint,
   dayLevel,
   intensity,
+  painStep,
   levelLabel,
   moments,
   pair,
@@ -57,6 +58,7 @@ function Scale({
             title={text}
             aria-label={levelLabel(n)}
             aria-pressed={level === n}
+            className={level === n ? "pain-" + painStep(n) : undefined}
             onClick={() => onChange(level === n ? null : n)}
           >
             {n}

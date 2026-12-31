@@ -4,7 +4,6 @@ import {
   Trash2,
   ArrowUp,
   ArrowDown,
-  Check,
   Flag,
   Dumbbell,
   Layers,
@@ -21,11 +20,13 @@ import {
   today,
   create,
   color,
+  dailyTraining,
   dateText,
   duration,
   label,
   sports,
   sum,
+  tint,
 } from "./model";
 import { Pager, PlanList, Blank, Modal } from "./components";
 
@@ -38,17 +39,9 @@ function DailyVolume({
   days: string[];
   activities: View["activities"];
 }) {
-  const groups = new Set<string>();
-  const chart = days.map((day) => {
-    const totals: Record<string, number> = {};
-    for (const a of activities) {
-      if (!a.start.startsWith(day) || !a.duration) continue;
-      const key = sports.includes(a.sport) ? a.sport : "other";
-      totals[key] = (totals[key] ?? 0) + a.duration;
-      groups.add(key);
-    }
-    return { day, ...totals };
-  });
+  const training = dailyTraining(activities, days);
+  const chart = training.map((d) => ({ day: d.day, ...d.sports }));
+  const groups = new Set(training.flatMap((d) => Object.keys(d.sports)));
   return groups.size ? (
     <Suspense fallback={<p>Loading daily totals…</p>}>
       <VolumeChart chart={chart} groups={[...groups]} />
@@ -63,6 +56,31 @@ function DailyVolume({
     </Suspense>
   ) : (
     <Blank>No timed sessions this week.</Blank>
+  );
+}
+
+// Completed sessions only. The week in progress says so.
+function WeekTotal({
+  days,
+  activities,
+}: {
+  days: string[];
+  activities: View["activities"];
+}) {
+  const [first, last] = [days[0], days[6]];
+  if (first > today()) return <div className="week-total" />;
+  const rows = activities.filter((a) => {
+    const day = a.start.slice(0, 10);
+    return day >= first && day <= last;
+  });
+  return (
+    <div className="week-total">
+      <small>{last >= today() ? "So far" : "Total"}</small>
+      <b>{duration(sum(rows.map((a) => a.duration ?? 0)))}</b>
+      <small>
+        {rows.length} {rows.length === 1 ? "session" : "sessions"}
+      </small>
+    </div>
   );
 }
 
@@ -163,7 +181,8 @@ export function Training({
                 {dateText(d, { weekday: "short" })}
               </div>
             ))}
-            {days.map((day) => {
+            <div className="weekday">Week</div>
+            {days.map((day, i) => {
               const recorded = activities.filter((a) =>
                 a.start.startsWith(day),
               );
@@ -172,7 +191,7 @@ export function Training({
                   p.day === day ||
                   (p.kind === "block" && p.day <= day && p.end && p.end >= day),
               );
-              return (
+              const cell = (
                 <div
                   key={day}
                   className={
@@ -200,19 +219,15 @@ export function Training({
                       key={p.id}
                       className="entry planned"
                       onClick={() => edit(p)}
-                      style={{
-                        color:
-                          "color-mix(in srgb," +
-                          color(p.sport) +
-                          " 68%, #142238)",
-                      }}
+                      style={{ borderColor: color(p.sport) }}
                     >
                       {p.kind === "race" ? (
                         <Flag />
                       ) : p.kind === "block" ? (
                         <Layers />
                       ) : null}
-                      {p.title} {p.duration ? duration(p.duration) : ""}
+                      <b>{p.title}</b>
+                      {p.duration ? <small>{duration(p.duration)}</small> : ""}
                     </button>
                   ))}
                   {recorded.map((a) => (
@@ -220,31 +235,42 @@ export function Training({
                       key={a.id}
                       onClick={() => open([a])}
                       className="entry"
+                      title={a.name}
                       style={{
-                        color:
-                          "color-mix(in srgb," +
-                          color(a.sport) +
-                          " 68%, #142238)",
-                        backgroundColor: color(a.sport) + "12",
+                        borderColor: color(a.sport),
+                        backgroundColor: tint(a.sport),
                       }}
                     >
-                      <Check />
-                      {a.name} · {duration(a.duration)}
-                      {a.origin === "manual"
-                        ? " · Manual"
-                        : a.origin === "enriched"
-                          ? " · Local sets"
-                          : ""}
+                      <b>{label(a.sport)}</b>
+                      <small>
+                        {duration(a.duration)}
+                        {a.origin === "manual"
+                          ? " · Manual"
+                          : a.origin === "enriched"
+                            ? " · Local sets"
+                            : ""}
+                      </small>
+                      <small className="entry-name">{a.name}</small>
                     </button>
                   ))}
                 </div>
               );
+              return i % 7 === 6
+                ? [
+                    cell,
+                    <WeekTotal
+                      key={day + "-week"}
+                      days={days.slice(i - 6, i + 1)}
+                      activities={activities}
+                    />,
+                  ]
+                : cell;
             })}
           </div>
         </div>
         <div className="legend mt-4">
           <span>
-            <Check size={14} />
+            <span className="solid" />
             Completed
           </span>
           {plans.length > 0 && (

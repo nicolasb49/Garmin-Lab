@@ -38,6 +38,7 @@ import {
 import { Reading, fullDay, spanLabel } from "./Reading";
 import {
   type History,
+  leadingComplaint,
   recoveryDays,
   pair,
   pairName,
@@ -110,7 +111,7 @@ function makeLanes(
       key: "time",
       name: "Training time",
       kind: "bars",
-      color: "#3372db",
+      color: "var(--total)",
       values: dates.map((d) => d.duration),
       fmt: duration,
     },
@@ -118,7 +119,7 @@ function makeLanes(
       key: "high",
       name: "HR zones 4–5",
       kind: "bars",
-      color: "#dc7351",
+      color: "var(--step-4)",
       values: dates.map((d) => d.high),
       fmt: duration,
     },
@@ -140,11 +141,11 @@ function makeLanes(
       domain,
     });
   }
-  reading("hrv", "Overnight HRV", "#088976", (v) => num(v, " ms", 1));
-  reading("sleep", "Sleep", "#7963bd", duration);
-  reading("resting", "Resting HR", "#cd5577", (v) => num(v, " bpm"));
-  reading("fatigue", "Fatigue", "#9d6d3b", (v) => num(v, "/5"), [1, 5]);
-  reading("wellbeing", "Wellbeing", "#3c8b99", (v) => num(v, "/5"), [1, 5]);
+  reading("hrv", "Overnight HRV", "var(--body)", (v) => num(v, " ms", 1));
+  reading("sleep", "Sleep", "var(--body)", duration);
+  reading("resting", "Resting HR", "var(--body)", (v) => num(v, " bpm"));
+  reading("fatigue", "Fatigue", "var(--body)", (v) => num(v, "/5"), [1, 5]);
+  reading("wellbeing", "Wellbeing", "var(--body)", (v) => num(v, "/5"), [1, 5]);
   const symptoms = new Map(
     history.observations.map((o) => [
       pair(o),
@@ -152,13 +153,13 @@ function makeLanes(
     ]),
   );
   for (const [key, name] of symptoms)
-    reading(key, name, "#c14c68", (v) => num(v, "/10"), [0, 10]);
+    reading(key, name, "var(--pain-3)", (v) => num(v, "/10"), [0, 10]);
   const rehab = new Map<string, number>();
   for (const r of history.rehab) rehab.set(r.day, 1 + (rehab.get(r.day) ?? 0));
   lanes.push({
     key: "rehab",
     name: "Rehab sessions",
-    color: "#3976a3",
+    color: "var(--body)",
     kind: "bars",
     values: days.map((d) => rehab.get(d) ?? null),
     fmt: (v) => num(v),
@@ -455,14 +456,14 @@ function Workspace({
   );
   const pinned = picked && picked >= from && picked <= to ? picked : to;
   const entry = dates[days.indexOf(pinned)];
-  const latestSymptom = history.observations[0];
+  const symptom = leadingComplaint(history.observations, to);
   const visible = lanes.filter(
     (l) =>
       visibility[l.key] ??
       (initial?.lanes
         ? initial.lanes.includes(l.key)
         : ["performance", "time", "hrv", "sleep"].includes(l.key) ||
-          (latestSymptom && l.key === pair(latestSymptom))),
+          l.key === symptom),
   );
   if (!visible.length) visible.push(lanes[0]);
   function inspect(day: string) {

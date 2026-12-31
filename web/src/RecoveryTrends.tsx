@@ -6,6 +6,7 @@ import {
   plus,
   today,
   dateText,
+  color,
   sportName,
   duration,
   num,
@@ -14,6 +15,7 @@ import { Blank } from "./components";
 import { Trend } from "./Trends";
 import {
   type History,
+  leadingComplaint,
   pair,
   dayRatings,
   ratingText,
@@ -88,7 +90,15 @@ export function RecoveryTrends({
   const keys = Object.keys(names).filter((k) =>
     dates.slice(14).some((d) => all.get(d)?.[k] != null),
   );
-  const key = keys.includes(picked) ? picked : keys[0];
+  const leading = leadingComplaint(
+    history.observations.filter((o) => o.observed_day >= start),
+    end,
+  );
+  const key = keys.includes(picked)
+    ? picked
+    : leading && keys.includes(leading)
+      ? leading
+      : keys[0];
   if (!key)
     return (
       <Blank>
@@ -115,7 +125,16 @@ export function RecoveryTrends({
       {names[k]}
     </option>
   ));
-  function graph(k: string, color: string) {
+  const ink = (k: string) =>
+    symptoms[k]
+      ? "var(--pain-3)"
+      : !trainingKeys.includes(k)
+        ? "var(--body)"
+        : sportFilter
+          ? color(sportFilter)
+          : "var(--total)";
+  function graph(k: string) {
+    const first = symptoms[k] && dates.find((d) => all.get(d)?.[k] != null);
     const data = recoveryTrend(selected, dates, k, weekly);
     const isTraining = trainingKeys.includes(k);
     const hasBaseline = data.some((d) => d.baseline != null);
@@ -137,7 +156,7 @@ export function RecoveryTrends({
         <div className="series-heading">
           <div>
             <b>
-              <i style={{ backgroundColor: color }} />
+              <i style={{ backgroundColor: ink(k) }} />
               {names[k]}
               {symptoms[k] ? " · 0–10" : ""}
             </b>
@@ -152,6 +171,9 @@ export function RecoveryTrends({
               {weekly && (isTraining ? " · weekly sum" : " · weekly mean")}
               {isTraining &&
                 " · " + included + " of " + usable.length + " sessions"}
+              {first &&
+                first > start &&
+                " · no ratings in this period before " + dateText(first)}
             </small>
           </div>
           <div className="series-values">
@@ -175,7 +197,7 @@ export function RecoveryTrends({
             data={data}
             title={names[k]}
             keys={[k]}
-            lineColor={color}
+            lineColor={ink(k)}
             daily={!weekly}
             measure={{ key: k, name: names[k], compare: !!second, inspect }}
           />
@@ -227,19 +249,19 @@ export function RecoveryTrends({
             </select>
           </label>
         )}
+        <Explain
+          focus={{
+            topic: "chart",
+            start,
+            end,
+            weekly,
+            lanes: [key, second].filter(Boolean),
+            exposure: sportFilter,
+          }}
+        />
       </div>
-      <Explain
-        focus={{
-          topic: "chart",
-          start,
-          end,
-          weekly,
-          lanes: [key, second].filter(Boolean),
-          exposure: sportFilter,
-        }}
-      />
-      {graph(key, "#2164da")}
-      {second && graph(second, "#088474")}
+      {graph(key)}
+      {second && graph(second)}
       {showFocus && (
         <div className="observed-focus" ref={focusPanel}>
           <div className="section-title">

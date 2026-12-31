@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import {
   color,
+  tint,
   originLabel,
   dateText,
   duration,
@@ -69,7 +70,7 @@ export function Sport({ sport }: { sport: string }) {
     <span
       className="sport"
       title={label(sport)}
-      style={{ color: color(sport), backgroundColor: color(sport) + "15" }}
+      style={{ color: color(sport), backgroundColor: tint(sport) }}
     >
       <SportIcon sport={sport} />
     </span>
@@ -334,22 +335,25 @@ export function ActivityTable({
   );
 }
 export const grid = {
-  stroke: "#e3e8f0",
+  stroke: "var(--line)",
   vertical: false,
   strokeDasharray: "3 4",
 };
 export const axis = {
-  tick: { fill: "#64748b", fontSize: 11 },
+  tick: { fill: "var(--muted)", fontSize: 12 },
   axisLine: false,
   tickLine: false,
   tickMargin: 10,
 };
 export const tooltip = {
   contentStyle: {
-    background: "#ffffff",
-    border: "1px solid #dfe5ee",
+    background: "var(--surface)",
+    border: "1px solid var(--line)",
     borderRadius: 9,
     fontSize: 12,
   },
-  cursor: { fill: "#236ae00a", stroke: "#a0aec0" },
+  cursor: {
+    fill: "color-mix(in srgb, var(--faint) 10%, transparent)",
+    stroke: "var(--faint)",
+  },
 };

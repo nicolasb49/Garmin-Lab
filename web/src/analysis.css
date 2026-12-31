@@ -26,8 +26,8 @@
   border-bottom: 2px solid transparent;
 }
 .analysis-nav a[aria-current] {
-  color: var(--accent);
-  border-color: var(--accent);
+  color: var(--bright);
+  border-color: var(--bright);
 }
 .swim-threshold .form label:has(input[type="checkbox"]) {
   display: flex;
@@ -48,7 +48,7 @@
 .heat-key,
 .heat-focus,
 .chart-key {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 .review-range input {
@@ -62,7 +62,7 @@
   margin-bottom: 12px;
 }
 .review-metrics .metric small {
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .panel > .review-grid > section {
@@ -72,7 +72,7 @@
 }
 .review-grid td,
 .review-grid th {
-  font-size: 12px;
+  font-size: 13px;
   padding-right: 5px;
 }
 .zone.review-zone {
@@ -91,7 +91,8 @@
   display: flex;
   border-radius: 4px;
   overflow: hidden;
-  background: #e7ebf3;
+  gap: 2px;
+  background: var(--surface);
   margin: 27px 0 24px;
 }
 .heat-grid {
@@ -106,16 +107,15 @@
   margin-top: 8px;
 }
 .heat button {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 540;
   border-radius: 5px;
   height: 31px;
 }
 .heat button:hover,
 .heat button[aria-pressed="true"] {
-  outline: 1px solid white;
-  color: white;
-  box-shadow: inset 0 0 0 50px #0005;
+  outline: 2px solid var(--bright);
+  outline-offset: 1px;
 }
 .heat-key i {
   width: 9px;
@@ -125,29 +125,29 @@
 }
 
 .level-0 {
-  background: white;
-  border: 1px dashed #b6c2d2;
+  background: var(--surface);
+  border: 1px dashed var(--control);
   color: var(--muted);
 }
 .level-1 {
-  background: #f0f3f8;
+  background: var(--soft);
   color: var(--muted);
 }
 .level-2 {
-  background: #c9e2ff;
-  color: #113e6c;
+  background: var(--step-0);
+  color: var(--step-5);
 }
 .level-3 {
-  background: #8bbefd;
-  color: #132f54;
+  background: var(--step-2);
+  color: var(--surface);
 }
 .level-4 {
-  background: #356fcb;
-  color: white;
+  background: var(--step-3);
+  color: var(--surface);
 }
 .level-5 {
-  background: #1b4184;
-  color: white;
+  background: var(--step-5);
+  color: var(--surface);
 }
 .heat-focus {
   margin-top: 12px;
@@ -162,6 +162,9 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
+  .review-detail .review-grid {
+    row-gap: 24px;
+  }
 }
 @media (max-width: 600px) {
   .heat {
@@ -172,7 +175,7 @@
   }
   .review-grid td,
   .review-grid th {
-    font-size: 11px;
+    font-size: 12px;
   }
 }
 
@@ -184,7 +187,7 @@
   display: grid;
   gap: 6px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   max-width: 100%;
   min-width: 0;
 }
@@ -217,7 +220,8 @@
   border-radius: 8px;
   border: 1px solid var(--line);
   padding: 12px;
-  background: white;
+  background: var(--surface);
+  color: var(--bright);
 }
 .match-info {
   margin-top: 14px;
@@ -225,7 +229,7 @@
   border: 0;
 }
 .match-info summary {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 .matched-list {
@@ -260,7 +264,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--dim);
   cursor: pointer;
 }
@@ -285,7 +289,7 @@
   }
   .matched-list td,
   .matched-list td small {
-    font-size: 11px;
+    font-size: 12px;
   }
   .halves td,
   .halves th {
@@ -295,7 +299,7 @@
     letter-spacing: 0.03em;
   }
   .halves td small {
-    font-size: 10px;
+    font-size: 12px;
   }
   .halves td button small {
     white-space: normal;
@@ -311,7 +315,7 @@
 .daily-records th {
   position: sticky;
   top: 0;
-  background: white;
+  background: var(--surface);
 }
 .review-detail h2 {
   color: var(--bright);
@@ -338,9 +342,9 @@
   .zone.review-zone {
     grid-template-columns: 34px minmax(0, 1fr) 50px 52px 44px;
     gap: 4px;
-    font-size: 11px;
+    font-size: 12px;
   }
   .review-zone b {
-    font-size: 11px;
+    font-size: 12px;
   }
 }

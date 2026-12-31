@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   complaint,
   headline,
+  nights,
   quiet,
   quietText,
   ratingLabel,
@@ -121,7 +122,9 @@ test("missing data never reads as fine", () => {
     gaps: "No verdict yet for symptoms and overnight readings.",
   });
   assert.equal(verdict(rows[0]), "Not rated");
-  assert.deepEqual(rows.map(quiet), [false, false, true]);
+  assert.equal(quiet(sport("cycling", "none")), true);
+  assert.equal(quiet(sport("cycling", "paused")), true);
+  assert.equal(quiet(sport("cycling", "open")), false);
   assert.equal(
     headline([sport("swimming", "steady"), sport("running", "steady")]).title,
     "Swimming and running are steady.",
@@ -157,10 +160,6 @@ test("quiet rows keep their last recorded value", () => {
     quietText(sport("cycling", "none", { last: null })),
     "Cycling, no sessions recorded",
   );
-  assert.equal(
-    quietText(symptom("Right calf · Pain", "clear", { level: 0 })),
-    "Right calf · Pain 0/10",
-  );
 });
 
 test("a missing rating is never shown as symptom-free", () => {
@@ -168,4 +167,20 @@ test("a missing rating is never shown as symptom-free", () => {
   assert.equal(ratingLabel(null), "Not rated");
   assert.equal(ratingLabel(null, true), "Not yet");
   assert.equal(ratingLabel(3, true), "3/10");
+});
+
+test("the night series ends today once today is recorded, and keeps gaps", () => {
+  const days = [
+    { day: "2026-03-10", hrv: 50 },
+    { day: "2026-03-08", hrv: 48 },
+  ];
+  const series = nights(days, "hrv", "2026-03-10");
+  assert.equal(series.length, 35);
+  assert.deepEqual(series.slice(-3), [
+    { day: "2026-03-08", value: 48 },
+    { day: "2026-03-09", value: null },
+    { day: "2026-03-10", value: 50 },
+  ]);
+  assert.equal(nights(days, "hrv", "2026-03-11").at(-1).day, "2026-03-10");
+  assert.equal(nights(days, "sleep", "2026-03-11").at(-1).value, null);
 });

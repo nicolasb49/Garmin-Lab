@@ -8,17 +8,24 @@ import {
   HeartPulse,
   Moon,
   Smile,
+  TrendingUp,
+  TriangleAlert,
 } from "lucide-react";
 import {
   type View,
   type Status,
+  color,
+  dailyTraining,
   dateText,
   duration,
   label,
   num,
+  plus,
+  sports,
   today,
 } from "./model";
 import { Sport } from "./components";
+import { PainCell } from "./PainCell";
 import { DailyEditor } from "./RecoveryForms";
 import { Spark, TrainingVolume } from "./ProgressCharts";
 import {
@@ -37,8 +44,10 @@ import {
   type SportRow,
   type StatusRow,
   type SymptomRow,
+  type UnratedRow,
   felt,
   headline,
+  nights,
   quiet,
   quietText,
   ratingLabel,
@@ -55,9 +64,9 @@ import { WeeklyOverview } from "./WeeklySummary";
 import "./overview.css";
 
 const readings = [
-  ["sleep", "Sleep", Moon, "#7963bd", ""],
-  ["hrv", "Overnight HRV", Activity, "#2174db", " ms"],
-  ["resting", "Resting HR", HeartPulse, "#cf596c", " bpm"],
+  ["sleep", "Sleep", Moon, ""],
+  ["hrv", "Overnight HRV", Activity, " ms"],
+  ["resting", "Resting HR", HeartPulse, " bpm"],
 ] as const;
 const nightSigns: Record<
   NightSign["key"],
@@ -124,7 +133,260 @@ function SportDetail({ row }: { row: SportRow }) {
 
 const capital = (text: string) => text.replace(/^./, (c) => c.toUpperCase());
 
-function RecoveryDetail({ row }: { row: RecoveryRow }) {
+function Verdict({ row }: { row: StatusRow }) {
+  return (
+    <span className={"status-verdict " + row.status}>
+      {row.status === "improving" && <TrendingUp size={14} />}
+      {["watch", "changed", "mixed", "lower"].includes(row.status) && (
+        <TriangleAlert size={14} />
+      )}
+      {verdict(row)}
+    </span>
+  );
+}
+
+function BlockHead({
+  name,
+  link,
+  children,
+}: {
+  name: string;
+  link?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="block-head">
+      <h2>
+        {link ? (
+          <a href={link}>
+            {name} <ChevronRight size={16} />
+          </a>
+        ) : (
+          name
+        )}
+      </h2>
+      {children}
+    </div>
+  );
+}
+
+function SymptomDays({
+  rows,
+  activities,
+}: {
+  rows: (SymptomRow | UnratedRow)[];
+  activities: View["activities"];
+}) {
+  const days = Array.from({ length: 14 }, (_, i) => plus(today(), i - 13));
+  const training = dailyTraining(activities, days);
+  const longest = Math.max(1, ...training.map((d) => d.total));
+  const total = training.reduce((s, d) => s + d.total, 0);
+  const groups = [...sports, "other"].filter((k) =>
+    training.some((d) => d.sports[k]),
+  );
+  const complaints = rows.filter((row) => row.kind === "symptom");
+  const unrated = complaints.some((row) =>
+    row.history.some((d) => d.level == null),
+  );
+  return (
+    <section className="panel day-board">
+      <BlockHead name="Training and symptoms">
+        <span>
+          {dateText(days[0])} – {dateText(days[13])}
+        </span>
+      </BlockHead>
+      <div className="day-row day-dates" aria-hidden="true">
+        <span />
+        <div className="day-cells">
+          {days.map((day) => (
+            <span key={day} className={day === today() ? "now" : ""}>
+              {Number(day.slice(-2))}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="day-row">
+        <span className="day-name">
+          <b>Training time</b>
+          <small>{duration(total)}</small>
+        </span>
+        <div
+          className="day-cells day-bars"
+          role="img"
+          aria-label={
+            "Training time: " +
+            training
+              .filter((d) => d.total)
+              .map((d) => dateText(d.day) + " " + sportTimes(d))
+              .join(", ")
+          }
+        >
+          {training.map((d) => (
+            <span
+              key={d.day}
+              title={
+                dateText(d.day) +
+                " · " +
+                (d.total ? sportTimes(d) : "No recorded training")
+              }
+            >
+              {groups.map(
+                (k) =>
+                  d.sports[k] > 0 && (
+                    <i
+                      key={k}
+                      style={{
+                        height: (100 * d.sports[k]) / longest + "%",
+                        background: color(k),
+                      }}
+                    />
+                  ),
+              )}
+            </span>
+          ))}
+        </div>
+      </div>
+      {rows.map((row) =>
+        row.kind === "symptoms" ? (
+          <a className="day-row" href="#check-in" key="symptoms">
+            <span className="day-name">
+              <b>Symptoms</b>
+            </span>
+            <span>No rating in the last seven days</span>
+            <Verdict row={row} />
+            <ChevronRight size={16} />
+          </a>
+        ) : (
+          <a
+            className="day-row"
+            href={"#insights?complaint=" + row.key}
+            key={row.key}
+          >
+            <span className="day-name">
+              <b>{row.name}</b>
+              <small>
+                {ratingLabel(row.level)} {when(row.day)} · {symptomTrend(row)}
+              </small>
+            </span>
+            <div
+              className="day-cells"
+              role="img"
+              aria-label={
+                "Last 14 days: " +
+                row.history
+                  .filter((d) => d.level != null)
+                  .map((d) => dateText(d.day) + " " + d.level)
+                  .join(", ")
+              }
+            >
+              {row.history.map((d) => (
+                <PainCell
+                  key={d.day}
+                  level={d.level}
+                  title={dateText(d.day) + " · " + ratingLabel(d.level)}
+                />
+              ))}
+            </div>
+            <Verdict row={row} />
+            <ChevronRight size={16} />
+          </a>
+        ),
+      )}
+      <div className="legend">
+        {groups.map((k) => (
+          <span key={k}>
+            <i style={{ background: color(k) }} />
+            {label(k)}
+          </span>
+        ))}
+        {unrated && (
+          <span>
+            <i className="unrated" />
+            Not rated
+          </span>
+        )}
+      </div>
+      <small>
+        Bar height is training time. Timing alone does not show a cause.
+      </small>
+    </section>
+  );
+}
+
+const sportTimes = (d: ReturnType<typeof dailyTraining>[number]) =>
+  Object.entries(d.sports)
+    .map(([k, seconds]) => label(k) + " " + duration(seconds))
+    .join(", ");
+
+// Gaps stay open. The dashed line is the mean of the 28 nights before the shaded week.
+function NightLine({
+  series,
+  usual,
+  format,
+}: {
+  series: ReturnType<typeof nights>;
+  usual: number | null;
+  format: (v: number) => string;
+}) {
+  const values = series.flatMap((n) => (n.value == null ? [] : [n.value]));
+  if (values.length < 2) return null;
+  const all = usual == null ? values : [...values, usual];
+  const low = Math.min(...all),
+    span = Math.max(...all) - low || 1;
+  const x = (i: number) => (100 * (i + 0.5)) / series.length;
+  const y = (v: number) => 90 - (80 * (v - low)) / span;
+  const last = series.map((n) => n.value != null).lastIndexOf(true);
+  return (
+    <div className="night-line">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+        <rect className="recent" x="80" width="20" height="100" />
+        {usual != null && (
+          <line className="usual" x2="100" y1={y(usual)} y2={y(usual)} />
+        )}
+        <path
+          d={series
+            .map((n, i) =>
+              n.value == null
+                ? ""
+                : (series[i - 1]?.value == null ? "M" : "L") +
+                  x(i) +
+                  "," +
+                  y(n.value) +
+                  // A single night between two gaps still shows as a dot.
+                  (series[i - 1]?.value == null && series[i + 1]?.value == null
+                    ? "h.01"
+                    : ""),
+            )
+            .join(" ")}
+        />
+        {series.map((n, i) => (
+          <rect
+            key={n.day}
+            className="night"
+            x={(100 * i) / series.length}
+            width={100 / series.length}
+            height="100"
+          >
+            <title>
+              {dateText(n.day) +
+                " · " +
+                (n.value == null ? "No reading" : format(n.value))}
+            </title>
+          </rect>
+        ))}
+      </svg>
+      <i style={{ left: x(last) + "%", top: y(series[last].value!) + "%" }} />
+    </div>
+  );
+}
+
+function RecoveryBoard({
+  row,
+  days,
+}: {
+  row: RecoveryRow;
+  days: View["days"];
+}) {
   const { feeling } = row;
   const [first, second] = feeling
     ? (["fatigue", "wellbeing"] as const)
@@ -132,38 +394,52 @@ function RecoveryDetail({ row }: { row: RecoveryRow }) {
         .map((key) => capital(felt(feeling, key)))
     : [];
   return (
-    <div className="status-readings">
-      {readings.map(([key, name, Icon, ink, unit]) => {
-        const r = row.readings[key];
-        return (
-          <span key={key}>
-            <small>
-              <Icon color={ink} size={14} /> {name}
-            </small>
-            <b className={r.status}>{reading(key, unit, r.recent)}</b>
-            <small>
-              {r.usual == null
-                ? "Too few nights"
-                : "usually " + reading(key, unit, r.usual)}
-            </small>
-            {r.day && (
+    <section className="panel recovery-board">
+      <BlockHead name="Recovery" link="#recovery">
+        <Verdict row={row} />
+      </BlockHead>
+      <div className="night-readings">
+        {readings.map(([key, name, Icon, unit]) => {
+          const r = row.readings[key];
+          return (
+            <div key={key}>
               <small>
-                {when(r.day)} {reading(key, unit, r.value)}
+                <Icon size={14} /> {name}
+                {r.day && " · " + when(r.day)}
               </small>
-            )}
-          </span>
-        );
-      })}
-      <span>
-        <small>
-          <Smile color="#3c8b99" size={14} /> How you feel
-        </small>
-        <b className={feeling?.poor.length ? "outside" : ""}>
-          {first ?? "Not rated"}
-        </b>
-        {second && <small>{second}</small>}
-        {feeling && <small>{when(feeling.day)}</small>}
-      </span>
+              <strong>{reading(key, unit, r.value)}</strong>
+              <small>
+                <b className={r.status}>
+                  7 nights {reading(key, unit, r.recent)}
+                </b>
+                {" · "}
+                {r.usual == null
+                  ? "too few nights"
+                  : "usually " + reading(key, unit, r.usual)}
+              </small>
+              <NightLine
+                series={nights(days, key)}
+                usual={r.usual}
+                format={(v) => reading(key, unit, v)}
+              />
+            </div>
+          );
+        })}
+        <div>
+          <small>
+            <Smile size={14} /> How you feel
+            {feeling && " · " + when(feeling.day)}
+          </small>
+          <strong className={feeling?.poor.length ? "poor" : ""}>
+            {first ?? "Not rated"}
+          </strong>
+          {second && <small>{second}</small>}
+        </div>
+      </div>
+      <small>
+        Last 35 nights. The dashed line is your usual level and the last 7
+        nights are shaded.
+      </small>
       {row.night && (
         <p>
           <b>Last night stood out</b>{" "}
@@ -175,65 +451,41 @@ function RecoveryDetail({ row }: { row: RecoveryRow }) {
             .join(" · ")}
         </p>
       )}
-    </div>
+    </section>
   );
 }
 
-function SymptomDetail({ row }: { row: SymptomRow }) {
+function SportBoard({ rows }: { rows: SportRow[] }) {
+  const rest = rows.filter(quiet);
   return (
-    <div className="status-symptom">
-      <span>
-        <b>{ratingLabel(row.level)}</b> {when(row.day)}
-        <small>{symptomTrend(row)}</small>
-      </span>
-      <div
-        className="symptom-days"
-        role="img"
-        aria-label={
-          "Last 14 days: " +
-          row.history
-            .filter((d) => d.level != null)
-            .map((d) => dateText(d.day) + " " + d.level)
-            .join(", ")
-        }
-      >
-        {row.history.map((d) => (
-          <i
-            key={d.day}
-            title={dateText(d.day) + " · " + ratingLabel(d.level)}
-            className={d.level == null ? "unrated" : d.level ? "" : "zero"}
-            style={d.level ? { height: d.level * 10 + "%" } : undefined}
-          />
+    <section className="panel sport-board">
+      <BlockHead name="Sports" link="#performance" />
+      {rows
+        .filter((row) => !quiet(row))
+        .map((row) => (
+          <a
+            className="sport-row"
+            href={row.sport === "football" ? "#activities" : "#" + row.sport}
+            key={row.sport}
+          >
+            <Sport sport={row.sport} />
+            <b>{label(row.sport)}</b>
+            <Verdict row={row} />
+            <ChevronRight size={16} />
+            <div>
+              <SportDetail row={row} />
+            </div>
+          </a>
         ))}
-      </div>
-    </div>
+      {rest.length > 0 && (
+        <p>Also tracked · {rest.map(quietText).join(" · ")}</p>
+      )}
+    </section>
   );
 }
 
-function parts(row: StatusRow): [link: string, name: ReactNode, ReactNode] {
-  if (row.kind === "recovery")
-    return ["#recovery", "Recovery", <RecoveryDetail row={row} />];
-  if (row.kind === "symptom")
-    return [
-      "#insights?complaint=" + row.key,
-      row.name,
-      <SymptomDetail row={row} />,
-    ];
-  if (row.kind === "symptoms")
-    return ["#check-in", "Symptoms", "No rating in the last seven days"];
-  return [
-    row.sport === "football" ? "#activities" : "#" + row.sport,
-    <>
-      <Sport sport={row.sport} />
-      {label(row.sport)}
-    </>,
-    <SportDetail row={row} />,
-  ];
-}
-
-function StatusBoard({ data }: { data: OverviewData }) {
+function Headline({ data }: { data: OverviewData }) {
   const { title, gaps } = headline(data.rows);
-  const rest = data.rows.filter(quiet);
   return (
     <section className="panel status-board" aria-label="Current status">
       {data.focus && (
@@ -243,26 +495,6 @@ function StatusBoard({ data }: { data: OverviewData }) {
       )}
       <h2>{title}</h2>
       {gaps && <p>{gaps}</p>}
-      <div className="status-rows">
-        {data.rows
-          .filter((row) => !quiet(row))
-          .map((row) => {
-            const [link, name, detail] = parts(row);
-            return (
-              <a className="status-row" href={link} key={link}>
-                <span className="status-name">{name}</span>
-                <span className={"status-verdict " + row.status}>
-                  {verdict(row)}
-                </span>
-                <div>{detail}</div>
-                <ChevronRight size={16} />
-              </a>
-            );
-          })}
-      </div>
-      {rest.length > 0 && (
-        <p>Also tracked · {rest.map(quietText).join(" · ")}</p>
-      )}
       <details>
         <summary>How verdicts work</summary>
         <p>
@@ -310,15 +542,18 @@ function RecoveryAverages({
       </div>
       <p>Last {data.weeks.length / 2} weeks · matched weekdays</p>
       <div className="recovery-rows">
-        {readings.map(([key, name, Icon, ink, unit]) => {
+        {readings.map(([key, name, Icon, unit]) => {
           const { current, pairs, delta } = data.recovery[key];
           return (
             <div key={key}>
               <span>
-                <Icon color={ink} size={17} />
+                <Icon size={17} />
                 {name}
               </span>
-              <Spark values={weeklyReadings(days, data.weeks, key)} ink={ink} />
+              <Spark
+                values={weeklyReadings(days, data.weeks, key)}
+                ink="var(--body)"
+              />
               <strong>{reading(key, unit, current)}</strong>
               <small>
                 {delta == null
@@ -379,6 +614,7 @@ export default function Overview({
     [activities, days, revision],
   );
   const { data, error } = useLocalData<OverviewData>("overview", version);
+  const sportRows = data?.rows.filter((row) => row.kind === "sport") ?? [];
   const done = data?.checkedIn;
   const pending = awaitingSets(activities, today());
   return (
@@ -432,9 +668,26 @@ export default function Overview({
           Reading your latest training…
         </p>
       ) : (
-        <StatusBoard data={data} />
+        <>
+          <Headline data={data} />
+          <SymptomDays
+            activities={activities}
+            rows={data.rows.filter(
+              (row) => row.kind === "symptom" || row.kind === "symptoms",
+            )}
+          />
+          {data.rows.map(
+            (row) =>
+              row.kind === "recovery" && (
+                <RecoveryBoard key="recovery" row={row} days={days} />
+              ),
+          )}
+        </>
       )}
-      <RecentTraining version={version} view={view} />
+      <div className="overview-pair">
+        <RecentTraining version={version} view={view} />
+        {sportRows.length > 0 && <SportBoard rows={sportRows} />}
+      </div>
       <More name="Weekly overview">
         <WeeklyOverview activities={activities} days={days} profile={profile} />
       </More>

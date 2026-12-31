@@ -45,7 +45,7 @@
   height: clamp(270px, 32vw, 350px);
 }
 #swim-development .chart-key b {
-  color: var(--accent);
+  color: var(--swimming);
 }
 .swim-distances td:has(button) {
   min-width: 0;
@@ -80,7 +80,7 @@
   width: 52px;
   height: 7px;
   border-radius: 4px;
-  background: linear-gradient(to right, hsl(215 78% 78%), hsl(215 78% 36%));
+  background: linear-gradient(to right, var(--swim-short), var(--swim-long));
 }
 .swim-endurance progress {
   appearance: none;
@@ -88,7 +88,7 @@
   width: 100%;
   height: 7px;
   margin: 12px 0 6px;
-  accent-color: var(--accent);
+  accent-color: var(--swimming);
   border: 0;
   border-radius: 4px;
   overflow: hidden;
@@ -98,10 +98,10 @@
   background: var(--bg);
 }
 .swim-endurance progress::-webkit-progress-value {
-  background: var(--accent);
+  background: var(--swimming);
 }
 .swim-endurance progress::-moz-progress-bar {
-  background: var(--accent);
+  background: var(--swimming);
 }
 .swim-readings {
   margin-top: 20px;
@@ -127,7 +127,7 @@
   margin-left: auto;
 }
 .swim-readings span small {
-  font-size: 11px;
+  font-size: 12px;
 }
 @media (max-width: 1150px) {
   .swim-cards {
@@ -152,7 +152,7 @@
     font-size: clamp(16px, 4.7vw, 21px);
   }
   .swim-card small {
-    font-size: 11px;
+    font-size: 12px;
   }
   #swim-development .measure-switch {
     width: 100%;
@@ -195,7 +195,7 @@
   .swim-distances td[data-field]::before {
     content: attr(data-field);
     display: block;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--muted);
   }
   .swim-readings {
@@ -208,7 +208,7 @@
       minmax(0, 0.88fr);
   }
   .swim-readings small {
-    font-size: 11px;
+    font-size: 12px;
   }
   .swim-efficiency .metrics .metric {
     display: flex;
@@ -304,16 +304,16 @@
   background: var(--tone);
 }
 .swim-block.short {
-  --tone: #a9cbfa;
+  --tone: var(--swim-short);
 }
 .swim-block.middle {
-  --tone: #4d92f0;
+  --tone: var(--swimming);
 }
 .swim-block.long {
-  --tone: #123f8f;
+  --tone: var(--swim-long);
 }
 .swim-block.other {
-  --tone: #c3ccd9;
+  --tone: var(--usual);
 }
 .swim-goal .swim-block {
   border: 1.5px dashed var(--muted);
@@ -353,7 +353,7 @@
 .run-bar i {
   height: 18px;
   border-radius: 3px;
-  background: #f18341;
+  background: var(--running);
 }
 .run-bar b {
   margin-right: -68px;

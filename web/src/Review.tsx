@@ -145,14 +145,6 @@ export function Review({
         <div className="review-range">
           <div>
             <h2>{range(current)}</h2>
-            <Explain
-              focus={{
-                topic: "overview",
-                start: current.from,
-                previous: previous.from,
-                end: current.to,
-              }}
-            />
             <small>
               {halfWeeks} weeks · Compared with {range(previous)}
             </small>
@@ -177,6 +169,14 @@ export function Review({
                 }}
               />
             </label>
+            <Explain
+              focus={{
+                topic: "overview",
+                start: current.from,
+                previous: previous.from,
+                end: current.to,
+              }}
+            />
           </div>
         </div>
         {error && <p role="alert">{error}</p>}
@@ -436,7 +436,7 @@ export function Review({
                             <div
                               style={{
                                 width: zones ? (100 * v) / zones + "%" : "0%",
-                                background: "var(--accent)",
+                                background: "var(--total)",
                               }}
                             />
                           </div>

@@ -170,12 +170,12 @@ export const sports = ["swimming", "cycling", "running", "strength"];
 export const sportName = (sport: string) =>
   sport === "strength" ? "Strength Training" : label(sport);
 export const colors: Record<string, string> = {
-  swimming: "#2979eb",
-  cycling: "#0aa787",
-  running: "#f18341",
-  strength: "#8b64dd",
-  other: "#75859c",
-  triathlon: "#b77916",
+  swimming: "var(--swimming)",
+  cycling: "var(--cycling)",
+  running: "var(--running)",
+  strength: "var(--strength)",
+  other: "var(--other)",
+  triathlon: "var(--triathlon)",
 };
 export const originLabel = (activity: Pick<Activity, "origin">) =>
   activity.origin === "manual"
@@ -184,6 +184,52 @@ export const originLabel = (activity: Pick<Activity, "origin">) =>
       ? "Garmin + local sets"
       : "Garmin";
 export const color = (key: string) => colors[key] ?? colors.other;
+// A light wash of the same colour, for surfaces behind it.
+export const tint = (key: string) =>
+  `color-mix(in srgb, ${color(key)} 12%, transparent)`;
+
+// Recorded time per sport for each date. Sessions without a duration add nothing.
+export function dailyTraining(
+  activities: Pick<Activity, "start" | "sport" | "duration">[],
+  days: string[],
+) {
+  const rows = new Map(
+    days.map((day) => [
+      day,
+      { day, total: 0, sports: {} as Record<string, number> },
+    ]),
+  );
+  for (const a of activities) {
+    const row = rows.get(a.start.slice(0, 10));
+    if (!row || !a.duration) continue;
+    const key = sports.includes(a.sport) ? a.sport : "other";
+    row.sports[key] = (row.sports[key] ?? 0) + a.duration;
+    row.total += a.duration;
+  }
+  return [...rows.values()];
+}
+
+const minute = 60,
+  hour = 3600;
+const timeSteps = [
+  ...[1, 2, 5, 10, 15, 30].map((n) => n * minute),
+  ...[1, 2, 4, 6, 12, 24].map((n) => n * hour),
+];
+// Axis marks at whole minutes or hours, from zero to just past the largest value.
+export function timeTicks(values: (number | null | undefined)[]) {
+  const max = Math.max(0, ...values.map((v) => v ?? 0));
+  const last = timeSteps[timeSteps.length - 1];
+  const step =
+    timeSteps.find((s) => max <= s * 5) ?? Math.ceil(max / 5 / last) * last;
+  const count = Math.max(1, Math.ceil(max / step));
+  return Array.from({ length: count + 1 }, (_, i) => i * step);
+}
+export const axisTime = (seconds: number) =>
+  !seconds
+    ? "0"
+    : seconds % hour
+      ? duration(seconds)
+      : num(seconds / hour, "h");
 export const label = (key: string) =>
   key.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
 export function iso(d: Date) {

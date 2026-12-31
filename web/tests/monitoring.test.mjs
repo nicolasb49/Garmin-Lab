@@ -5,7 +5,9 @@ import {
   fatigue,
   wellbeing,
   intensity,
+  leadingComplaint,
   levelLabel,
+  painStep,
   recoveryDays,
   recoveryTrend,
   pair,
@@ -193,4 +195,43 @@ test("only rated rows are saved and only cleared or removed ratings are deleted"
       observations: [],
       removed: [7],
     });
+});
+
+test("the highest current complaint leads, whatever it was before", () => {
+  const rate = (region, day, level, phase = "daily") => ({
+    ...pain,
+    region,
+    observed_day: day,
+    level,
+    phase,
+  });
+  const end = "2026-03-20";
+  assert.equal(leadingComplaint([], end), undefined);
+  // A past peak, a higher rating long ago and one after the period all lose.
+  const readings = [
+    rate(1, "2026-03-19", 8),
+    rate(1, "2026-03-20", 1),
+    rate(2, "2026-03-18", 4),
+    rate(3, "2026-02-20", 9),
+    rate(4, "2026-03-21", 10),
+  ];
+  assert.equal(leadingComplaint(readings, end), "symptom-2-4");
+  // The day rating counts, with ratings around training only as a stand-in.
+  assert.equal(
+    leadingComplaint([...readings, rate(1, "2026-03-20", 9, "after")], end),
+    "symptom-2-4",
+  );
+  // Equal ratings go to the more recent one.
+  assert.equal(
+    leadingComplaint([...readings, rate(5, "2026-03-20", 4)], end),
+    "symptom-5-4",
+  );
+  assert.equal(leadingComplaint([readings[3]], end), "symptom-3-4");
+});
+
+test("rating shades keep zero apart and never run out", () => {
+  assert.deepEqual(
+    Array.from({ length: 11 }, (_, n) => painStep(n)),
+    [0, 1, 1, 2, 2, 3, 3, 4, 4, 4, 4],
+  );
 });

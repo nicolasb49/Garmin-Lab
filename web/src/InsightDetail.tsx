@@ -95,7 +95,7 @@ function RawPlot({ q }: { q: Result }) {
           />
           <Scatter
             data={q.rows}
-            fill="#2164da"
+            fill="var(--total)"
             fillOpacity={0.48}
             isAnimationActive={false}
           />

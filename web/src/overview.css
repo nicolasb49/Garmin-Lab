@@ -2,7 +2,7 @@
   color: var(--muted);
 }
 .status-board .season-goal {
-  color: #265797;
+  color: var(--dim);
   font-size: 13px;
   font-weight: 600;
 }
@@ -10,6 +10,7 @@
   font-size: 20px;
   line-height: 1.4;
   max-width: 62ch;
+  text-wrap: balance;
   margin-top: 4px;
 }
 .status-board > p,
@@ -22,103 +23,225 @@
   max-width: 80ch;
   margin-top: 8px;
 }
-.status-rows {
-  margin: 16px 0 12px;
-  border-bottom: 1px solid var(--line);
-}
-.status-row {
-  display: grid;
-  grid-template-columns: minmax(130px, 190px) 128px minmax(0, 1fr) 16px;
-  align-items: center;
-  gap: 16px;
-  border-top: 1px solid var(--line);
-  font-size: 13px;
-  padding: 13px 0;
-}
-.status-row > svg {
-  color: #94a3b8;
-}
-.status-row small {
-  display: block;
-}
-.status-name {
+.block-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  font-weight: 580;
-  overflow-wrap: anywhere;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 14px;
+}
+.block-head h2 a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.block-head svg,
+.day-row > svg,
+.sport-row > svg {
+  flex: none;
+  color: var(--faint);
+}
+.block-head > span:not(.status-verdict),
+.day-board > small,
+.recovery-board > small {
+  color: var(--muted);
+  font-size: 13px;
 }
 .status-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   width: fit-content;
   border-radius: 6px;
-  background: #eef2f7;
+  background: var(--soft);
   color: var(--dim);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
+  line-height: 1.4;
   padding: 3px 9px;
+  white-space: nowrap;
+}
+.status-verdict svg {
+  flex: none;
+  color: inherit;
 }
 .status-verdict:is(.improving, .better) {
-  background: #e3f5ee;
-  color: #0b6b51;
+  background: var(--good-bg);
+  color: var(--good);
 }
 .status-verdict:is(.watch, .changed, .mixed, .lower) {
-  background: #fdf0dc;
-  color: #87500a;
+  background: var(--warn-bg);
+  color: var(--warn);
 }
-.status-readings {
+
+/* Training and every complaint share the same 14 date columns. */
+.day-row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-.status-readings svg {
-  display: inline;
-  vertical-align: -2px;
-}
-.status-readings b {
-  font-size: 15px;
-}
-.status-readings b.outside {
-  color: #87500a;
-}
-.status-readings p {
-  grid-column: 1/-1;
-}
-.status-readings p b {
-  color: #87500a;
-  font-size: inherit;
-}
-.status-symptom {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 140px;
+  grid-template-columns: minmax(150px, 240px) minmax(0, 1fr) 138px 16px;
   align-items: center;
   gap: 16px;
+  padding: 5px 0;
+  font-size: 13px;
+}
+.day-dates {
+  padding: 0;
+}
+.day-name :is(b, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.day-name b {
+  font-size: 14px;
+}
+.day-name small {
+  line-height: 1.4;
+}
+a.day-row:hover b,
+.sport-row:hover b {
+  color: var(--accent);
+}
+.day-cells {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 4px;
+}
+.day-dates .day-cells {
+  text-align: center;
+  color: var(--muted);
+}
+.day-dates .now {
+  color: var(--bright);
+  font-weight: 700;
+}
+.day-bars {
+  height: 48px;
+  border-bottom: 1px solid var(--line);
+}
+.day-bars span {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+}
+.day-bars i {
+  width: 100%;
+  min-height: 2px;
+  border-radius: 3px;
+}
+.day-board .legend {
+  margin: 12px 0 6px;
+}
+.day-board .legend i {
+  border-radius: 3px;
+  width: 10px;
+  height: 10px;
+}
+.day-board .legend .unrated {
+  border: 1px dashed var(--faint);
+}
+
+.night-readings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1.25fr)) minmax(0, 1fr);
+  gap: clamp(16px, 2.4vw, 36px);
+  margin-bottom: 10px;
+}
+.night-readings > div > small svg {
+  display: inline;
+  vertical-align: -2px;
+  color: var(--body);
+}
+.night-readings strong {
+  display: block;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+.night-readings small b {
+  font-size: inherit;
+  font-weight: 550;
+  color: var(--dim);
+}
+.recovery-board :is(b, strong).poor,
+.recovery-board > p b {
+  color: var(--warn);
+}
+.recovery-board > p {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 12px;
+  color: var(--dim);
+}
+.night-line {
+  position: relative;
+  height: 62px;
+  margin-top: 8px;
+}
+.night-line svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.night-line .recent {
+  fill: var(--soft);
+}
+.night-line .usual {
+  stroke: var(--muted);
+  stroke-dasharray: 4 4;
+}
+.night-line path {
+  fill: none;
+  stroke: var(--body);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.night-line :is(path, line) {
+  vector-effect: non-scaling-stroke;
+}
+.night-line .night {
+  fill: transparent;
+}
+.night-line .night:hover {
+  fill: color-mix(in srgb, var(--faint) 30%, transparent);
+}
+.night-line > i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: var(--bright);
+  box-shadow: 0 0 0 2px var(--surface);
+  pointer-events: none;
+}
+
+.overview-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  align-items: start;
+  gap: var(--gap);
+}
+.sport-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 16px;
+  align-items: center;
+  gap: 4px 12px;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  font-size: 13px;
+}
+.sport-row > b {
+  font-size: 14px;
+}
+.sport-row > div {
+  grid-column: 2 / -1;
+}
+.sport-board > p {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
 }
 .overview .panel .section-title {
   margin-bottom: 14px;
-}
-.symptom-days {
-  display: grid;
-  grid-template-columns: repeat(14, 1fr);
-  gap: 2px;
-  height: 24px;
-  align-items: end;
-}
-.symptom-days i {
-  width: auto;
-  height: 100%;
-  border-radius: 2px;
-  min-height: 2px;
-  background: #c14c68;
-}
-/* An unrated date keeps an empty slot, distinct from the flat line of a zero. */
-.symptom-days i.unrated {
-  height: 2px;
-  background: none;
-}
-.symptom-days i.zero {
-  height: 2px;
-  background: #9aa8bc;
 }
 .overview-more {
   margin: 0;
@@ -143,22 +266,34 @@
   box-shadow: none;
   padding: 0;
 }
-@media (max-width: 700px) {
+@media (max-width: 800px) {
   .status-board h2 {
-    font-size: 17px;
+    font-size: 18px;
   }
-  .status-row {
+  .day-row {
     grid-template-columns: minmax(0, 1fr) auto 16px;
-    gap: 8px 12px;
+    gap: 6px 10px;
+    padding: 7px 0;
   }
-  .status-row > div {
-    grid-column: 1/-1;
+  .day-row > :is(.day-cells, .day-name + span:not(.status-verdict)) {
+    grid-column: 1 / -1;
     grid-row: 2;
   }
-  .status-readings {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .day-dates > span {
+    display: none;
   }
-  .status-symptom {
-    grid-template-columns: minmax(0, 1fr) 112px;
+  .day-dates .day-cells {
+    grid-row: 1;
+    font-size: 12px;
+  }
+  .day-cells {
+    gap: 2px;
+  }
+  .day-bars {
+    height: 40px;
+  }
+  .night-readings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
   }
 }
