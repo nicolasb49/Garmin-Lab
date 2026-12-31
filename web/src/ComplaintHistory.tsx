@@ -28,18 +28,21 @@ type Day = {
   next: number | null;
   nextPending: boolean;
 };
+type Change = {
+  label: string;
+  days: number;
+  worse: number;
+  same: number;
+  better: number;
+  withOtherSport?: number;
+};
 export type ComplaintData = {
   complaints: Record<string, string>;
   complaint: string | null;
   sports: Record<string, string>;
   sport: string;
-  changes: {
-    label: string;
-    days: number;
-    worse: number;
-    same: number;
-    better: number;
-  }[];
+  changes: Change[];
+  strengthChanges?: Change[];
   days: Day[];
   more: boolean;
 };
@@ -152,6 +155,50 @@ function sessionTitle(s: Session, name: string, de: boolean) {
   return parts.join(" · ");
 }
 
+function ChangeTable({
+  groups,
+  strength = false,
+}: {
+  groups: Change[];
+  strength?: boolean;
+}) {
+  return (
+    <table
+      aria-label={
+        strength
+          ? "Change in rating by strength focus"
+          : "Change in rating by training day"
+      }
+    >
+      <thead>
+        <tr>
+          <th scope="col">{strength ? "Focus" : "Training"}</th>
+          <th scope="col">Days</th>
+          <th scope="col">Worse</th>
+          <th scope="col">Same</th>
+          <th scope="col">Better</th>
+        </tr>
+      </thead>
+      <tbody>
+        {groups.map((group) => (
+          <tr key={group.label}>
+            <th scope="row">
+              {group.label}
+              {group.withOtherSport !== undefined && (
+                <small>{group.withOtherSport} with another sport</small>
+              )}
+            </th>
+            <td>{group.days}</td>
+            <td>{group.worse}</td>
+            <td>{group.same}</td>
+            <td>{group.better}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function Changes({ data }: { data: ComplaintData }) {
   if (!data.changes.length)
     return (
@@ -167,28 +214,18 @@ function Changes({ data }: { data: ComplaintData }) {
         have ratings. Days with several sports count separately. Timing alone
         does not show cause.
       </small>
-      <table aria-label="Change in rating by training day">
-        <thead>
-          <tr>
-            <th scope="col">Training</th>
-            <th scope="col">Days</th>
-            <th scope="col">Worse</th>
-            <th scope="col">Same</th>
-            <th scope="col">Better</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.changes.map((group) => (
-            <tr key={group.label}>
-              <th scope="row">{group.label}</th>
-              <td>{group.days}</td>
-              <td>{group.worse}</td>
-              <td>{group.same}</td>
-              <td>{group.better}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ChangeTable groups={data.changes} />
+      {!!data.strengthChanges?.length && (
+        <>
+          <h3 className="mt-4">Strength days</h3>
+          <small>
+            These dates already count in the table above. Don’t add the totals
+            together. Focus comes from locally saved working sets. If any
+            strength session has an unknown focus, the day is unknown.
+          </small>
+          <ChangeTable groups={data.strengthChanges} strength />
+        </>
+      )}
     </div>
   );
 }

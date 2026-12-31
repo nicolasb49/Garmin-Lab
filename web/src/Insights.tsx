@@ -10,7 +10,6 @@ import {
   dateText,
   type View,
 } from "./model";
-import { FeedbackRow } from "./FeedbackRow";
 import { ComplaintHistory } from "./ComplaintHistory";
 import { useLocalData } from "./useRecovery";
 import {
@@ -79,9 +78,6 @@ function Loaded({
         )}
       </div>
       {failed && <p role="alert">{failed}</p>}
-      {q.key && (
-        <FeedbackRow source="insight" keyName={q.key} title={q.title} />
-      )}
     </>
   );
 }

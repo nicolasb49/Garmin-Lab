@@ -164,9 +164,59 @@ def test_changes_use_both_neighbours_across_the_range_and_count_each_date_once()
         {"label": "Several sports", "days": 1, "worse": 0, "same": 0, "better": 1},
     ]
     assert get(**WEEK, limit=1)["changes"] == expected
+    assert get(**WEEK)["strengthChanges"] == []
     assert get(**WEEK, sport="swimming", limit=1, offset=3)["changes"] == expected
     assert get(**WEEK, german=True)["changes"] == []
     assert get(start="2024-01-05", end="2024-01-05")["changes"] == expected[1:2]
+
+
+def test_strength_breakdown_overlaps_sport_groups_and_combines_local_sessions_by_date():
+    with db.connect() as c:
+        start = date.fromisoformat(WEEK["start"])
+        for i, level in enumerate([0, 9, 2, 1, 2, 0, 3, 0], -1):
+            rate(c, start + timedelta(days=i), level)
+        rate(c, "2024-01-02", 8, "during")  # The daily rating still wins.
+        rate(c, "2024-01-08", 1, "after")  # No daily rating, so use this.
+        upper, lower = lift("Row", {}), lift("Squat", {})
+        manual(c, "2024-01-01T08:00", upper, lift("Squat", {"warmup": True}))
+        manual(c, "2024-01-01T12:00", upper)
+        session(c, "2024-01-01T13:00", "running")
+        session(c, "2024-01-01T15:00", "swimming")
+        raw = [{"kind": "set", "type": "active", "exercise": "Row"}]
+        session(c, "2024-01-02", "strength", raw)
+        c.execute(
+            "INSERT INTO strength_entries VALUES('2024-01-02',?)", (db.encode([lower]),)
+        )
+        session(c, "2024-01-02T18:00", "cycling")
+        manual(c, "2024-01-03T08:00", upper)
+        manual(c, "2024-01-03T15:00", lower)
+        manual(c, "2024-01-04T08:00", lower)
+        manual(c, "2024-01-04T12:00", lift("Unclassified", {}))
+        session(c, "2024-01-04T18:00", "running")
+        session(c, "2024-01-05", "strength", raw)  # No local sets.
+        manual(c, "2024-01-06", upper, lower)
+        session(c, "2024-01-06T15:00", "swimming")
+        manual(c, "2024-01-07", upper)
+        manual(c, "2024-01-08", lower)  # Missing next day's rating.
+
+    result = get(limit=1)
+    assert result["changes"] == [
+        {"label": "Several sports", "days": 4, "worse": 1, "same": 1, "better": 2},
+        {"label": "Strength only", "days": 3, "worse": 1, "same": 1, "better": 1},
+    ]
+    assert {
+        g["label"]: (g["days"], g["worse"], g["same"], g["better"], g["withOtherSport"])
+        for g in result["strengthChanges"]
+    } == {
+        "Upper body": (2, 1, 0, 1, 1),
+        "Lower body": (1, 0, 0, 1, 1),
+        "Mixed": (2, 0, 2, 0, 1),
+        "Unknown": (2, 1, 0, 1, 1),
+    }
+    filtered = get(**WEEK, sport="running", limit=1, offset=1)
+    assert filtered["strengthChanges"] == result["strengthChanges"]
+    assert "strengthChanges" not in get(**WEEK, german=True)
+    assert get(start="2024-01-08", end="2024-01-08")["strengthChanges"] == []
 
 
 def test_changes_require_explicit_ratings_for_the_same_complaint_and_no_future_day():

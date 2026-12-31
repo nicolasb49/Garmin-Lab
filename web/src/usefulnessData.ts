@@ -1,14 +1,25 @@
 export type Outcome = "changed" | "informed" | "unhelpful";
-export type FeedbackSource = "insight" | "ask" | "explain" | "weekly";
 // One rating per source, key and local day. Rating again replaces it.
-export type Feedback = {
-  source: FeedbackSource;
+type Feedback = {
+  source: "insight" | "ask" | "explain" | "weekly";
   key: string;
   title: string;
   outcome: Outcome;
   // Optional. The only free text kept, and only when it is saved on purpose.
   note: string;
 };
+
+// Saved only by an explicit choice. The question is the note, as with any other rating.
+export function unanswered(question: string): Feedback {
+  const text = question.trim().slice(0, 480);
+  return {
+    source: "ask",
+    key: "unanswered|" + text,
+    title: "Question Ask could not answer",
+    outcome: "unhelpful",
+    note: text,
+  };
+}
 
 // Response of GET /api/usefulness.
 export type Usefulness = {

@@ -8,7 +8,11 @@ Findings opens on the full complaint history. Choose a region and symptom to see
 
 For a training date D, compare the rating on D+1 with D−1. A higher value counts as worse, an equal value as same and a lower value as better. The rating on D may already reflect training. Both neighbouring dates must have explicit ratings for the same complaint. The day rating takes precedence, with the highest rating around training as a fallback. Zero counts only when recorded. Tomorrow never counts.
 
-Each date counts once. Repeated sessions of one sport stay together. Football and soccer count as one sport. Dates with two or more sports count only under **Several sports**. A date without sessions needs a Garmin record in `days` to count under **No recorded training**. Even then a workout might be missing. Groups appear from the first qualifying date, most dates first and then alphabetically. Timing alone does not establish cause.
+Each date counts once in the first table. Repeated sessions of one sport stay together. Football and soccer count as one sport. Dates with two or more sports count only under **Several sports**. A date without sessions needs a Garmin record in `days` to count under **No recorded training**. Even then a workout might be missing. Groups appear from the first qualifying date, most dates first and then alphabetically. Timing alone does not establish cause.
+
+**Strength days** groups the same eligible dates from **Strength only** and **Several sports** by focus. Do not add the two tables together. Each date counts once in the breakdown. Each row also counts how many of its days included another sport.
+
+Focus uses exercise names from locally saved working sets, including corrections to imported sessions. Warm-ups, workout titles, notes and unedited Garmin sets do not determine focus. Upper and lower body in one session or across sessions on the same date count as **Mixed**. If any strength session has no identifiable focus, the date counts as **Unknown**. Only groups with eligible dates appear.
 
 The API applies the date range to D. Ratings on either side can fall outside it. The sport filter and pagination affect only the table, where choosing one sport includes mixed days. The counts are independent of the statistical checks below. **Period** and **Through** control observations, associations and Explore.
 
@@ -45,7 +49,7 @@ There are 15 core questions and at most 34 in total. The first recorded football
 
 **Settings → Evidence requirements** explains the checks and sets the paired-date and coverage minimums. **Stop showing this** hides a question from ranked findings. It stays in the multiple-comparison count, so other intervals stay unchanged. Choose **Show again** under **Settings → Hidden questions** to restore it, even outside the original date range.
 
-**Usage recording** keeps one local entry per view and day and daily Ask outcome counts. It omits question text. **Saved feedback** lists explicit ratings and any notes or questions you choose to keep. You can save and delete ratings while recording is off. **Delete ratings and counts** clears these records. Hidden questions and the recording preference stay in place.
+**Usage recording** keeps one local entry per view and day and daily Ask outcome counts. It omits question text. **Saved feedback** lets you review and delete earlier ratings, notes and saved questions. For an unmatched question in Ask, **Keep this question** saves the text here even when recording is off. **Delete ratings and counts** clears these records. Hidden questions and the recording preference stay in place.
 
 ## Forming one pair per date
 

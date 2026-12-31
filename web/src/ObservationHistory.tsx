@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pencil } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { dateText, duration, today } from "./model";
 import { Blank } from "./components";
 import {
@@ -16,6 +16,7 @@ type Props = {
   history: History;
   start: string;
   editDay: (day: string) => void;
+  logRehab: () => void;
   editRehab: (id: number) => void;
 };
 const date = (d: string) =>
@@ -70,6 +71,7 @@ export function ObservationHistory({
   history,
   start,
   editDay,
+  logRehab,
   editRehab,
 }: Props) {
   const checkins = history.days.filter((d) => d.day >= start);
@@ -91,9 +93,11 @@ export function ObservationHistory({
           </button>
         )}
       </details>
-      <details className="rehab-history">
-        <summary>Rehabilitation history · {rehab.length}</summary>
-        {!rehab.length && <Blank>No rehab entries in this period.</Blank>}
+      <details className="rehab-history" open={rehab.length > 0}>
+        <summary>Rehab log{rehab.length > 0 && " · " + rehab.length}</summary>
+        <button className="secondary" onClick={logRehab}>
+          <Plus /> Log rehab
+        </button>
         <div className="rehab-timeline">
           {rehab.map((r) => (
             <button

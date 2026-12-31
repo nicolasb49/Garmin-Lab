@@ -3,7 +3,6 @@ import { BookOpen, ChevronDown, RefreshCw } from "lucide-react";
 import { api, plus, stamp } from "./model";
 import { useLocalData } from "./useRecovery";
 import { Answer, type Report } from "./Answer";
-import { FeedbackRow } from "./FeedbackRow";
 import { recordUse } from "./recordUse";
 import { type WeekSummary, weeklyRequest } from "./weekData";
 
@@ -140,22 +139,7 @@ export function WeeklyInterpretation({
               include the latest records.
             </p>
           )}
-          {report && !stale && (
-            <>
-              <Answer report={report} />
-              <FeedbackRow
-                source="weekly"
-                keyName={report.focus.end ?? "week"}
-                title={
-                  "Week " +
-                  (report.focus.start ?? "") +
-                  " – " +
-                  report.focus.end
-                }
-                de={report.answer?.language === "de"}
-              />
-            </>
-          )}
+          {report && !stale && <Answer report={report} />}
           {report && !!current.covered && !failure && (
             <button
               className="link week-refresh"

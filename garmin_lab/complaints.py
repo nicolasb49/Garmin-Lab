@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from . import db
 from .strength import exercise_key, missing_set_log, working_sets
+from .strength_focus import strength_focus
 
 router = APIRouter()
 DAY = timedelta(days=1)
@@ -178,8 +179,25 @@ def sport_group(sport):
     return "football" if "soccer" in sport or "football" in sport else sport
 
 
-def training_changes(conn, complaint, by_day, start, end, today):
+def day_focus(focuses):
+    if "unknown" in focuses:
+        return "Unknown"
+    if "mixed" in focuses or len(focuses) > 1:
+        return "Mixed"
+    return "Upper body" if "upper" in focuses else "Lower body"
+
+
+def training_changes(conn, complaint, by_day, focuses, start, end, today):
     """Group exposure dates independently of the session filter and pagination."""
+
+    def count(groups, label, outcome):
+        group = groups.setdefault(
+            label, {"label": label, "days": 0, "worse": 0, "same": 0, "better": 0}
+        )
+        group["days"] += 1
+        group[outcome] += 1
+        return group
+
     rows = conn.execute(
         """WITH ratings AS (
                SELECT day,level FROM symptom_days
@@ -192,6 +210,7 @@ def training_changes(conn, complaint, by_day, start, end, today):
         (*complaint.split("-"), str(start - DAY), str(min(end + DAY, today))),
     )
     groups = {}
+    strength = {}
     for row in rows:
         day = date.fromisoformat(row["exposure"])
         sports = {sport_group(s["sport"]) for s in by_day.get(day, [])}
@@ -202,14 +221,18 @@ def training_changes(conn, complaint, by_day, start, end, today):
         elif len(sports) > 1:
             label = "Several sports"
         else:
-            label = sports.pop().replace("_", " ").capitalize() + " only"
-        group = groups.setdefault(
-            label, {"label": label, "days": 0, "worse": 0, "same": 0, "better": 0}
-        )
+            label = next(iter(sports)).replace("_", " ").capitalize() + " only"
         change = row["change"]
-        group["days"] += 1
-        group["worse" if change > 0 else "better" if change < 0 else "same"] += 1
-    return sorted(groups.values(), key=lambda g: (-g["days"], g["label"]))
+        outcome = "worse" if change > 0 else "better" if change < 0 else "same"
+        count(groups, label, outcome)
+        if day in focuses:
+            group = count(strength, day_focus(focuses[day]), outcome)
+            group["withOtherSport"] = group.get("withOtherSport", 0) + (len(sports) > 1)
+
+    def ordered(groups):
+        return sorted(groups.values(), key=lambda g: (-g["days"], g["label"]))
+
+    return {"changes": ordered(groups), "strengthChanges": ordered(strength)}
 
 
 def history(
@@ -219,21 +242,23 @@ def history(
     if complaint is not None and complaint not in options:
         raise HTTPException(422, "Choose a complaint rated during this period")
     complaint = complaint or next(iter(options), None)
+    changes = {"changes": []} if german else {"changes": [], "strengthChanges": []}
     if not complaint:
         return {
             "complaints": {},
             "complaint": None,
             "sports": {},
             "sport": "all",
-            "changes": [],
+            **changes,
             "days": [],
             "more": False,
         }
 
     by_day = defaultdict(list)
+    focuses = defaultdict(set)
     sports = {}
     for row in conn.execute(
-        """SELECT id, substr(start,1,10) AS day, sport, duration, distance
+        """SELECT id, substr(start,1,10) AS day, sport, duration, distance, exercises
            FROM training_sessions WHERE start>=? AND start<? ORDER BY start,id""",
         (str(start or date.min), str(end + DAY)),
     ):
@@ -242,7 +267,10 @@ def history(
             name = key.replace("_", " ").capitalize()
             sports[key] = SPORTS.get(key, name) if german else name
         session = dict(row, exercises=[])
-        by_day[date.fromisoformat(session.pop("day"))].append(session)
+        day = date.fromisoformat(session.pop("day"))
+        by_day[day].append(session)
+        if key == "strength" and not german:
+            focuses[day].add(strength_focus(row["exercises"]))
     sport = sport or ("training" if sports else "all")
     if sport not in ("training", "none", "all") and sport not in sports:
         raise HTTPException(422, "Choose a sport recorded during this period")
@@ -266,14 +294,14 @@ def history(
         for day in dates
     ]
     add_exercises(conn, days)
+    if not german:
+        changes = training_changes(conn, complaint, by_day, focuses, start, end, today)
     return {
         "complaints": options,
         "complaint": complaint,
         "sports": sports,
         "sport": sport,
-        "changes": []
-        if german
-        else training_changes(conn, complaint, by_day, start, end, today),
+        **changes,
         "days": days,
         "more": next(matches, None) is not None,
     }

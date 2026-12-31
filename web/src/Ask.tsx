@@ -6,7 +6,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { api, today, sports, sportName } from "./model";
-import { unanswered } from "./feedback";
+import { unanswered } from "./usefulnessData";
 import { Answer } from "./Answer";
 import { useConversation } from "./Conversation";
 import { askScope } from "./routes";
@@ -170,16 +170,7 @@ export default function Ask({ query }: { query?: string }) {
                         .filter(Boolean)
                         .join(" · ")}
                 </strong>
-                <Answer
-                  report={t.answer}
-                  ask={fill}
-                  source={
-                    t.question === "Selected analysis" ? undefined : "ask"
-                  }
-                  question={
-                    t.question === "Selected analysis" ? undefined : t.question
-                  }
-                />
+                <Answer report={t.answer} ask={fill} />
               </>
             ) : (
               <p role="status">

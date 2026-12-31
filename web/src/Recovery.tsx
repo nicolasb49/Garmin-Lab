@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarCheck, Plus, SlidersHorizontal } from "lucide-react";
+import { CalendarCheck, SlidersHorizontal } from "lucide-react";
 import {
   type View,
   dateText,
@@ -64,15 +64,6 @@ export function RecoveryHistory({
             Open timeline
           </a>
           <AskLink start={start} end={end} />
-          <button
-            className="secondary"
-            onClick={() =>
-              setRehab({ day: end, kind: "physio", minutes: null, notes: "" })
-            }
-          >
-            <Plus />
-            Log rehab
-          </button>
           <button className="primary" onClick={() => setDay(end)}>
             <CalendarCheck />
             Daily check-in
@@ -126,6 +117,9 @@ export function RecoveryHistory({
               history={history}
               start={start}
               editDay={setDay}
+              logRehab={() =>
+                setRehab({ day: end, kind: "physio", minutes: null, notes: "" })
+              }
               editRehab={setRehab}
             />
           </>

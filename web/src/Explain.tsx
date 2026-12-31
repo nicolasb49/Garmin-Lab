@@ -50,7 +50,7 @@ export function Explain({
           {error ? (
             <p role="alert">{error}</p>
           ) : result ? (
-            <Answer report={result} source="explain" />
+            <Answer report={result} />
           ) : (
             <p role="status">
               Reading the selected measurements with your local analyst…

@@ -97,6 +97,7 @@ export function Training({
     (d) => d <= last,
   );
   const season = plans.filter((p) => p.kind !== "workout");
+  const hasWorkouts = plans.length > season.length;
   return (
     <>
       <div className="pagehead">
@@ -112,7 +113,7 @@ export function Training({
             Log strength
           </button>
           <button
-            className="primary"
+            className={hasWorkouts ? "primary" : "link"}
             onClick={() => edit(create("workout", cursor))}
           >
             <Plus /> Plan workout
@@ -192,7 +193,7 @@ export function Training({
                       {dateText(day, { month: "short" })} ·{" "}
                       {dateText(day, { weekday: "long" })}
                     </span>
-                    <Plus size={14} />
+                    {hasWorkouts && <Plus size={14} />}
                   </button>
                   {scheduled.map((p) => (
                     <button
@@ -246,40 +247,34 @@ export function Training({
             <Check size={14} />
             Completed
           </span>
-          <span>
-            <span className="dash" />
-            Planned
-          </span>
+          {plans.length > 0 && (
+            <span>
+              <span className="dash" />
+              Planned
+            </span>
+          )}
         </div>
       </section>
-      <section className="panel season">
-        <div className="section-title flex-wrap">
-          <h2>Season plan</h2>
-          <div className="flex gap-2">
-            <button
-              className="secondary"
-              onClick={() => edit(create("block", cursor))}
-            >
-              <Layers />
-              Add block
-            </button>
-            <button
-              className="secondary"
-              onClick={() => edit(create("race", cursor))}
-            >
-              <Flag />
-              Add race
-            </button>
-          </div>
+      <details className="panel season" open={season.length > 0}>
+        <summary>Season plan</summary>
+        <div className="flex gap-2">
+          <button
+            className="secondary"
+            onClick={() => edit(create("block", cursor))}
+          >
+            <Layers />
+            Add block
+          </button>
+          <button
+            className="secondary"
+            onClick={() => edit(create("race", cursor))}
+          >
+            <Flag />
+            Add race
+          </button>
         </div>
-        {season.length ? (
-          <PlanList list={season} edit={edit} />
-        ) : (
-          <Blank>
-            Add race goals and training blocks to map out your season.
-          </Blank>
-        )}
-      </section>
+        {season.length > 0 && <PlanList list={season} edit={edit} />}
+      </details>
     </>
   );
 }

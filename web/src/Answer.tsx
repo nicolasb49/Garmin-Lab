@@ -9,8 +9,6 @@ import {
   type Report,
 } from "./answerData";
 export type { Report, Focus } from "./answerData";
-import { FeedbackRow } from "./FeedbackRow";
-import { feedbackKey } from "./feedback";
 import "./analyst.css";
 
 export const EvidenceContext = createContext<Pick<
@@ -43,13 +41,9 @@ function SourceDetail({ fact, de }: { fact: Source; de: boolean }) {
 export function Answer({
   report: r,
   ask,
-  source,
-  question,
 }: {
   report: Report;
   ask?: (question: string) => void;
-  source?: "ask" | "explain";
-  question?: string;
 }) {
   const chat = useConversation();
   const details = useRef<HTMLDetailsElement>(null);
@@ -209,15 +203,6 @@ export function Answer({
             measurements. These comparisons cannot establish causes.
           </small>
         )
-      )}
-      {source && (
-        <FeedbackRow
-          source={source}
-          keyName={feedbackKey(r.focus)}
-          title={r.facts[0]?.title || r.focus.topic}
-          question={question}
-          de={de}
-        />
       )}
     </div>
   );
