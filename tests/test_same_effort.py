@@ -375,10 +375,50 @@ def test_too_few_swims_at_one_heart_rate_leave_the_matched_sets():
 
 def test_the_heart_rate_of_a_set_needs_readings_throughout():
     times, beats = [0, 5, 10, 15, 40], [100, 110, 120, 130, 140]
-    assert pulse(times, beats, 5, 15) == 120
+    assert pulse(times, beats, 5, 15) == 115  # Each reading holds until the next.
     assert pulse(times, beats, 5, 40) is None
     assert pulse(times, beats, 20, 28) is None
     assert pulse([], [], 0, 30) is None
+    # Ten dense seconds do not outweigh fifty with fewer readings.
+    times = [*range(10), *range(10, 60, 10)]
+    assert pulse(times, [110] * 10 + [150] * 5, 0, 60) == pytest.approx(143.3, abs=0.1)
+
+
+def test_a_second_swim_on_one_date_does_not_change_the_usual_heart_rate():
+    with db.connect() as c:
+        covered(c)
+        for n in EARLIER:
+            swim(c, n, 30, 120)
+        for n, hr in zip(RECENT, (140, 140, 140, 120, 120), strict=True):
+            swim(c, n, 27, hr)
+    assert level("swimming")["apart"] == [120, 140]
+    with db.connect() as c:
+        swim(c, RECENT[-1], 27, 120)
+    assert level("swimming")["apart"] == [120, 140]
+
+
+def test_a_distance_that_can_be_compared_goes_before_a_more_frequent_one():
+    with db.connect() as c:
+        covered(c)
+        for n in EARLIER:
+            swim(c, n, 30, 130, lengths=4)
+            swim(c, n - 1, 30, 120)
+        for n in RECENT:
+            swim(c, n, 30, 130, lengths=4)
+            swim(c, n - 1, 25, 155)
+        swim(c, 82, 30, 120)
+        swim(c, 4, 25, 155)
+    result = level("swimming")
+    assert result["match"] == {"distance": 100, "pool": 25}
+    assert result["status"] == "steady" and result["highlight"]["before"] == 5
+
+
+def test_nothing_is_converted_without_a_resting_heart_rate():
+    with db.connect() as c:
+        for n in (70, 58, 46, 34, 22, 10):
+            ride(c, n, 2)
+    assert level("cycling") is None
+    assert "level" not in overview_row("cycling")
 
 
 def test_swims_use_the_heart_rate_closest_to_the_usual_one():

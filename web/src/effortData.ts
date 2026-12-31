@@ -113,9 +113,7 @@ export function effortNote(level: Omit<Effort, "status">) {
   }
   const from = dateText(pause!.day!);
   if (h.delta == null)
-    return h.after
-      ? `${counted(h.after, day)} to compare since ${from}, a verdict needs ${h.window}.`
-      : `A verdict needs ${h.window} ${day}s to compare.`;
+    return `${counted(h.before, day)} before the break and ${h.after} since ${from} to compare${reach ? " at " + heartRate(level) : ""}, a verdict needs ${h.window} each.`;
   if (since === "improving")
     return `Getting ${sport === "cycling" ? "stronger" : "faster"} since ${from}.`;
   if (since === "lower")

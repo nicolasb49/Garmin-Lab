@@ -15,7 +15,7 @@ from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from datetime import date
 from itertools import pairwise
-from statistics import mean, median
+from statistics import fmean, mean, median
 
 from .comparison import selected_sessions, streams, swim_efforts, terrain
 from .efficiency import steady_blocks
@@ -26,7 +26,6 @@ from .swimming import active_blocks, miscounted, usual_lengths
 from .trends import daily_trend, paused, performance
 
 UNITS = {"running": "pace", "cycling": "watts", "swimming": "swim"}
-RESTING = 50  # Only stands in while no night has a resting heart rate.
 REACH = 20  # bpm. Further away the conversion would outweigh the measurement.
 SWIM_REACH = 10  # bpm. Sets are compared as recorded, so they must be closer.
 SWIM_MINIMUM = 50  # metres. Heart rate cannot follow a shorter set.
@@ -50,12 +49,14 @@ def steady_sessions(conn, sport, start, end):
 
 
 def pulse(times, beats, start, stop):
-    """Mean heart rate of one set. None when ten seconds or more lack a reading."""
+    """Mean heart rate of one set. None when more than ten seconds lack a reading."""
     inside = slice(bisect_left(times, start), bisect_right(times, stop))
     edges = [start, *times[inside], stop]
     if len(edges) < 3 or any(b - a > 10 for a, b in pairwise(edges)):
         return None
-    return mean(beats[inside])
+    # A reading holds until the next one, and the first also covers the start.
+    holds = [b - a for a, b in pairwise([start, *edges[2:]])]
+    return fmean(beats[inside], holds)
 
 
 def swim_sessions(conn, start, end):
@@ -92,18 +93,6 @@ def swim_sessions(conn, start, end):
             yield match, s["id"], s["start"], blocks
 
 
-def best_covered(sessions, start, at):
-    """Keep one kind of session, the one with the most days on its thinner side."""
-    days = defaultdict(lambda: (set(), set()))
-    for match, _, begin, _ in sessions:
-        if begin >= start:
-            days[tuple(match.items())][begin >= at].add(begin[:10])
-    if not days:
-        return None, []
-    best = max(days, key=lambda k: (min(map(len, days[k])), sum(map(len, days[k]))))
-    return dict(best), [s[1:] for s in sessions if tuple(s[0].items()) == best]
-
-
 def shown(output, sport):
     """Metres per second as time per kilometre or 100 m. Watts stay watts."""
     return output if sport == "cycling" else (100, 1000)[sport == "running"] / output
@@ -136,7 +125,7 @@ def usual_rate(sport, sessions, since, at):
     return max(range(middle - 50, middle + 60, 10), key=suited)
 
 
-def readings(sport, sessions, resting, since="", at="9999"):
+def readings(sport, sessions, resting=None, since="", at="9999"):
     """The common heart rate and every session's value at it."""
     bpm = usual_rate(sport, sessions, since, at)
     swim = sport == "swimming"
@@ -167,6 +156,18 @@ def readings(sport, sessions, resting, since="", at="9999"):
     return bpm, rows
 
 
+def between(rows, first, final):
+    return [r for r in rows if str(first) <= r["day"] <= str(final)]
+
+
+def usual_pulse(rows):
+    """Every date counts once, as it does for pace and power."""
+    dates = defaultdict(list)
+    for r in rows:
+        dates[r["day"]].append(r["hr"])
+    return round(median(map(median, dates.values())))
+
+
 def compared(sport, earlier, recent, bpm):
     """The change between two periods. None when their efforts were too different."""
     split = recent[0]["day"] if recent else "9999"
@@ -177,17 +178,41 @@ def compared(sport, earlier, recent, bpm):
         **daily_trend(earlier + recent, "efficiency", UNITS[sport], split),
     }
     if group["delta"] is not None:
-        usual = [round(median(r["hr"] for r in side)) for side in (earlier, recent)]
+        usual = [usual_pulse(earlier), usual_pulse(recent)]
         if abs(usual[0] - usual[1]) > APART:
             group |= dict.fromkeys(("delta", "percent", "earlierRange", "recentRange"))
             group |= {"apart": usual, "status": "insufficient"}
     return group
 
 
+def best_compared(sport, sessions, resting, start, at, end):
+    """One kind of session: a possible verdict first, then days on the thinner side."""
+    kinds = defaultdict(list)
+    for match, *session in sessions:
+        kinds[tuple(match.items())].append(session)
+    found = []
+    for match, kind in kinds.items():
+        bpm, rows = readings(sport, kind, resting, str(start), str(at))
+        if rows:
+            group = compared(
+                sport, between(rows, start, at - DAY), between(rows, at, end), bpm
+            )
+            found.append((dict(match), bpm, rows, group))
+
+    def rank(kind):
+        sides = kind[-1]["before"], kind[-1]["after"]
+        return kind[-1]["delta"] is not None, min(sides), sum(sides)
+
+    return max(found, key=rank, default=None)
+
+
 def same_effort(conn, days, sport, end):
     """The latest six weeks against the six before, or against the six before a break."""
     previous, split = periods(end, DEFAULT_WEEKS)
     today = end + DAY
+    nights = [d["resting"] for d in days if d.get("resting")]
+    if not nights and sport != "swimming":
+        return None  # Nothing to convert with, and a guess could decide the verdict.
     last = conn.execute(
         "SELECT substr(max(start),1,10) FROM training_sessions WHERE sport=? AND start<?",
         (sport, str(today + DAY)),
@@ -217,19 +242,12 @@ def same_effort(conn, days, sport, end):
         if sport == "swimming"
         else steady_sessions(conn, sport, before_break, end)
     )
-    match, sessions = best_covered(list(sessions), str(start), str(at))
-    nights = [d["resting"] for d in days if d.get("resting")]
-    bpm, rows = readings(
-        sport, sessions, mean(nights) if nights else RESTING, str(start), str(at)
-    )
-    if not rows:
+    resting = mean(nights) if nights else None
+    best = best_compared(sport, sessions, resting, start, at, end)
+    if not best:
         return None
-
-    def between(first, final):
-        return [r for r in rows if str(first) <= r["day"] <= str(final)]
-
-    recent = between(at, end)
-    group = compared(sport, between(start, at - DAY), recent, bpm)
+    match, bpm, rows, group = best
+    recent = between(rows, at, end)
     status = performance(group)
     since = goal = None
     if back:
@@ -237,11 +255,13 @@ def same_effort(conn, days, sport, end):
             dates = sorted({r["day"] for r in recent})
             half = date.fromisoformat(dates[len(dates) // 2])
             since = performance(
-                compared(sport, between(at, half - DAY), between(half, end), bpm)
+                compared(
+                    sport, between(rows, at, half - DAY), between(rows, half, end), bpm
+                )
             )
     elif returned:
         # Weeks later, the level before the break remains the one to return to.
-        old = compared(sport, between(before_break, last), recent, bpm)
+        old = compared(sport, between(rows, before_break, last), recent, bpm)
         if old["delta"] is not None:
             goal = {"value": old["previous"], "days": old["before"]}
     return {

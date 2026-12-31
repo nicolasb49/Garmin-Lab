@@ -7,7 +7,7 @@ from statistics import median, quantiles
 from .review import median_change
 
 CHANGE = 3  # percent between matched medians. A display rule, not a clinical one.
-PAUSE = 28  # days without a session
+PAUSE = 28  # days since the last session
 
 
 def category(metric):

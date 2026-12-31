@@ -248,7 +248,7 @@ export function SameEffortPanel({
             count, after the first ten minutes.{" "}
             {sport === "running"
               ? "Treadmill runs are left out."
-              : "Indoor and outdoor rides are never mixed. The kind you ride more often counts."}
+              : "Indoor and outdoor rides are never mixed. The kind with more comparable days counts."}
           </p>
         )}
         <p>

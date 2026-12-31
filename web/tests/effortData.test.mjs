@@ -75,10 +75,14 @@ test("the note follows the way back from a break", () => {
   first.highlight.after = 1;
   assert.equal(
     effortNote(first),
-    "1 running day to compare since 29 Nov, a verdict needs 3.",
+    "11 running days before the break and 1 since 29 Nov to compare, a verdict needs 3 each.",
   );
-  first.highlight.after = 0;
-  assert.equal(effortNote(first), "A verdict needs 3 running days to compare.");
+  // Too few before the break must not read as too few since.
+  Object.assign(first.highlight, { before: 1, after: 6 });
+  assert.equal(
+    effortNote(first),
+    "1 running day before the break and 6 since 29 Nov to compare, a verdict needs 3 each.",
+  );
 });
 
 test("efforts that differ too much are named instead of compared", () => {
