@@ -55,15 +55,41 @@ def nightly(days, key, today):
     return result
 
 
-def recovery(days, today):
+def feeling(conn, today):
+    """The latest self-rating from today or yesterday, and which part of it is poor."""
+    row = conn.execute(
+        """SELECT day,wellbeing,fatigue FROM check_ins
+           WHERE day BETWEEN ? AND ? AND coalesce(wellbeing,fatigue) IS NOT NULL
+           ORDER BY day DESC LIMIT 1""",
+        (str(today - DAY), str(today)),
+    ).fetchone()
+    if not row:
+        return None
+    poor = {
+        "wellbeing": (row["wellbeing"] or 5) <= 2,
+        "fatigue": (row["fatigue"] or 1) >= 4,
+    }
+    return {**row, "poor": [key for key, flag in poor.items() if flag]}
+
+
+def recovery(days, today, felt):
     readings = {key: nightly(days, key, today) for key in ADVERSE}
     states = [r["status"] for r in readings.values()]
     outside = states.count("outside")
+    poor = bool(felt and felt["poor"])
     if outside:
-        status = "watch" if outside > 1 else "changed"
+        status = "watch" if outside + poor > 1 else "changed"
+    elif "open" in states:
+        status = "open"
     else:
-        status = "open" if "open" in states else "usual"
-    return {"kind": "recovery", "status": status, "readings": readings}
+        # Usual nights never overrule how the athlete feels.
+        status = "mixed" if poor else "usual"
+    return {
+        "kind": "recovery",
+        "status": status,
+        "readings": readings,
+        "feeling": felt,
+    }
 
 
 def symptoms(conn, today):
@@ -196,7 +222,7 @@ def overview(conn, days, today):
     # An unrated priority stays visible as a gap, never as symptom-free.
     remaining = {
         "symptoms": symptoms(conn, today) or [{"kind": "symptoms", "status": "none"}],
-        "recovery": [recovery(days, today)],
+        "recovery": [recovery(days, today, feeling(conn, today))],
         **{k: [row] for k, row in sport_rows(conn, days, today).items()},
     }
     rows = []
@@ -210,7 +236,11 @@ def overview(conn, days, today):
         "focus": goals[0]["goal"] if goals else None,
         "checkedIn": bool(
             conn.execute(
-                "SELECT 1 FROM check_ins WHERE day=?", (str(today),)
+                # Ratings around a workout alone leave the day open.
+                """SELECT 1 FROM check_ins WHERE day=:day
+                     AND (coalesce(wellbeing,fatigue) IS NOT NULL OR notes!='')
+                   UNION SELECT 1 FROM observations WHERE day=:day AND phase='daily'""",
+                {"day": str(today)},
             ).fetchone()
         ),
         "rows": rows,

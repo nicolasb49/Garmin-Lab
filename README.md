@@ -16,6 +16,8 @@ Use Python 3.11 or newer and a current Node.js LTS with pnpm (tested with Node 2
 
 4. Open [Garmin Lab](http://127.0.0.1:8000). Leave the terminal running. Stop with Ctrl+C. On macOS, `Start Garmin Lab.command` launches the same script.
 
+Garmin Lab only syncs while it runs. On macOS, `./start.sh autostart` starts it in the background now and at every login, without a terminal. Run `./start.sh` after an update to rebuild and restart it. `./start.sh autostart-off` stops it and removes the login item. Messages go to `private/server.log`.
+
 You can plan, log strength and write journal entries without a key. To replace a key, edit the existing line and use **Settings → Sync now**. The backend rereads it on the next run. An environment variable of the same name is a fallback when the file has no such line. Keep using the same Garmin account. Switching owners in one database would mix histories.
 
 ## Daily use
@@ -190,7 +192,7 @@ Each verdict follows a fixed rule. These are practical cutoffs without clinical 
 | Row | Rule |
 | --- | --- |
 | Sports | Compare the matched benchmark from the last six weeks with the six before, under the coverage rules in [Performance comparisons](#performance-comparisons). **Improving** and **Slower** or **Lower** need a change of at least 3% that also leaves the middle half of the earlier days. Anything smaller is **Steady**. **Back in training** marks a return after at least 14 days off that has no such comparison yet. **Paused** means no session for 28 days. Football counts sessions only. |
-| Recovery | Compare the mean of seven nights with the 28 before, with at least 5 and 21 readings. A measure stands out once it shifts by one standard deviation of those 28 nights in the less favourable direction: shorter sleep, lower HRV or higher resting HR. One gives **One change**, two or more **Keep an eye on**. **Usual range** requires all three measures. |
+| Recovery | Compare the mean of seven nights with the 28 before, with at least 5 and 21 readings. Your latest wellbeing and fatigue ratings from today or yesterday stand next to them. A measure stands out once it shifts by one standard deviation of those 28 nights in the less favourable direction: shorter sleep, lower HRV or higher resting HR. High fatigue (4 or 5) or poor wellbeing (1 or 2) counts as one more sign. A shifted measure alone gives **One change**, two signs or more **Keep an eye on**. A poor rating next to three usual measures gives **Mixed signals**. **Usual range** requires all three measures and no poor rating. |
 | Symptoms | Compare the median of three days with the seven before, with at least 2 and 5 ratings. A latest rating or median of 3 or more, or a rise of at least one point, gives **Keep an eye on**, even when nothing changed. A drop of at least one point below that level gives **Better**. Complaints without a rating for a week leave the list. |
 
 Seven-night and three-day windows include today once it has a reading. **Too early** means too few comparable days. An unrated day is never a zero.

@@ -7,6 +7,7 @@ import {
   Dumbbell,
   HeartPulse,
   Moon,
+  Smile,
 } from "lucide-react";
 import {
   type View,
@@ -37,6 +38,7 @@ import {
   type SportRow,
   type StatusRow,
   type SymptomRow,
+  felt,
   headline,
   quiet,
   quietText,
@@ -110,7 +112,15 @@ function SportDetail({ row }: { row: SportRow }) {
   );
 }
 
+const capital = (text: string) => text.replace(/^./, (c) => c.toUpperCase());
+
 function RecoveryDetail({ row }: { row: RecoveryRow }) {
+  const { feeling } = row;
+  const [first, second] = feeling
+    ? (["fatigue", "wellbeing"] as const)
+        .filter((key) => feeling[key] != null)
+        .map((key) => capital(felt(feeling, key)))
+    : [];
   return (
     <div className="status-readings">
       {readings.map(([key, name, Icon, ink, unit]) => {
@@ -134,6 +144,16 @@ function RecoveryDetail({ row }: { row: RecoveryRow }) {
           </span>
         );
       })}
+      <span>
+        <small>
+          <Smile color="#3c8b99" size={14} /> How you feel
+        </small>
+        <b className={feeling?.poor.length ? "outside" : ""}>
+          {first ?? "Not rated"}
+        </b>
+        {second && <small>{second}</small>}
+        {feeling && <small>{when(feeling.day)}</small>}
+      </span>
     </div>
   );
 }
@@ -234,7 +254,9 @@ function StatusBoard({ data }: { data: OverviewData }) {
         <p>
           Recovery compares seven nights with the 28 before. A measure stands
           out once its average shifts by your usual night-to-night variation in
-          the less favourable direction. Two of them ask for a look.
+          the less favourable direction. Two of them ask for a look. High
+          fatigue or poor wellbeing in your latest check-in counts as one of
+          them and shows as mixed signals next to usual nights.
         </p>
         <p>
           Symptoms combine level and direction. Ratings of 3 or more, or a rise

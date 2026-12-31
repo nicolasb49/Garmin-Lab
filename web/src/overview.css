@@ -62,13 +62,13 @@
   background: #e3f5ee;
   color: #0b6b51;
 }
-.status-verdict:is(.watch, .changed, .lower) {
+.status-verdict:is(.watch, .changed, .mixed, .lower) {
   background: #fdf0dc;
   color: #87500a;
 }
 .status-readings {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 .status-readings svg {
@@ -147,6 +147,9 @@
   .status-row > div {
     grid-column: 1/-1;
     grid-row: 2;
+  }
+  .status-readings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .status-symptom {
     grid-template-columns: minmax(0, 1fr) 112px;

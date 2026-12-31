@@ -53,7 +53,7 @@ def test_empty_overview_has_no_inferred_zeroes_or_verdicts():
     assert data["focus"].startswith("Reduce existing symptoms")
     symptoms, nights, *sports = data["rows"]
     assert symptoms == {"kind": "symptoms", "status": "none"}
-    assert nights["status"] == "open"
+    assert nights["status"] == "open" and nights["feeling"] is None
     for r in nights["readings"].values():
         assert r == {
             "day": None,
@@ -116,6 +116,58 @@ def test_recovery_scales_by_own_spread_and_only_flags_the_adverse_direction():
     with db.connect() as c:
         nights(c, "resting", 50, 52)
     assert recovery()["status"] == "watch"
+
+
+def feel(c, n, wellbeing, fatigue):
+    c.execute(
+        "INSERT OR REPLACE INTO check_ins VALUES(?,?,?,'private note')",
+        (ago(n), wellbeing, fatigue),
+    )
+
+
+def test_usual_nights_never_overrule_a_poor_self_rating():
+    with db.connect() as c:
+        for key in ("sleep", "hrv", "resting"):
+            nights(c, key, 50, 50)
+        feel(c, 2, 1, 5)
+    row = recovery()
+    assert row["status"] == "usual" and row["feeling"] is None
+    with db.connect() as c:
+        feel(c, 1, None, 4)
+    row = recovery()
+    assert row["status"] == "mixed"
+    assert row["feeling"] == {
+        "day": ago(1),
+        "wellbeing": None,
+        "fatigue": 4,
+        "poor": ["fatigue"],
+    }
+    # An unrated check-in today keeps yesterday's rating. A rated one replaces it.
+    with db.connect() as c:
+        feel(c, 0, None, None)
+    assert recovery()["status"] == "mixed"
+    with db.connect() as c:
+        feel(c, 0, 3, 3)
+    assert recovery()["status"] == "usual"
+    with db.connect() as c:
+        feel(c, 0, 2, 1)
+        nights(c, "hrv", 50, 48)
+    row = recovery()
+    assert row["status"] == "watch" and row["feeling"]["poor"] == ["wellbeing"]
+
+
+def test_ratings_around_a_workout_do_not_complete_the_check_in():
+    with db.connect() as c:
+        c.execute("INSERT INTO check_ins(day,notes) VALUES(?,'')", (ago(0),))
+        c.execute(
+            """INSERT INTO observations(day,region,symptom,level,notes,phase)
+               VALUES(?,1,4,2,'','after')""",
+            (ago(0),),
+        )
+    assert snapshot()["checkedIn"] is False
+    with db.connect() as c:
+        rate(c, [2])
+    assert snapshot()["checkedIn"] is True
 
 
 def test_recovery_needs_enough_nights_and_counts_today_once_recorded():

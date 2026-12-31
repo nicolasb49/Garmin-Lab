@@ -25,6 +25,7 @@ const symptom = (name, status, more = {}) => ({
 const recovery = (status, ...outside) => ({
   kind: "recovery",
   status,
+  feeling: null,
   readings: Object.fromEntries(
     ["sleep", "hrv", "resting"].map((k) => [
       k,
@@ -47,7 +48,7 @@ test("lead with progress, then name every exception and gap", () => {
     ]),
     {
       title:
-        "Swimming is improving, left calf pain is easing and recovery is in its usual range. Keep an eye on lower back pain.",
+        "Swimming is improving, left calf pain is easing and overnight readings are in their usual range. Keep an eye on lower back pain.",
       gaps: "No verdict yet for strength and running.",
     },
   );
@@ -68,6 +69,25 @@ test("one shifted measure is an exception and rules out the usual range", () => 
   );
 });
 
+test("a poor self-rating is named next to usual nights", () => {
+  const feeling = {
+    day: "2026-01-02",
+    wellbeing: 2,
+    fatigue: 4,
+    poor: ["wellbeing", "fatigue"],
+  };
+  const row = { ...recovery("mixed"), feeling };
+  assert.equal(
+    headline([row]).title,
+    "Overnight readings are in their usual range. Keep an eye on poor wellbeing and high fatigue.",
+  );
+  assert.equal(verdict(row), "Mixed signals");
+  assert.equal(
+    headline([{ ...row, feeling: { ...feeling, fatigue: 3, poor: [] } }]).title,
+    "Overnight readings are in their usual range.",
+  );
+});
+
 test("missing data never reads as fine", () => {
   const rows = [
     { kind: "symptoms", status: "none" },
@@ -76,7 +96,7 @@ test("missing data never reads as fine", () => {
   ];
   assert.deepEqual(headline(rows), {
     title: "Not enough recent data for a verdict yet.",
-    gaps: "No verdict yet for symptoms and recovery.",
+    gaps: "No verdict yet for symptoms and overnight readings.",
   });
   assert.equal(verdict(rows[0]), "Not rated");
   assert.deepEqual(rows.map(quiet), [false, false, true]);

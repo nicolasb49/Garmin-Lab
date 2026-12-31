@@ -1,4 +1,5 @@
 import { dateText, label } from "./model.ts";
+import { fatigue, wellbeing } from "./monitoring.ts";
 import type { Highlight } from "./progress";
 
 // The response of GET /api/overview. The server applies every rule behind a verdict.
@@ -11,10 +12,19 @@ export type Nightly = {
   usual: number | null;
   status: "usual" | "outside" | "open";
 };
+// The latest self-rating from today or yesterday. Poor names what the server flagged.
+export type Feeling = {
+  day: string;
+  wellbeing: number | null;
+  fatigue: number | null;
+  poor: ("wellbeing" | "fatigue")[];
+};
 export type RecoveryRow = {
   kind: "recovery";
-  status: "usual" | "changed" | "watch" | "open";
+  // Mixed means usual nights next to a poor self-rating.
+  status: "usual" | "mixed" | "changed" | "watch" | "open";
   readings: Record<NightlyKey, Nightly>;
+  feeling: Feeling | null;
 };
 export type SymptomRow = {
   kind: "symptom";
@@ -94,6 +104,7 @@ export type GoalMeasures = {
 
 const names = {
   usual: "Usual range",
+  mixed: "Mixed signals",
   changed: "One change",
   watch: "Keep an eye on",
   open: "Too early",
@@ -122,6 +133,14 @@ export const shifts: Record<NightlyKey, string> = {
   hrv: "lower HRV",
   resting: "a higher resting HR",
 };
+
+// "high fatigue" or "poor wellbeing", in the words of the check-in.
+export const felt = (f: Feeling, key: "wellbeing" | "fatigue") =>
+  f[key] == null
+    ? ""
+    : (key === "fatigue" ? fatigue : wellbeing)[f[key] - 1].toLowerCase() +
+      " " +
+      key;
 
 // "Lower back · Pain" reads as "lower back pain". An abbreviation keeps its case.
 export const complaint = (name: string) =>
@@ -164,8 +183,11 @@ export function headline(rows: StatusRow[]) {
       if (row.status === "open") gaps.push(name);
     } else if (row.kind === "symptoms") gaps.push("symptoms");
     else if (row.kind === "recovery") {
-      if (row.status === "usual") good.push("recovery is in its usual range");
-      if (row.status === "open") gaps.push("recovery");
+      if (["usual", "mixed"].includes(row.status))
+        good.push("overnight readings are in their usual range");
+      if (row.status === "open") gaps.push("overnight readings");
+      for (const key of row.feeling?.poor ?? [])
+        watch.push(felt(row.feeling!, key));
       for (const key of Object.keys(shifts) as NightlyKey[])
         if (row.readings[key].status === "outside") watch.push(shifts[key]);
     } else if (row.status === "lower")
