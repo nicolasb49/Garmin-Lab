@@ -1,6 +1,7 @@
 import { type Day, dateText, label, plus, today } from "./model.ts";
 import { fatigue, wellbeing } from "./monitoring.ts";
 import type { Highlight } from "./progress";
+import type { LevelSummary } from "./runData";
 
 // The response of GET /api/overview. The server applies every rule behind a verdict.
 export type NightlyKey = "sleep" | "hrv" | "resting";
@@ -56,6 +57,8 @@ export type SportRow = {
     | "steady"
     | "lower"
     | "returning"
+    // Running only: still slower than before a break, at the same heart rate.
+    | "rebuilding"
     | "open"
     | "paused"
     | "none"
@@ -66,6 +69,8 @@ export type SportRow = {
   last: string | null;
   highlight?: Highlight | null;
   return?: SportReturn | null;
+  // Running only, in place of the return. Missing without a steady outdoor run.
+  level?: LevelSummary;
   // Strength only: the exercise chosen in Settings, or null for the best covered one.
   exercise?: string | null;
   // Swimming only. The all-time longest continuous freestyle set and the optional target.
@@ -73,11 +78,35 @@ export type SportRow = {
   target?: number | null;
 };
 export type StatusRow = RecoveryRow | SymptomRow | UnratedRow | SportRow;
+// How a complaint moved from the day before to the day after one kind of training.
+export type Reaction = {
+  days: number;
+  worse: number;
+  same: number;
+  better: number;
+  // Days that had another kind of training as well.
+  shared: number;
+};
+export type TrainingBoard = {
+  // The 14 dates through today, oldest first.
+  days: string[];
+  // First training day that counts below. All rows are about this one complaint.
+  since: string;
+  complaint: { key: string; name: string } | null;
+  rows: {
+    // A sport, a part of the body for strength, or "rest".
+    kind: string;
+    // Per date. Null means none, zero a session without a recorded time.
+    seconds: (number | null)[];
+    after: Reaction | null;
+  }[];
+};
 export type OverviewData = {
   // Last completed local day.
   asOf: string;
   focus: string | null;
   checkedIn: boolean;
+  training: TrainingBoard;
   // In priority order. Recorded areas without a goal come last.
   rows: StatusRow[];
 };
@@ -122,6 +151,7 @@ const names = {
   steady: "Steady",
   lower: "Lower",
   returning: "Back in training",
+  rebuilding: "Rebuilding",
   paused: "Paused",
   active: "Active",
 };
@@ -156,6 +186,19 @@ export const complaint = (name: string) =>
     .map((part) => part.replace(/^\p{Lu}(?!\p{Lu})/u, (c) => c.toLowerCase()))
     .join(" ");
 
+const kinds: Record<string, string> = {
+  lower: "Lower body",
+  upper: "Upper body",
+  mixed: "Full body",
+  rest: "Rest days",
+};
+export const kindName = (kind: string) => kinds[kind] ?? label(kind);
+export const kindSport = (kind: string) =>
+  ["lower", "upper", "mixed"].includes(kind) ? "strength" : kind;
+
+// More than one day, and worse on most of them.
+export const oftenWorse = (r: Reaction) => r.days > 1 && r.worse * 2 > r.days;
+
 const list = (items: string[]) => new Intl.ListFormat("en-GB").format(items);
 const sentence = (text: string) =>
   text.replace(/^./, (c) => c.toUpperCase()) + ".";
@@ -176,10 +219,14 @@ export function nights(days: Day[], key: NightlyKey, now = today()) {
 }
 
 // Name what goes well, then every exception, then every gap. Never an overall verdict.
+// Being slower right after a break is expected, so it joins the quieter second line.
 export function headline(rows: StatusRow[]) {
   const good: string[] = [],
     watch: string[] = [],
     gaps: string[] = [];
+  const back = rows.some(
+    (r) => r.kind === "sport" && r.status === "rebuilding",
+  );
   const sports = (status: string) =>
     rows.flatMap((r) =>
       r.kind === "sport" && r.status === status
@@ -226,7 +273,12 @@ export function headline(rows: StatusRow[]) {
       ]
         .filter(Boolean)
         .join(" ") || "Not enough recent data for a verdict yet.",
-    gaps: gaps.length ? sentence("no verdict yet for " + list(gaps)) : "",
+    gaps: [
+      back && "Running is not back at its level from before the break.",
+      gaps.length && sentence("no verdict yet for " + list(gaps)),
+    ]
+      .filter(Boolean)
+      .join(" "),
   };
 }
 

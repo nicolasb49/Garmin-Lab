@@ -1,9 +1,10 @@
 import { useEffect, useRef, type CSSProperties } from "react";
-import { ArrowDown, ArrowUp, Equal } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 import { tint } from "./model";
 import { germanMoments } from "./ComplaintHistory";
 import { aroundTraining, painStep, type Rating } from "./monitoring";
 import { PainCell } from "./PainCell";
+import { ReactionMarks } from "./ReactionMarks";
 
 type Change = "better" | "same" | "worse" | null;
 export type GlanceData = {
@@ -196,12 +197,6 @@ function DayGrid({ grid, end }: { grid: GlanceData["grid"]; end: string }) {
   );
 }
 
-const outcomes = [
-  ["higher", "worse", ArrowUp],
-  ["same", "same", Equal],
-  ["lower", "better", ArrowDown],
-] as const;
-
 function Response({ data, end }: { data: GlanceData; end: string }) {
   const { response, around } = data;
   if (!response) return null;
@@ -222,23 +217,12 @@ function Response({ data, end }: { data: GlanceData; end: string }) {
               }
             >
               <span>{row.name}</span>
-              <span className="marks" aria-hidden="true">
-                {outcomes.flatMap(([key, tone, Icon]) =>
-                  row.days > 8
-                    ? row[key] > 0 && (
-                        <i
-                          key={key}
-                          className={tone + " share"}
-                          style={{ flexGrow: row[key] }}
-                        />
-                      )
-                    : Array.from({ length: row[key] }, (_, i) => (
-                        <i key={key + i} className={tone}>
-                          <Icon />
-                        </i>
-                      )),
-                )}
-              </span>
+              <ReactionMarks
+                worse={row.higher}
+                same={row.same}
+                better={row.lower}
+                limit={8}
+              />
               <span
                 title={`${row.higher} höher, ${row.same} gleich, ${row.lower} niedriger`}
               >

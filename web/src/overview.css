@@ -78,7 +78,7 @@
 /* Training and every complaint share the same 14 date columns. */
 .day-row {
   display: grid;
-  grid-template-columns: minmax(150px, 240px) minmax(0, 1fr) 138px 16px;
+  grid-template-columns: minmax(150px, 240px) minmax(0, 1fr) 160px 16px;
   align-items: center;
   gap: 16px;
   padding: 5px 0;
@@ -114,32 +114,48 @@ a.day-row:hover b,
   color: var(--bright);
   font-weight: 700;
 }
-.day-bars {
-  height: 48px;
-  border-bottom: 1px solid var(--line);
+.day-training {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 14px;
 }
-.day-bars span {
-  height: 100%;
-  min-height: 0;
+.day-training .day-after {
+  color: var(--dim);
+  font-weight: 600;
+}
+.day-after {
   display: flex;
-  flex-direction: column-reverse;
-  gap: 2px;
+  align-items: center;
+  gap: 9px;
+  grid-column: 3 / -1;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
-.day-bars i {
-  width: 100%;
-  min-height: 2px;
-  border-radius: 3px;
+.day-after .reaction-marks {
+  flex-wrap: nowrap;
 }
-.day-board .legend {
-  margin: 12px 0 6px;
+.day-after .bar {
+  width: 81px;
 }
-.day-board .legend i {
-  border-radius: 3px;
-  width: 10px;
-  height: 10px;
+.day-after.often {
+  color: var(--bright);
+  font-weight: 650;
 }
-.day-board .legend .unrated {
-  border: 1px dashed var(--faint);
+.day-cells .minutes {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  border-radius: 5px;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+}
+.day-cells .rest {
+  background: var(--soft);
+}
+.day-board > small {
+  display: block;
+  margin-top: 12px;
+  max-width: 100ch;
 }
 
 .night-readings {
@@ -289,8 +305,13 @@ a.day-row:hover b,
   .day-cells {
     gap: 2px;
   }
-  .day-bars {
-    height: 40px;
+  .day-after {
+    grid-column: 2 / -1;
+    justify-self: end;
+  }
+  .day-cells .minutes {
+    font-size: 11px;
+    letter-spacing: -0.03em;
   }
   .night-readings {
     grid-template-columns: repeat(2, minmax(0, 1fr));

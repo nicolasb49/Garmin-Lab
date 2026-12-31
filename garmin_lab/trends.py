@@ -5,6 +5,8 @@ from statistics import median, quantiles
 
 from .review import median_change
 
+CHANGE = 3  # percent between matched medians. A display rule, not a clinical one.
+
 
 def category(metric):
     if metric in ("pace", "power", "load", "bodyweight", "estimated"):
@@ -74,6 +76,17 @@ def daily_trend(rows, metric, unit, split, *, separated=False):
     if unit == "swim" and "recentRange" in result:
         result["paceRange"] = result["recentRange"]
     return result
+
+
+def performance(group):
+    """A change must exceed 3% and leave the middle half of the earlier days."""
+    if not group or group["delta"] is None:
+        return "open"
+    low, high = group["earlierRange"]
+    if abs(group["percent"] or 0) < CHANGE or low <= group["current"] <= high:
+        return "steady"
+    lower_is_better = group["unit"] in ("pace", "swim")
+    return "improving" if (group["delta"] < 0) == lower_is_better else "lower"
 
 
 def representative(groups, *, include_sparse=False):

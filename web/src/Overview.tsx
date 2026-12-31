@@ -14,18 +14,17 @@ import {
 import {
   type View,
   type Status,
-  color,
-  dailyTraining,
   dateText,
   duration,
   label,
   num,
-  plus,
-  sports,
+  sum,
+  tint,
   today,
 } from "./model";
 import { Sport } from "./components";
 import { PainCell } from "./PainCell";
+import { ReactionMarks } from "./ReactionMarks";
 import { DailyEditor } from "./RecoveryForms";
 import { Spark, TrainingVolume } from "./ProgressCharts";
 import {
@@ -44,19 +43,30 @@ import {
   type SportRow,
   type StatusRow,
   type SymptomRow,
+  type TrainingBoard,
   type UnratedRow,
+  complaint,
   felt,
   headline,
+  kindName,
+  kindSport,
   nights,
+  oftenWorse,
   quiet,
   quietText,
   ratingLabel,
   symptomTrend,
   verdict,
 } from "./overviewData";
-import { type Progress, type RangeProps, weeklyReadings } from "./progress";
+import {
+  type Highlight,
+  type Progress,
+  type RangeProps,
+  weeklyReadings,
+} from "./progress";
 import { RecentTraining } from "./RecentTraining";
 import { ReturnLine } from "./ReturnToSport";
+import { type LevelSummary, levelNote, levelTitle } from "./runData";
 import { awaitingSets } from "./strength";
 import { metres } from "./swimData";
 import { useLocalData } from "./useRecovery";
@@ -93,6 +103,8 @@ function SportDetail({ row }: { row: SportRow }) {
         {last && <small>Last on {dateText(last)}</small>}
       </>
     );
+  if (row.level && b)
+    return <LevelDetail row={row} level={row.level} item={b} />;
   // The return has its own benchmark. A second one without a change adds nothing.
   if (row.status === "returning" && row.return)
     return <ReturnLine item={row.return} />;
@@ -127,6 +139,44 @@ function SportDetail({ row }: { row: SportRow }) {
         </small>
       )}
       {row.return && <ReturnLine item={row.return} />}
+    </>
+  );
+}
+
+// Pace at one heart rate, against the weeks before or the ones before a break.
+function LevelDetail({
+  row: { status },
+  level,
+  item: b,
+}: {
+  row: SportRow;
+  level: LevelSummary;
+  item: Highlight;
+}) {
+  const { back, bpm, pause } = level;
+  const note = levelNote({ ...level, highlight: b });
+  if (b.delta == null)
+    return (
+      <>
+        {back
+          ? `Back since ${dateText(pause!.day)} after ${pause!.gap} days without a run`
+          : `Pace at ${bpm} bpm`}
+        <small>
+          {back ? note : `${matchingDays(b)}, needs ${b.window} each`}
+        </small>
+      </>
+    );
+  return (
+    <>
+      Pace at {bpm} bpm{" "}
+      <b>
+        {formatValue(b.previous, b.unit, true)} →{" "}
+        {formatValue(b.current, b.unit)}
+      </b>
+      <small>
+        {back ? levelTitle({ status, highlight: b, back }) : matchingDays(b)}
+      </small>
+      {note && <small>{note}</small>}
     </>
   );
 }
@@ -170,24 +220,17 @@ function BlockHead({
   );
 }
 
-function SymptomDays({
+// Pain on top, training below it, on the same dates. The last column answers what
+// the complaint in the first rows did the day after each kind of training.
+function DayBoard({
   rows,
-  activities,
+  training,
 }: {
   rows: (SymptomRow | UnratedRow)[];
-  activities: View["activities"];
+  training: TrainingBoard;
 }) {
-  const days = Array.from({ length: 14 }, (_, i) => plus(today(), i - 13));
-  const training = dailyTraining(activities, days);
-  const longest = Math.max(1, ...training.map((d) => d.total));
-  const total = training.reduce((s, d) => s + d.total, 0);
-  const groups = [...sports, "other"].filter((k) =>
-    training.some((d) => d.sports[k]),
-  );
-  const complaints = rows.filter((row) => row.kind === "symptom");
-  const unrated = complaints.some((row) =>
-    row.history.some((d) => d.level == null),
-  );
+  const { days, complaint: main } = training;
+  const total = sum(training.rows.flatMap((row) => row.seconds));
   return (
     <section className="panel day-board">
       <BlockHead name="Training and symptoms">
@@ -201,47 +244,6 @@ function SymptomDays({
           {days.map((day) => (
             <span key={day} className={day === today() ? "now" : ""}>
               {Number(day.slice(-2))}
-            </span>
-          ))}
-        </div>
-      </div>
-      <div className="day-row">
-        <span className="day-name">
-          <b>Training time</b>
-          <small>{duration(total)}</small>
-        </span>
-        <div
-          className="day-cells day-bars"
-          role="img"
-          aria-label={
-            "Training time: " +
-            training
-              .filter((d) => d.total)
-              .map((d) => dateText(d.day) + " " + sportTimes(d))
-              .join(", ")
-          }
-        >
-          {training.map((d) => (
-            <span
-              key={d.day}
-              title={
-                dateText(d.day) +
-                " · " +
-                (d.total ? sportTimes(d) : "No recorded training")
-              }
-            >
-              {groups.map(
-                (k) =>
-                  d.sports[k] > 0 && (
-                    <i
-                      key={k}
-                      style={{
-                        height: (100 * d.sports[k]) / longest + "%",
-                        background: color(k),
-                      }}
-                    />
-                  ),
-              )}
             </span>
           ))}
         </div>
@@ -292,31 +294,96 @@ function SymptomDays({
           </a>
         ),
       )}
-      <div className="legend">
-        {groups.map((k) => (
-          <span key={k}>
-            <i style={{ background: color(k) }} />
-            {label(k)}
-          </span>
-        ))}
-        {unrated && (
-          <span>
-            <i className="unrated" />
-            Not rated
+      <div className="day-row day-training">
+        <span className="day-name">
+          <b>Training</b>
+          <small>
+            {total
+              ? "Minutes per day · " + duration(total) + " in all"
+              : "None"}
+          </small>
+        </span>
+        {main && (
+          <span className="day-after">
+            {capital(complaint(main.name))} the day after
           </span>
         )}
       </div>
+      {training.rows.map((row) => (
+        <TrainingRow key={row.kind} row={row} days={days} rated={!!main} />
+      ))}
       <small>
-        Bar height is training time. Timing alone does not show a cause.
+        {main &&
+          "“Worse” means a higher rating the day after than the day before. A day with several kinds of training counts for each. A few days can be chance. "}
+        Timing alone does not show a cause. Dashed days have no rating.
       </small>
     </section>
   );
 }
 
-const sportTimes = (d: ReturnType<typeof dailyTraining>[number]) =>
-  Object.entries(d.sports)
-    .map(([k, seconds]) => label(k) + " " + duration(seconds))
-    .join(", ");
+function TrainingRow({
+  row: { kind, seconds, after },
+  days,
+  rated,
+}: {
+  row: TrainingBoard["rows"][number];
+  days: string[];
+  rated: boolean;
+}) {
+  const rest = kind === "rest";
+  const time = (s: number) =>
+    rest ? "no training" : s ? duration(s) : "no recorded time";
+  const recorded = seconds.flatMap((s, i) =>
+    s == null ? [] : [dateText(days[i]) + " " + time(s)],
+  );
+  return (
+    <div className="day-row">
+      <span className="day-name">
+        <b>{kindName(kind)}</b>
+        {kind === "strength" && <small>No exercises logged</small>}
+      </span>
+      <div className="day-cells" role="img" aria-label={recorded.join(", ")}>
+        {seconds.map((s, i) => (
+          <span
+            key={days[i]}
+            className={"minutes" + (rest && s != null ? " rest" : "")}
+            title={
+              s == null
+                ? undefined
+                : `${dateText(days[i])} · ${kindName(kind)} · ${time(s)}`
+            }
+            style={
+              s == null || rest
+                ? undefined
+                : { background: tint(kindSport(kind)) }
+            }
+          >
+            {s == null || rest ? "" : s ? Math.max(1, Math.round(s / 60)) : "•"}
+          </span>
+        ))}
+      </div>
+      {rated && (
+        <span
+          className={"day-after" + (after && oftenWorse(after) ? " often" : "")}
+          title={
+            after
+              ? `${after.worse} worse, ${after.same} the same, ${after.better} better`
+              : undefined
+          }
+        >
+          {after ? (
+            <>
+              <ReactionMarks {...after} limit={4} />
+              {after.worse} of {after.days} worse
+            </>
+          ) : (
+            "No rated days yet"
+          )}
+        </span>
+      )}
+    </div>
+  );
+}
 
 // Gaps stay open. The dashed line is the mean of the 28 nights before the shaded week.
 function NightLine({
@@ -505,6 +572,11 @@ function Headline({ data }: { data: OverviewData }) {
           explain a difference.
         </p>
         <p>
+          Running converts every steady run to one heart rate, so easy and hard
+          runs compare. After two weeks or more without a run, the comparison is
+          with the six weeks before that break.
+        </p>
+        <p>
           Recovery compares seven nights with the 28 before. A measure stands
           out once its average shifts by your usual night-to-night variation in
           the less favourable direction. An unusual last night and high fatigue
@@ -670,8 +742,8 @@ export default function Overview({
       ) : (
         <>
           <Headline data={data} />
-          <SymptomDays
-            activities={activities}
+          <DayBoard
+            training={data.training}
             rows={data.rows.filter(
               (row) => row.kind === "symptom" || row.kind === "symptoms",
             )}

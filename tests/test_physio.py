@@ -9,7 +9,8 @@ from pypdf import PdfReader
 
 from garmin_lab import db
 from garmin_lab.api import app
-from garmin_lab.physio_glance import course, main_complaint, response, trend
+from garmin_lab.physio_glance import course, response, trend
+from garmin_lab.reaction import main_complaint
 
 URL = "/api/recovery/physio"
 END = "2024-01-07"

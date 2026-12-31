@@ -393,38 +393,6 @@
   margin-right: 3px;
   vertical-align: -2px;
 }
-.physio-pair .marks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-}
-.physio-pair .marks i {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  color: var(--surface);
-}
-.physio-pair .marks .share {
-  flex-basis: 0;
-  width: auto;
-  height: 12px;
-}
-.physio-pair .marks svg {
-  width: 12px;
-  height: 12px;
-  stroke-width: 3;
-}
-.physio-pair .worse {
-  background: var(--pain-3);
-}
-.physio-pair .same {
-  background: var(--faint);
-}
-.physio-pair .better {
-  background: var(--good);
-}
 .physio-note {
   display: block;
   margin-top: 14px;

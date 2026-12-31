@@ -1,11 +1,12 @@
 """The five facts a physiotherapist needs first, all about one main complaint."""
 
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import timedelta
 from statistics import median
 
 from .complaints import MOMENTS, SPORTS, choices
 from .overview import window
+from .reaction import REST, all_levels, reactions, synced_days
 from .recent_training import recent_training
 
 DAY = timedelta(days=1)
@@ -15,7 +16,7 @@ TRAINING_ROWS = 5
 # Without a zero, a run of ratings ends where nothing was logged for two weeks.
 GAP = 14
 RESPONSE_DAYS = 28
-REST = "Ohne Training"
+NO_TRAINING = "Ohne Training"
 MEASURES = {
     "running": "Laufen",
     "cycling": "Radfahren",
@@ -26,30 +27,6 @@ MEASURES = {
 STATES = ("above", "below", "within", None)
 # The sports with a colour of their own.
 KEYS = {SPORTS[k]: k for k in ("running", "cycling", "swimming", "strength")}
-
-
-def all_levels(conn, end):
-    """One value per complaint and day, including days before the report starts."""
-    levels = defaultdict(dict)
-    for r in conn.execute(
-        "SELECT day,region,symptom,level FROM symptom_days WHERE day<=? ORDER BY day",
-        (str(end),),
-    ):
-        key = f"{r['region']}-{r['symptom']}"
-        levels[key][date.fromisoformat(r["day"])] = r["level"]
-    return levels
-
-
-def main_complaint(levels, start, end):
-    """What hurts now comes first, then what hurt most, then what was rated last."""
-    ranks = {}
-    for key, days in levels.items():
-        rated = {d: level for d, level in days.items() if d >= start}
-        if rated:
-            last = max(rated)
-            current = rated[last] if last > end - 7 * DAY else -1
-            ranks[key] = (current, max(rated.values()), last)
-    return max(ranks, key=ranks.get, default=None)
 
 
 def course(levels):
@@ -85,25 +62,20 @@ def trend(levels, end):
 
 def response(levels, by_day, synced, start, end):
     """The day after each kind of training against the day before it."""
-    groups = {}
-    for day, before in levels.items():
-        exposure, after = day + DAY, day + 2 * DAY
-        if exposure < start or after > end or after not in levels:
-            continue
-        activities = {s.activity for s in by_day.get(exposure, [])}
-        # Only a synced day without a session is a day without training.
-        if not activities and exposure in synced:
-            activities = {REST}
-        change = levels[after] - before
-        for name in activities:
-            group = groups.setdefault(
-                name, {"name": name, "days": 0, "higher": 0, "same": 0, "lower": 0}
-            )
-            group["days"] += 1
-            group["higher" if change > 0 else "lower" if change < 0 else "same"] += 1
+    trained = {day: {s.activity for s in rows} for day, rows in by_day.items()}
+    rows = [
+        {
+            "name": NO_TRAINING if name == REST else name,
+            "days": r["days"],
+            "higher": r["worse"],
+            "same": r["same"],
+            "lower": r["better"],
+        }
+        for name, r in reactions(levels, trained, synced, start, end).items()
+    ]
     return sorted(
-        groups.values(),
-        key=lambda g: (g["name"] == REST, -g["higher"], g["lower"], g["name"]),
+        rows,
+        key=lambda r: (r["name"] == NO_TRAINING, -r["higher"], r["lower"], r["name"]),
     )
 
 
@@ -226,10 +198,6 @@ def glance(conn, start, end, by_day, complaint):
     rated = {d: v for d, v in own.items() if d >= start}
     now, peak = max(rated), max(rated, key=lambda d: (rated[d], d))
     since = min(start, end - (RESPONSE_DAYS - 1) * DAY)
-    synced = {
-        date.fromisoformat(r[0])
-        for r in conn.execute("SELECT day FROM days WHERE day>=?", (str(since),))
-    }
     return result | {
         "now": {"day": now, "level": rated[now]},
         "peak": {"day": peak, "level": rated[peak]},
@@ -238,6 +206,6 @@ def glance(conn, start, end, by_day, complaint):
         "around": around(conn, complaint, start, end),
         "response": {
             "start": since,
-            "rows": response(own, by_day, synced, since, end),
+            "rows": response(own, by_day, synced_days(conn, since, end), since, end),
         },
     }

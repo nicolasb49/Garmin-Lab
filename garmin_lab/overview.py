@@ -7,12 +7,13 @@ from . import moments, priorities
 from .comparison import selected_sessions
 from .moments import DAY
 from .progress import highlight, period_progress
+from .reaction import training_board
 from .review import DEFAULT_WEEKS, SPORTS, last_completed_day, periods
+from .running_level import running_level
 from .swimming import freestyle_sets
-from .trends import representative
+from .trends import performance, representative
 
 # Display rules without clinical calibration.
-CHANGE = 3  # percent between matched medians
 PAUSE = 28  # days without a session
 NOTABLE = 3  # symptom rating out of 10
 # The direction that deserves a look, per nightly measure.
@@ -169,17 +170,6 @@ def symptoms(conn, today):
     return result
 
 
-def performance(group):
-    """A change must exceed 3% and leave the middle half of the earlier days."""
-    if not group or group["delta"] is None:
-        return "open"
-    low, high = group["earlierRange"]
-    if abs(group["percent"] or 0) < CHANGE or low <= group["current"] <= high:
-        return "steady"
-    lower_is_better = group["unit"] in ("pace", "swim")
-    return "improving" if (group["delta"] < 0) == lower_is_better else "lower"
-
-
 def paused(last, today):
     return last < str(today - (PAUSE - 1) * DAY)
 
@@ -232,13 +222,26 @@ def sport_rows(conn, days, today):
                     key=lambda p: p["value"],
                     default=None,
                 )
-            returned = moments.sport_return(conn, days, sport, end)
-            status = performance(representative(groups, include_sparse=True))
-            if status == "open" and returned and returned["day"] >= str(split):
-                status = "returning"
-            item.update(
-                highlight=highlight(groups), status=status, **{"return": returned}
-            )
+            level = running_level(conn, days, end) if sport == "running" else None
+            if level:
+                # Every steady outdoor run counts, at one common heart rate.
+                del level["runs"], level["windows"]
+                item.update(
+                    highlight=level.pop("highlight"),
+                    status=level.pop("status"),
+                    level=level,
+                )
+                back = level["back"]
+            else:
+                returned = moments.sport_return(conn, days, sport, end)
+                item.update(
+                    highlight=highlight(groups),
+                    status=performance(representative(groups, include_sparse=True)),
+                    **{"return": returned},
+                )
+                back = returned and returned["day"] >= str(split)
+            if item["status"] == "open" and back:
+                item["status"] = "returning"
         if not last:
             item["status"] = "none"
         elif paused(last, today):
@@ -248,9 +251,10 @@ def sport_rows(conn, days, today):
 
 def overview(conn, days, today):
     goals = priorities.current(conn)
+    rated = symptoms(conn, today)
     # An unrated priority stays visible as a gap, never as symptom-free.
     remaining = {
-        "symptoms": symptoms(conn, today) or [{"kind": "symptoms", "status": "none"}],
+        "symptoms": rated or [{"kind": "symptoms", "status": "none"}],
         "recovery": [recovery(days, today, feeling(conn, today))],
         **{k: [row] for k, row in sport_rows(conn, days, today).items()},
     }
@@ -272,5 +276,6 @@ def overview(conn, days, today):
                 {"day": str(today)},
             ).fetchone()
         ),
+        "training": training_board(conn, today, {r["key"]: r["name"] for r in rated}),
         "rows": rows,
     }

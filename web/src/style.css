@@ -643,7 +643,7 @@ th:last-child {
 .activities td:last-child {
   width: 25px;
 }
-td svg:not(.sport svg) {
+td svg:not(.sport svg, .reaction-marks svg) {
   color: var(--faint);
   margin-left: auto;
 }

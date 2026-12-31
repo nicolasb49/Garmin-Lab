@@ -6,7 +6,8 @@ from statistics import mean
 from typing import NamedTuple
 
 from .complaints import LABELS, SPORTS, history
-from .physio_glance import RESPONSE_DAYS, all_levels, glance, main_complaint
+from .physio_glance import RESPONSE_DAYS, glance
+from .reaction import all_levels, main_complaint
 from .strength_focus import strength_focus
 
 DAY = timedelta(days=1)

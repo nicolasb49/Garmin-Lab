@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import {
   complaint,
   headline,
+  kindName,
+  kindSport,
   nights,
+  oftenWorse,
   quiet,
   quietText,
   ratingLabel,
@@ -109,6 +112,38 @@ test("an unusual last night replaces the claim of usual nights", () => {
     title: "Keep an eye on an unusual last night.",
     gaps: "No verdict yet for overnight readings.",
   });
+});
+
+test("running below its level before a break is neither a warning nor a gap", () => {
+  const rows = [
+    sport("strength", "open"),
+    sport("swimming", "improving"),
+    sport("running", "rebuilding"),
+  ];
+  assert.deepEqual(headline(rows), {
+    title: "Swimming is improving.",
+    gaps: "Running is not back at its level from before the break. No verdict yet for strength.",
+  });
+  assert.equal(verdict(rows[2]), "Rebuilding");
+});
+
+test("kinds of training keep the colour of their sport", () => {
+  assert.deepEqual(
+    ["lower", "mixed", "strength", "rest", "rock_climbing"].map(kindName),
+    ["Lower body", "Full body", "Strength", "Rest days", "Rock climbing"],
+  );
+  assert.deepEqual(["upper", "swimming"].map(kindSport), [
+    "strength",
+    "swimming",
+  ]);
+});
+
+test("one worse day is not a pattern", () => {
+  const often = (worse, days) => oftenWorse({ worse, days });
+  assert.equal(often(1, 1), false);
+  assert.equal(often(2, 2), true);
+  assert.equal(often(2, 4), false);
+  assert.equal(often(3, 5), true);
 });
 
 test("missing data never reads as fine", () => {

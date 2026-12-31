@@ -1,0 +1,36 @@
+/* How a complaint moved the day after training, one square per day. */
+.reaction-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.reaction-marks i {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  color: var(--surface);
+}
+.reaction-marks svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3;
+}
+.reaction-marks.bar {
+  flex-wrap: nowrap;
+}
+.reaction-marks.bar i {
+  flex-basis: 0;
+  width: auto;
+  height: 12px;
+}
+.reaction-marks .worse {
+  background: var(--pain-3);
+}
+.reaction-marks .same {
+  background: var(--faint);
+}
+.reaction-marks .better {
+  background: var(--good);
+}

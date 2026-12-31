@@ -29,6 +29,7 @@ import {
 import { AskLink } from "./Navigation";
 import { ReturnToSport } from "./ReturnToSport";
 import { RecentRuns } from "./RecentRuns";
+import { RunningLevelPanel } from "./RunningLevel";
 import { SportProgress, type Selection } from "./SportProgress";
 
 const SwimmingProgress = lazy(() => import("./SwimmingProgress"));
@@ -152,9 +153,13 @@ export default function SportPage({
           Weekly stats
         </a>
       </nav>
-      {!weekly && !compare && (
-        <ReturnToSport sport={sport} activities={view.activities} />
-      )}
+      {!weekly &&
+        !compare &&
+        (sport === "running" ? (
+          <RunningLevelPanel view={view} />
+        ) : (
+          <ReturnToSport sport={sport} activities={view.activities} />
+        ))}
       {weekly ? (
         <section className="panel analysis">
           <a className="link back" href={"#timeline/" + sport}>

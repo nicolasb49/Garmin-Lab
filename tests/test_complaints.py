@@ -140,6 +140,18 @@ def test_week_limits_filter_middle_day_only_keep_every_session_and_calendar_gaps
     assert first["days"] + get(**WEEK, limit=3, offset=3)["days"] == week["days"][1:]
 
 
+def change(kind, worse=0, same=0, better=0, shared=0):
+    days = worse + same + better
+    return {
+        "kind": kind,
+        "days": days,
+        "worse": worse,
+        "same": same,
+        "better": better,
+        "shared": shared,
+    }
+
+
 def test_changes_use_both_neighbours_across_the_range_and_count_each_date_once():
     with db.connect() as c:
         # Dates 1 and 7 need ratings outside the range. Day 1 itself is already high.
@@ -156,26 +168,20 @@ def test_changes_use_both_neighbours_across_the_range_and_count_each_date_once()
         session(c, "2024-01-05T14:00", "football")
         c.execute("INSERT INTO days VALUES('2024-01-06','{}')")
         session(c, "2024-01-08", "running")
+    # Two swims on a date count once. The date with a ride as well counts for both.
     expected = [
-        {"label": "Swimming only", "days": 3, "worse": 1, "same": 1, "better": 1},
-        {"label": "Football only", "days": 1, "worse": 1, "same": 0, "better": 0},
-        {
-            "label": "No recorded training",
-            "days": 1,
-            "worse": 0,
-            "same": 1,
-            "better": 0,
-        },
-        {"label": "Several sports", "days": 1, "worse": 0, "same": 0, "better": 1},
+        change("swimming", worse=1, same=1, better=2, shared=1),
+        change("cycling", better=1, shared=1),
+        change("football", worse=1),
+        change("rest", same=1),
     ]
     assert get(**WEEK, limit=1)["changes"] == expected
-    assert get(**WEEK)["strengthChanges"] == []
     assert get(**WEEK, sport="swimming", limit=1, offset=3)["changes"] == expected
     assert get(**WEEK, german=True)["changes"] == []
-    assert get(start="2024-01-05", end="2024-01-05")["changes"] == expected[1:2]
+    assert get(start="2024-01-05", end="2024-01-05")["changes"] == expected[2:3]
 
 
-def test_strength_breakdown_overlaps_sport_groups_and_combines_local_sessions_by_date():
+def test_strength_counts_by_body_region_from_local_working_sets():
     with db.connect() as c:
         start = date.fromisoformat(WEEK["start"])
         for i, level in enumerate([0, 9, 2, 1, 2, 0, 3, 0], -1):
@@ -204,24 +210,19 @@ def test_strength_breakdown_overlaps_sport_groups_and_combines_local_sessions_by
         manual(c, "2024-01-07", upper)
         manual(c, "2024-01-08", lower)  # Missing next day's rating.
 
-    result = get(limit=1)
-    assert result["changes"] == [
-        {"label": "Several sports", "days": 4, "worse": 1, "same": 1, "better": 2},
-        {"label": "Strength only", "days": 3, "worse": 1, "same": 1, "better": 1},
+    result = get(limit=1)["changes"]
+    assert result == [
+        change("lower", same=1, better=2, shared=3),
+        change("upper", worse=1, same=1, better=1, shared=2),
+        change("mixed", same=1, shared=1),
+        # Without a recognised local exercise the workout is only strength.
+        change("strength", worse=1, better=1, shared=1),
+        change("swimming", worse=1, same=1, shared=2),
+        change("cycling", better=1, shared=1),
+        change("running", worse=1, better=1, shared=2),
     ]
-    assert {
-        g["label"]: (g["days"], g["worse"], g["same"], g["better"], g["withOtherSport"])
-        for g in result["strengthChanges"]
-    } == {
-        "Upper body": (2, 1, 0, 1, 1),
-        "Lower body": (1, 0, 0, 1, 1),
-        "Mixed": (2, 0, 2, 0, 1),
-        "Unknown": (2, 1, 0, 1, 1),
-    }
-    filtered = get(**WEEK, sport="running", limit=1, offset=1)
-    assert filtered["strengthChanges"] == result["strengthChanges"]
-    assert "strengthChanges" not in get(**WEEK, german=True)
-    assert get(start="2024-01-08", end="2024-01-08")["strengthChanges"] == []
+    assert get(**WEEK, sport="running", limit=1, offset=1)["changes"] == result
+    assert get(start="2024-01-08", end="2024-01-08")["changes"] == []
 
 
 def test_changes_require_explicit_ratings_for_the_same_complaint_and_no_future_day():
@@ -234,9 +235,7 @@ def test_changes_require_explicit_ratings_for_the_same_complaint_and_no_future_d
         rate(c, today - timedelta(days=1), 3)
         rate(c, today, 0, "after")
         rate(c, today + timedelta(days=1), 8)
-    assert get(complaint="1-4")["changes"] == [
-        {"label": "Running only", "days": 1, "worse": 0, "same": 0, "better": 1}
-    ]
+    assert get(complaint="1-4")["changes"] == [change("running", better=1)]
     assert not get(complaint="2-4")["changes"]
 
 

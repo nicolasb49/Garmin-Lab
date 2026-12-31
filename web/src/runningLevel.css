@@ -1,0 +1,21 @@
+.running-level > strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+.running-level > p {
+  color: var(--dim);
+}
+.running-level > p b {
+  color: var(--bright);
+}
+.level-chart {
+  height: 240px;
+  margin: 14px 0 8px;
+}
+.running-level details p {
+  max-width: 80ch;
+  margin-top: 8px;
+}

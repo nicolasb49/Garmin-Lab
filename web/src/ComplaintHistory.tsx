@@ -6,7 +6,8 @@ import {
   painStep,
   selectedComplaint,
 } from "./monitoring";
-import { ratingLabel } from "./overviewData";
+import { type Reaction, kindName, ratingLabel } from "./overviewData";
+import { ReactionMarks } from "./ReactionMarks";
 import { useLocalData } from "./useRecovery";
 import "./complaintHistory.css";
 
@@ -33,21 +34,13 @@ type Day = {
   next: number | null;
   nextPending: boolean;
 };
-type Change = {
-  label: string;
-  days: number;
-  worse: number;
-  same: number;
-  better: number;
-  withOtherSport?: number;
-};
+type Change = Reaction & { kind: string };
 export type ComplaintData = {
   complaints: Record<string, string>;
   complaint: string | null;
   sports: Record<string, string>;
   sport: string;
   changes: Change[];
-  strengthChanges?: Change[];
   days: Day[];
   more: boolean;
 };
@@ -160,82 +153,8 @@ function sessionTitle(s: Session, name: string, de: boolean) {
   return parts.join(" · ");
 }
 
-const outcomes = [
-  ["worse", "↑"],
-  ["same", "="],
-  ["better", "↓"],
-] as const;
-
-function ChangeTable({
-  groups,
-  strength = false,
-}: {
-  groups: Change[];
-  strength?: boolean;
-}) {
-  return (
-    <table
-      aria-label={
-        strength
-          ? "Change in rating by strength focus"
-          : "Change in rating by training day"
-      }
-    >
-      <thead>
-        <tr>
-          <th scope="col">{strength ? "Focus" : "Training"}</th>
-          <th scope="col">Rating the day after</th>
-          <th scope="col">Worse</th>
-          <th scope="col">Same</th>
-          <th scope="col">Better</th>
-          <th scope="col">Days</th>
-        </tr>
-      </thead>
-      <tbody>
-        {groups.map((group) => (
-          <tr key={group.label}>
-            <th scope="row">
-              {group.label}
-              {group.withOtherSport !== undefined && (
-                <small>{group.withOtherSport} with another sport</small>
-              )}
-            </th>
-            <td>
-              {/* One square per day while they fit, then shares of one bar. */}
-              <div
-                className={group.days > 30 ? "change-bar" : "change-days"}
-                aria-hidden="true"
-              >
-                {outcomes.flatMap(([key, sign]) =>
-                  group.days > 30
-                    ? group[key] > 0 && (
-                        <i
-                          key={key}
-                          className={key}
-                          style={{ flexGrow: group[key] }}
-                        />
-                      )
-                    : Array.from({ length: group[key] }, (_, i) => (
-                        <i key={key + i} className={key}>
-                          {sign}
-                        </i>
-                      )),
-                )}
-              </div>
-            </td>
-            <td>{group.worse}</td>
-            <td>{group.same}</td>
-            <td>{group.better}</td>
-            <td>{group.days}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-function Changes({ data }: { data: ComplaintData }) {
-  if (!data.changes.length)
+function Changes({ groups }: { groups: Change[] }) {
+  if (!groups.length)
     return (
       <small className="w-full">
         No days to compare yet. The day before and the day after both need a
@@ -245,22 +164,41 @@ function Changes({ data }: { data: ComplaintData }) {
   return (
     <div className="complaint-changes">
       <small>
-        All history · We compare the day after with the day before when both
-        have ratings. Days with several sports count separately. Timing alone
-        does not show cause.
+        All history · The rating the day after training against the day before.
+        A day with several kinds of training counts for each of them. Timing
+        alone does not show cause.
       </small>
-      <ChangeTable groups={data.changes} />
-      {!!data.strengthChanges?.length && (
-        <>
-          <h3 className="mt-4">Strength days</h3>
-          <small>
-            These dates already count in the table above. Don’t add the totals
-            together. Focus comes from locally saved working sets. If any
-            strength session has an unknown focus, the day is unknown.
-          </small>
-          <ChangeTable groups={data.strengthChanges} strength />
-        </>
-      )}
+      <table aria-label="Change in rating by kind of training">
+        <thead>
+          <tr>
+            <th scope="col">Training</th>
+            <th scope="col">Rating the day after</th>
+            <th scope="col">Worse</th>
+            <th scope="col">Same</th>
+            <th scope="col">Better</th>
+            <th scope="col">Days</th>
+          </tr>
+        </thead>
+        <tbody>
+          {groups.map((group) => (
+            <tr key={group.kind}>
+              <th scope="row">
+                {kindName(group.kind)}
+                {group.shared > 0 && (
+                  <small>{group.shared} with other training</small>
+                )}
+              </th>
+              <td>
+                <ReactionMarks {...group} limit={30} />
+              </td>
+              <td>{group.worse}</td>
+              <td>{group.same}</td>
+              <td>{group.better}</td>
+              <td>{group.days}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -375,7 +313,7 @@ export function ComplaintHistory({
               ))}
             </select>
           </label>
-          {unrestricted && data && <Changes data={data} />}
+          {unrestricted && data && <Changes groups={data.changes} />}
           <label>
             {de ? "Sportart" : unrestricted ? "Filter dates by sport" : "Sport"}
             <select
