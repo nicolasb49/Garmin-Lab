@@ -148,7 +148,7 @@ def test_mixed_workouts_and_unknown_sets_in_both_periods(conn):
             laps=[
                 active("leg_press"),
                 active("Pull-up"),
-                active(""),
+                active("Crunch"),
                 active("Full body"),
                 {"kind": "set", "type": "rest"},
             ],
@@ -178,6 +178,16 @@ def test_placeholder_and_incomplete_lists_keep_only_known_sets(conn):
         assert row["state"] is None
         assert len(row["history"]) == 5
         assert row["history"][0]["total"] == (1 if key == "upper" else 0)
+
+
+def test_unnamed_sets_leave_a_gap_instead_of_zero(conn):
+    session(conn, 1, "strength", sets=2, laps=[active("Squat"), active("")])
+    session(conn, 8, "strength", sets=2, laps=[active(""), active("")])
+    session(conn, 15, "strength", sets=1, laps=[active("Squat")])
+    [lower] = recent_training(conn, TODAY)["rows"]
+    assert lower["key"] == "lower" and lower["current"]["total"] == 1
+    assert not lower["current"]["complete"]
+    assert len(lower["history"]) == 7 and lower["history"][0]["total"] == 1
 
 
 def test_linked_manual_sets_replace_recording_once(conn):

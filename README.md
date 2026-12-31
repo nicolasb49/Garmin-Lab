@@ -206,7 +206,7 @@ Seven-night and three-day windows include today once it has a reading. **Too ear
 
 Overview compares running, cycling and swimming distances and upper- and lower-body working sets separately. The seven days end today if a session is logged today, otherwise yesterday. Expand a row to check its sessions.
 
-The usual range is the middle 50% of the previous eight non-overlapping weeks, shown with the median. At least four complete weeks are needed. Each day needs a Garmin daily record or a session, and each relevant session needs its distance or full set list. A complete week without that sport counts as zero. **At least** marks a partial current total. Warm-ups and sets without a clear upper- or lower-body match are excluded throughout.
+The usual range is the middle 50% of the previous eight non-overlapping weeks. Weeks off count too, so it stays low for a while after a break. At least four complete weeks are needed. Each day needs a Garmin daily record or a session, and each relevant session needs its distance or full set list. A complete week without that sport counts as zero. **At least** marks a partial current total. Strength sets need an exercise name, otherwise that week stays incomplete. Warm-ups and exercises without a clear upper- or lower-body match are excluded throughout.
 
 The latest run is compared with the longest run in the preceding 30 calendar days, excluding runs on the same date.
 

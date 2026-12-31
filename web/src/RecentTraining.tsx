@@ -37,10 +37,19 @@ type Recent = {
 
 function amount(key: Measure, value: number) {
   if (key === "lower" || key === "upper")
-    return num(value, value === 1 ? " set" : " sets", 2);
+    return num(value, Math.round(value) === 1 ? " set" : " sets");
   if (key === "swimming") return num(value, " m");
-  return num(value / 1000, " km", 2);
+  return num(value / 1000, " km", 1);
 }
+
+const states = {
+  below: "Less than usual",
+  within: "As usual",
+  above: "More than usual",
+};
+// The unit follows once, as in "24–32 sets".
+const range = (key: Measure, low: number, high: number) =>
+  amount(key, low).split(" ")[0] + "–" + amount(key, high);
 
 function RunLine({ run }: { run: NonNullable<Recent["latestRun"]> }) {
   const { distance, longest, percent } = run;
@@ -73,8 +82,8 @@ export function RecentTraining({
     <section className="panel recent-training">
       <h2>Last 7 days</h2>
       <p>
-        {dateText(start)} – {dateText(end)} · Your usual range covers the middle
-        50% of complete weeks in the previous eight.
+        {dateText(start)} – {dateText(end)} · Usual means the middle half of
+        your eight weeks before
       </p>
       {rows.map(({ key, current, history, usual, state }) => {
         const format = (n: number) => amount(key, n);
@@ -92,15 +101,14 @@ export function RecentTraining({
                 {format(current.total)}
               </strong>
               <span>
-                {!current.complete && (
-                  <b>{usual ? "Partial · Usual " : "Partial · "}</b>
-                )}
-                {state && (
-                  <b>{state[0].toUpperCase() + state.slice(1)} usual · </b>
-                )}
+                {state ? (
+                  <b>{states[state]}</b>
+                ) : (
+                  !current.complete && <b>Incomplete</b>
+                )}{" "}
                 {usual
-                  ? `${format(usual.low)}–${format(usual.high)} · Median ${format(usual.median)}`
-                  : `Too early · ${history.length} of 4 complete weeks`}
+                  ? `· usually ${range(key, usual.low, usual.high)}`
+                  : `Too early to compare, ${history.length} of 4 complete weeks`}
               </span>
               <ChevronRight size={16} />
               {key === "running" && latestRun && <RunLine run={latestRun} />}

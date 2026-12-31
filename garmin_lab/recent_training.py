@@ -5,7 +5,7 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 from statistics import quantiles
 
-from .strength import missing_set_log, working_sets
+from .strength import exercise_key, missing_set_log, working_sets
 from .strength_focus import exercise_focus
 
 DAY = timedelta(days=1)
@@ -25,9 +25,9 @@ def set_counts(row):
             return Counter(), False
         sets = [s for s in laps if s["kind"] == "set" and s["type"] == "active"]
         complete = bool(sets) and reported in (None, len(sets))
-    return Counter(
-        exercise_focus(s.get("exercise") or "") for s in sets if not s.get("warmup")
-    ), complete
+    # A set without a name could belong anywhere, so the totals are only a minimum.
+    named = [s["exercise"] for s in sets if exercise_key(s.get("exercise") or "")]
+    return Counter(map(exercise_focus, named)), complete and len(named) == len(sets)
 
 
 def week(end, covered, by_day):

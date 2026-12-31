@@ -12,7 +12,7 @@ from .strength import exercise_key, working_sets
 LOWER_BODY = re.compile(
     r"\b(?:"
     + "|".join(re.escape(name) for name in sorted(LOWER))
-    + r"|hamstring curl|hip raise|glute bridge|clam ?shell|step up|rdl)(?:s|es)?\b"
+    + r"|hamstring curl|hip raise|glute bridge|clam ?shell|step up|rdl|tib\w+ raise|hip shift)(?:s|es)?\b"
     r"|\b(?:lower ?body|leg day|unterkoerper(?:training)?|beine|beintraining|"
     r"kniebeugen?|kreuzheben|ausfallschritte?|beinpresse|beinstrecker|beinbeuger|"
     r"wadenheben|hueftheben)\b|^(?:lower|uk)$"
@@ -20,7 +20,7 @@ LOWER_BODY = re.compile(
 UPPER_BODY = re.compile(
     r"\b(?:(?:bench|chest|overhead|shoulder|military|arnold) press(?:es)?|"
     r"(?:push|pull|chin) ?ups?|dips?|rows?|(?:lat )?pull ?downs?|face pulls?|"
-    r"lateral raises?|chest fl(?:y|ies)|biceps?|triceps?|hammer curls?|"
+    r"lateral raises?|chest fl(?:y|ies)|biceps?|triceps?|hammer curls?|butterfly|scott (?:bank )?curls?|"
     r"(?:dumbbell|barbell|preacher|cable) curls?|upper ?body|"
     r"oberkoerper(?:training)?|bankdruecken|schulterdruecken|klimm(?:zug|zuege)|"
     r"liegestuetze?|latzug|(?:kurzhantel|langhantel|kabel)?rudern|seitheben|"
