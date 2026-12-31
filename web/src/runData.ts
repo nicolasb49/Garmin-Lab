@@ -12,9 +12,12 @@ export type LevelSummary = {
   pause: { last: string; day: string; gap: number } | null;
   // Later on, the level to return to. Null right after a break or without one.
   beforeBreak: { value: number; days: number } | null;
+  // Usual heart rates before and after, only when they differ too much for a verdict.
+  apart: [number, number] | null;
 };
 export type LevelRun = {
   id: string;
+  start: string;
   day: string;
   // Pace at the common heart rate, then the recorded pace and heart rate behind it.
   value: number;
@@ -36,21 +39,26 @@ export function levelTitle({
   back,
 }: Pick<RunningLevel, "highlight" | "back"> & { status: string }) {
   if (h.delta == null) return "Too few comparable runs for a verdict yet";
-  const gap = Math.round(Math.abs(h.delta)) + " s/km ";
+  const gap = "About " + Math.round(Math.abs(h.delta)) + " s/km ";
   const before = back ? "before the break" : "in the six weeks before";
-  if (status === "steady")
-    return back
+  if (status === "steady") {
+    if (!back) return "No clear change in the last twelve weeks";
+    // Uneven earlier runs can hide a larger gap, which is not the same as being back.
+    return Math.abs(h.percent ?? 0) < 3
       ? "Back at about the level from before the break"
-      : "No clear change in the last twelve weeks";
+      : "No clear difference from before the break";
+  }
   return gap + (h.delta < 0 ? "faster" : "slower") + " than " + before;
 }
 
-const counted = (n: number) => n + (n === 1 ? " run" : " runs");
+const counted = (n: number) => n + (n === 1 ? " running day" : " running days");
 // What the runs since a break say on their own, or how far the old level still is.
 export function levelNote(
   level: LevelSummary & Pick<RunningLevel, "highlight">,
 ) {
-  const { back, since, pause, beforeBreak, highlight: h } = level;
+  const { back, since, pause, beforeBreak, apart, highlight: h } = level;
+  if (apart)
+    return `Earlier runs were at about ${apart[0]} bpm, recent ones at ${apart[1]} bpm. That is too far apart to compare.`;
   if (!pause) return "";
   if (!back)
     return beforeBreak
@@ -58,11 +66,13 @@ export function levelNote(
       : "";
   const day = dateText(pause.day);
   if (h.delta == null)
-    return `${counted(h.after)} to compare since ${day}, a verdict needs ${h.window}.`;
+    return h.after
+      ? `${counted(h.after)} to compare since ${day}, a verdict needs ${h.window}.`
+      : `A verdict needs ${h.window} running days to compare.`;
   if (since === "improving") return `Getting faster since ${day}.`;
   if (since === "lower") return `The latest runs were slower again.`;
   return since === "steady"
-    ? `No clear change over the ${counted(h.after)} since ${day}.`
+    ? `No clear change over ${counted(h.after)} since ${day}.`
     : `${counted(h.after)} since ${day}.`;
 }
 

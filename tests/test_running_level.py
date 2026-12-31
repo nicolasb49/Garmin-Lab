@@ -36,9 +36,9 @@ def covered(c, days=140, resting=50):
     )
 
 
-def run(c, n, form, hr=140, *, minutes=30, **stats):
-    """An even run whose speed follows heart rate above a resting 50."""
-    speed = form * (hr - 50)
+def run(c, n, form, hr=140, *, minutes=30, speed=None, hour=8, **stats):
+    """An even run. Unless given, its speed follows heart rate above a resting 50."""
+    speed = speed or form * (hr - 50)
     samples = [
         {"t": t, "hr": hr, "distance": speed * t, "elevation": 20}
         for t in range(0, minutes * 60 + 1, 10)
@@ -51,7 +51,7 @@ def run(c, n, form, hr=140, *, minutes=30, **stats):
         (
             f"run-{source}",
             source,
-            ago(n),
+            f"{ago(n)}T{hour:02}:00:00",
             minutes * 60,
             speed * minutes * 60,
             db.encode({"ascent": 0, **stats}),
@@ -64,16 +64,81 @@ def test_harder_runs_are_not_mistaken_for_better_form():
     with db.connect() as c:
         covered(c)
         # Never two weeks apart, so nothing counts as a break.
-        for n, hr in [(70, 125), (58, 128), (46, 131), (34, 145), (22, 150), (10, 155)]:
+        for n, hr in [(70, 133), (58, 135), (46, 137), (34, 141), (22, 143), (10, 145)]:
             run(c, n, FIT, hr)
     result = level()
     assert result["bpm"] == 140 and result["status"] == "steady"
     pace = 1000 / (FIT * 90)
     assert [r["value"] for r in result["runs"]] == pytest.approx([pace] * 6)
     # The recorded pace alone would look like clear progress.
-    assert result["runs"][0]["pace"] / result["runs"][-1]["pace"] > 1.3
+    assert result["runs"][0]["pace"] / result["runs"][-1]["pace"] > 1.1
     assert result["runs"][0]["minutes"] == 20
     assert result["pause"] is result["since"] is result["beforeBreak"] is None
+
+
+def test_very_different_efforts_get_no_verdict():
+    """This athlete never changed. Only the assumed line would show a difference."""
+    with db.connect() as c:
+        covered(c)
+        for n, hr, speed in [(70, 130, 3), (58, 130, 3), (46, 130, 3)] + [
+            (34, 150, 3.5),
+            (22, 150, 3.5),
+            (10, 150, 3.5),
+        ]:
+            run(c, n, None, hr, speed=speed)
+    result = level()
+    values = [r["value"] for r in result["runs"]]
+    assert values[-1] / values[0] > 1.05
+    assert result["status"] == "open" and result["apart"] == [130, 150]
+    assert result["highlight"]["delta"] is None
+    assert result["highlight"]["before"] == result["highlight"]["after"] == 3
+    assert [w["range"] for w in result["windows"]] == [None, None]
+    assert overview_row()["level"]["apart"] == [130, 150]
+
+
+def test_runs_from_long_ago_do_not_choose_the_heart_rate():
+    with db.connect() as c:
+        covered(c, 170)
+        for n in (125, 120, 115):
+            run(c, n, FIT, 165, minutes=90)
+        for n in (70, 60, 50, 38, 26, 14):
+            run(c, n, UNFIT, 130)
+    result = level()
+    assert result["bpm"] == 130 and result["status"] == "steady"
+    assert result["highlight"]["before"] == result["highlight"]["after"] == 3
+    # Runs that were this much harder cannot set the level to return to.
+    assert result["pause"] and result["beforeBreak"] is None
+
+
+def test_a_return_today_ends_the_old_comparison():
+    with db.connect() as c:
+        covered(c)
+        for n in (80, 70, 60, 50):
+            run(c, n, FIT)
+        for n in (40, 36, 33, 30):
+            run(c, n, UNFIT)
+    # Still the last six weeks against the six before, four weeks into the break.
+    assert level()["status"] == "lower"
+    with db.connect() as c:
+        run(c, 0, UNFIT)
+    result = level()
+    assert result["pause"] == {"last": ago(30), "day": ago(0), "gap": 29}
+    assert result["back"] and result["since"] is None
+    assert result["highlight"]["after"] == 0
+    assert overview_row()["status"] == "returning"
+
+
+def test_two_runs_on_one_date_stay_apart_but_count_as_one_day():
+    with db.connect() as c:
+        covered(c)
+        run(c, 5, FIT)
+        run(c, 5, UNFIT, hour=18)
+    result = level()
+    assert [r["start"] for r in result["runs"]] == [
+        f"{ago(5)}T08:00:00",
+        f"{ago(5)}T18:00:00",
+    ]
+    assert result["highlight"]["after"] == 1
 
 
 def test_after_a_break_runs_compare_with_the_six_weeks_before_it():

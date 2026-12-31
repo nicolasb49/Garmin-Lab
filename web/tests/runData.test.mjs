@@ -9,7 +9,14 @@ const compared = (delta, more = {}) => ({
   pause: null,
   since: null,
   beforeBreak: null,
-  highlight: { delta, before: 11, after: 8, window: 3 },
+  apart: null,
+  highlight: {
+    delta,
+    percent: delta && delta / 3.25,
+    before: 11,
+    after: 8,
+    window: 3,
+  },
   ...more,
 });
 
@@ -18,19 +25,24 @@ test("a level names the weeks it compares with", () => {
     levelTitle({ status, ...compared(delta, { back }) });
   assert.equal(
     title("rebuilding", 26.7, true),
-    "27 s/km slower than before the break",
+    "About 27 s/km slower than before the break",
   );
   assert.equal(
     title("improving", -12, true),
-    "12 s/km faster than before the break",
+    "About 12 s/km faster than before the break",
   );
   assert.equal(
     title("lower", 12, false),
-    "12 s/km slower than in the six weeks before",
+    "About 12 s/km slower than in the six weeks before",
   );
   assert.equal(
     title("steady", 4, true),
     "Back at about the level from before the break",
+  );
+  // Uneven earlier runs rule out a verdict, but the gap is still there.
+  assert.equal(
+    title("steady", 40, true),
+    "No clear difference from before the break",
   );
   assert.equal(
     title("steady", -4, false),
@@ -45,15 +57,28 @@ test("a level names the weeks it compares with", () => {
 test("the note follows the way back from a break", () => {
   const note = (since, delta = 27) =>
     levelNote(compared(delta, { back: true, pause, since }));
-  assert.equal(note("steady"), "No clear change over the 8 runs since 29 Nov.");
+  assert.equal(
+    note("steady"),
+    "No clear change over 8 running days since 29 Nov.",
+  );
   assert.equal(note("improving"), "Getting faster since 29 Nov.");
   assert.equal(note("lower"), "The latest runs were slower again.");
-  assert.equal(note("open"), "8 runs since 29 Nov.");
+  assert.equal(note("open"), "8 running days since 29 Nov.");
   const first = compared(null, { back: true, pause, since: "open" });
   first.highlight.after = 1;
   assert.equal(
     levelNote(first),
-    "1 run to compare since 29 Nov, a verdict needs 3.",
+    "1 running day to compare since 29 Nov, a verdict needs 3.",
+  );
+  first.highlight.after = 0;
+  assert.equal(levelNote(first), "A verdict needs 3 running days to compare.");
+});
+
+test("efforts that differ too much are named instead of compared", () => {
+  const level = compared(null, { back: true, pause, apart: [130, 150] });
+  assert.equal(
+    levelNote(level),
+    "Earlier runs were at about 130 bpm, recent ones at 150 bpm. That is too far apart to compare.",
   );
 });
 

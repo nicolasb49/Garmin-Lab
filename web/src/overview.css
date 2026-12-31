@@ -119,10 +119,6 @@ a.day-row:hover b,
   margin-top: 10px;
   padding-top: 14px;
 }
-.day-training .day-after {
-  color: var(--dim);
-  font-weight: 600;
-}
 .day-after {
   display: flex;
   align-items: center;
@@ -130,6 +126,17 @@ a.day-row:hover b,
   grid-column: 3 / -1;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+.day-training .day-after {
+  display: block;
+}
+.day-training .day-after b {
+  color: var(--dim);
+  font-weight: 600;
+}
+.day-training .day-after small {
+  display: block;
+  line-height: 1.4;
 }
 .day-after .reaction-marks {
   flex-wrap: nowrap;
@@ -291,7 +298,7 @@ a.day-row:hover b,
     gap: 6px 10px;
     padding: 7px 0;
   }
-  .day-row > :is(.day-cells, .day-name + span:not(.status-verdict)) {
+  .day-row > :is(.day-cells, .day-name + span:not([class])) {
     grid-column: 1 / -1;
     grid-row: 2;
   }
@@ -308,6 +315,7 @@ a.day-row:hover b,
   .day-after {
     grid-column: 2 / -1;
     justify-self: end;
+    text-align: right;
   }
   .day-cells .minutes {
     font-size: 11px;

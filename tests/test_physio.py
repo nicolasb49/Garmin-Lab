@@ -419,6 +419,19 @@ def test_response_counts_only_comparable_days(client):
     assert response(ratings(1, 2, 3), {}, set(), end, end) == []
 
 
+def test_all_kinds_of_football_share_one_row(client):
+    with db.connect() as conn:
+        observe(conn, "2024-01-01", 1)
+        observe(conn, "2024-01-03", 3)
+        session(conn, "2024-01-02T10:00", "soccer", 1800)
+        session(conn, "2024-01-02T18:00", "american_football", 1800)
+    result = report(client)
+    assert result["glance"]["response"]["rows"] == [
+        {"name": "Fußball", "days": 1, "higher": 1, "same": 0, "lower": 0}
+    ]
+    assert [t["name"] for t in result["training"]["sports"]] == ["Fußball"]
+
+
 def test_short_report_looks_back_four_weeks_for_the_response(client):
     with db.connect() as conn:
         observe(conn, "2023-12-15", 1)

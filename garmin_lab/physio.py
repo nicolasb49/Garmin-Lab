@@ -7,7 +7,7 @@ from typing import NamedTuple
 
 from .complaints import LABELS, SPORTS, history
 from .physio_glance import RESPONSE_DAYS, glance
-from .reaction import all_levels, main_complaint
+from .reaction import all_levels, kind, main_complaint
 from .strength_focus import strength_focus
 
 DAY = timedelta(days=1)
@@ -139,7 +139,8 @@ def training(conn, start, end):
     )
     by_day = defaultdict(list)
     for row in rows:
-        key = row["sport"]
+        # All kinds of football share a name. Strength keeps its focus next to it.
+        key = kind(row["sport"], None)
         name = SPORTS.get(key, key.replace("_", " ").capitalize())
         focus = strength_focus(row["exercises"]) if key == "strength" else None
         by_day[date.fromisoformat(row["day"])].append(

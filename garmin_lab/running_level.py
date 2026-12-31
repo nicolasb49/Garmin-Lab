@@ -2,9 +2,11 @@
 
 On level ground, speed rises about in proportion to heart rate above resting. Every
 steady five-minute block is moved along that line to a common heart rate. The choice
-of that heart rate changes the paces but never the percentage between two runs.
+of that heart rate changes the paces but never the percentage between two runs. The
+line itself is an estimate, so a verdict also needs similar efforts on both sides.
 """
 
+from datetime import date
 from statistics import mean, median
 
 from .comparison import selected_sessions, streams, terrain
@@ -16,6 +18,7 @@ from .trends import daily_trend, performance
 
 RESTING = 50  # Only stands in while no night has a resting heart rate.
 REACH = 20  # bpm. Further away the conversion would outweigh the measurement.
+APART = 10  # bpm between two sets of runs. Beyond it the estimate would decide.
 
 
 def steady_runs(conn, start, end):
@@ -27,26 +30,28 @@ def steady_runs(conn, start, end):
             b for f in streams(s["samples"]) for b in steady_blocks(f, True, False)
         ]
         if blocks:
-            yield s["id"], s["start"][:10], blocks
+            yield s["id"], s["start"], blocks
 
 
-def converted(runs, resting):
-    """The usual heart rate, rounded to ten, and the pace of every run at it."""
+def converted(runs, resting, since=""):
+    """The usual heart rate since a date, rounded to ten, and every run's pace at it."""
     runs = list(runs)
-    if not runs:
+    usual = [b["hr"] for _, start, blocks in runs if start >= since for b in blocks]
+    if not usual:
         return None, []
-    bpm = 10 * round(median(b["hr"] for _, _, blocks in runs for b in blocks) / 10)
+    bpm = 10 * round(median(usual) / 10)
     if bpm - resting <= REACH:
         return None, []
     rows = []
-    for sid, day, blocks in runs:
+    for sid, start, blocks in runs:
         near = [b for b in blocks if abs(b["hr"] - bpm) <= REACH]
         if near:
             speeds = [b["output"] * (bpm - resting) / (b["hr"] - resting) for b in near]
             rows.append(
                 {
                     "id": sid,
-                    "day": day,
+                    "start": start,
+                    "day": start[:10],
                     "value": 1000 / median(speeds),
                     "pace": 1000 / mean(b["output"] for b in near),
                     "hr": mean(b["hr"] for b in near),
@@ -56,10 +61,28 @@ def converted(runs, resting):
     return bpm, rows
 
 
+def compared(earlier, recent, bpm):
+    """The change between two sets of runs. None when their efforts were too different."""
+    split = recent[0]["day"] if recent else "9999"
+    group = {
+        "event": f"{bpm} bpm",
+        "condition": "All steady runs",
+        "apart": None,
+        **daily_trend(earlier + recent, "efficiency", "pace", split),
+    }
+    if group["delta"] is not None:
+        pulse = [round(median(r["hr"] for r in side)) for side in (earlier, recent)]
+        if abs(pulse[0] - pulse[1]) > APART:
+            group |= dict.fromkeys(("delta", "percent", "earlierRange", "recentRange"))
+            group |= {"apart": pulse, "status": "insufficient"}
+    return group
+
+
 def running_level(conn, days, end):
     """The latest six weeks against the six before, or against the six before a break."""
     previous, split = periods(end, DEFAULT_WEEKS)
-    _, match = latest_return(conn, days, previous, end, "running")
+    # A return today already ends the comparison of the weeks before it.
+    _, match = latest_return(conn, days, previous, end + DAY, "running")
     last = returned = pause = None
     if match:
         _, last, returned, gap, _ = match
@@ -67,33 +90,34 @@ def running_level(conn, days, end):
     # Right after a break, the weeks before it are the only fair comparison.
     back = bool(match and returned >= split)
     before_break = last - (split - previous) + DAY if match else previous
+    start, at = (before_break, returned) if back else (previous, split)
     nights = [d["resting"] for d in days if d.get("resting")]
     bpm, rows = converted(
-        steady_runs(conn, before_break, end), mean(nights) if nights else RESTING
+        steady_runs(conn, before_break, end),
+        mean(nights) if nights else RESTING,
+        str(start),
     )
     if not rows:
         return None
 
-    def trend(start, at, stop=end):
-        chosen = [r for r in rows if str(start) <= r["day"] <= str(stop)]
-        return {
-            "event": f"{bpm} bpm",
-            "condition": "All steady runs",
-            **daily_trend(chosen, "efficiency", "pace", str(at)),
-        }
+    def between(first, final):
+        return [r for r in rows if str(first) <= r["day"] <= str(final)]
 
-    start, at = (before_break, returned) if back else (previous, split)
-    group = trend(start, at)
+    recent = between(at, end)
+    group = compared(between(start, at - DAY), recent, bpm)
     status = performance(group)
     since = goal = None
     if back:
-        dates = sorted({r["day"] for r in rows if r["day"] >= str(returned)})
-        if dates:
-            since = performance(trend(returned, dates[len(dates) // 2]))
+        if recent:
+            dates = sorted({r["day"] for r in recent})
+            half = date.fromisoformat(dates[len(dates) // 2])
+            since = performance(
+                compared(between(at, half - DAY), between(half, end), bpm)
+            )
     elif match:
         # Weeks later, the level before the break remains the one to return to.
-        old = trend(before_break, returned, last)
-        if old["before"] >= old["window"]:
+        old = compared(between(before_break, last), recent, bpm)
+        if old["delta"] is not None:
             goal = {"value": old["previous"], "days": old["before"]}
     return {
         "bpm": bpm,
@@ -103,12 +127,14 @@ def running_level(conn, days, end):
         "back": back,
         "pause": pause,
         "beforeBreak": goal,
+        # Median heart rates before and after, when they rule out a verdict.
+        "apart": group["apart"],
         "highlight": highlight([group]),
         "windows": [
             {"from": str(a), "to": str(b), "range": group.get(key)}
             for a, b, key in (
                 (start, last if back else at - DAY, "earlierRange"),
-                (at, end, "recentRange"),
+                (at, max(at, end), "recentRange"),
             )
         ],
         "runs": rows,

@@ -37,7 +37,8 @@ function paceTicks(values: number[]) {
 function LevelChart({ data, view }: { data: RunningLevel; view: View }) {
   const { runs, windows, back, pause, highlight: h } = data;
   const ink = color("running");
-  const points = runs.map((r) => ({ ...r, x: stamp(r.day) }));
+  // With the time of day, two runs on one date stay two dots.
+  const points = runs.map((r) => ({ ...r, x: Date.parse(r.start + "Z") }));
   const end = stamp(windows[1].to);
   const start = Math.min(points[0].x, end - 41 * DAY) - 2 * DAY;
   const ticks = paceTicks(runs.map((r) => r.value));
@@ -83,7 +84,7 @@ function LevelChart({ data, view }: { data: RunningLevel; view: View }) {
           {pause && (
             <ReferenceArea
               x1={stamp(pause.last) + DAY}
-              x2={stamp(pause.day) - DAY}
+              x2={stamp(pause.day)}
               fill="var(--soft)"
               stroke="none"
               label={{
@@ -94,32 +95,33 @@ function LevelChart({ data, view }: { data: RunningLevel; view: View }) {
             />
           )}
           {levels.map(({ from, to, range, value }) => {
-            const x1 = Math.max(start, stamp(from) - DAY),
-              x2 = stamp(to) + DAY;
-            return (
-              range && [
-                <ReferenceArea
-                  key={from + "range"}
-                  x1={x1}
-                  x2={x2}
-                  y1={range[0]}
-                  y2={range[1]}
-                  fill={ink}
-                  fillOpacity={0.14}
-                  stroke="none"
-                />,
-                <ReferenceLine
-                  key={from}
-                  segment={[
-                    { x: x1, y: value! },
-                    { x: x2, y: value! },
-                  ]}
-                  stroke="var(--dim)"
-                  strokeWidth={1.6}
-                  strokeDasharray="6 4"
-                />,
-              ]
-            );
+            if (!range) return null;
+            // From the first to the last run behind it, never into a break.
+            const inside = runs.filter((r) => r.day >= from && r.day <= to);
+            const x1 = stamp(inside[0].day),
+              x2 = stamp(inside[inside.length - 1].day) + DAY;
+            return [
+              <ReferenceArea
+                key={from + "range"}
+                x1={x1}
+                x2={x2}
+                y1={range[0]}
+                y2={range[1]}
+                fill={ink}
+                fillOpacity={0.14}
+                stroke="none"
+              />,
+              <ReferenceLine
+                key={from}
+                segment={[
+                  { x: x1, y: value! },
+                  { x: x2, y: value! },
+                ]}
+                stroke="var(--dim)"
+                strokeWidth={1.6}
+                strokeDasharray="6 4"
+              />,
+            ];
           })}
           <Tooltip
             {...tooltip}
@@ -184,21 +186,22 @@ export function RunningLevelPanel({ view }: { view: View }) {
       </p>
       <LevelChart data={data} view={view} />
       <small>
-        Each dot is one run, higher is faster. Dashed lines are medians, bands
-        the middle half.
+        Each dot is one run converted to {bpm} bpm, higher is faster.
+        {data.windows.some((w) => w.range) &&
+          " Dashed lines are medians, bands the middle half."}
       </small>
       <details>
         <summary>How runs compare</summary>
         <p>
           A faster run can simply be a harder one. So every run is converted to
-          the pace you would have at {bpm} bpm, using your heart rate above
-          resting. Only steady, near-level stretches of five minutes count,
-          after the first ten minutes. Treadmill runs are left out.
+          an estimated pace at {bpm} bpm, using your heart rate above resting.
+          Only steady, near-level stretches of five minutes count, after the
+          first ten minutes. Treadmill runs are left out.
         </p>
         <p>
-          A verdict needs three days on both sides, a change of 3% and a median
-          outside the middle half of the earlier runs. Heat, tiredness or a
-          wrong wrist reading can still move a single run.
+          A verdict needs three days on both sides at similar heart rates, a
+          change of 3% and a median outside the middle half of the earlier runs.
+          Heat, tiredness or a wrong wrist reading can still move a single run.
         </p>
       </details>
     </section>

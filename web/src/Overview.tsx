@@ -18,7 +18,6 @@ import {
   duration,
   label,
   num,
-  sum,
   tint,
   today,
 } from "./model";
@@ -162,7 +161,9 @@ function LevelDetail({
           ? `Back since ${dateText(pause!.day)} after ${pause!.gap} days without a run`
           : `Pace at ${bpm} bpm`}
         <small>
-          {back ? note : `${matchingDays(b)}, needs ${b.window} each`}
+          {back || level.apart
+            ? note
+            : `${matchingDays(b)}, needs ${b.window} each`}
         </small>
       </>
     );
@@ -230,7 +231,10 @@ function DayBoard({
   training: TrainingBoard;
 }) {
   const { days, complaint: main } = training;
-  const total = sum(training.rows.flatMap((row) => row.seconds));
+  const trained = training.rows.some((row) => row.kind !== "rest");
+  const gaps = rows.some(
+    (row) => row.kind === "symptom" && row.history.some((d) => d.level == null),
+  );
   return (
     <section className="panel day-board">
       <BlockHead name="Training and symptoms">
@@ -298,25 +302,27 @@ function DayBoard({
         <span className="day-name">
           <b>Training</b>
           <small>
-            {total
-              ? "Minutes per day · " + duration(total) + " in all"
-              : "None"}
+            {trained ? "Minutes per day" : "None in the last 14 days"}
           </small>
         </span>
         {main && (
           <span className="day-after">
-            {capital(complaint(main.name))} the day after
+            <b>{capital(complaint(main.name))} the day after</b>
+            <small>Last 12 weeks</small>
           </span>
         )}
       </div>
       {training.rows.map((row) => (
         <TrainingRow key={row.kind} row={row} days={days} rated={!!main} />
       ))}
-      <small>
-        {main &&
-          "“Worse” means a higher rating the day after than the day before. A day with several kinds of training counts for each. A few days can be chance. "}
-        Timing alone does not show a cause. Dashed days have no rating.
-      </small>
+      {main && (
+        <small>
+          “Worse” means a higher rating the day after than the day before. A day
+          with several kinds of training counts for each. A few days can be
+          chance, and timing alone does not show a cause.
+          {gaps && " Dashed days have no rating."}
+        </small>
+      )}
     </section>
   );
 }
@@ -573,8 +579,9 @@ function Headline({ data }: { data: OverviewData }) {
         </p>
         <p>
           Running converts every steady run to one heart rate, so easy and hard
-          runs compare. After two weeks or more without a run, the comparison is
-          with the six weeks before that break.
+          runs compare. Both sides need similar heart rates. After two weeks or
+          more without a run, the comparison is with the six weeks before that
+          break.
         </p>
         <p>
           Recovery compares seven nights with the 28 before. A measure stands
