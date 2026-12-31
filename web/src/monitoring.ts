@@ -104,7 +104,7 @@ export function leadingComplaint(readings: Reading[], end: string) {
   return rated[0]?.[0];
 }
 
-type Rating = { phase: Moment; level: number | null };
+export type Rating = { phase: Moment; level: number | null };
 const highest = (items: Rating[]) =>
   items.reduce<number | null>(
     (peak, o) => (o.level === null ? peak : Math.max(peak ?? o.level, o.level)),

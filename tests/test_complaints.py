@@ -23,6 +23,11 @@ def get(**params):
     return response.json()
 
 
+def pdf_pages(**params):
+    response = client.get("/api/recovery/physio", params={"pdf": True, **params})
+    return [p.extract_text() for p in PdfReader(BytesIO(response.content)).pages]
+
+
 def rate(c, day, value, phase="daily", region=1, symptom=4):
     c.execute(
         """INSERT INTO observations(day,region,symptom,level,phase,notes)
@@ -321,17 +326,18 @@ def test_physio_selected_complaint_and_sport_preserve_summary_and_pdf_privacy():
     params = {"period": 7, "end": WEEK["end"]}
     baseline = client.get(path, params=params).json()
     assert baseline.pop("history")["complaint"] == "2-4"
+    assert baseline.pop("glance")["complaint"] == "2-4"
     params.update(complaint="1-4", sport="strength")
     report = client.get(path, params=params).json()
     detail = report.pop("history")
+    glance = report.pop("glance")
+    assert glance["complaint"] == "1-4" and glance["now"]["level"] == 4
     assert report == baseline
     assert detail == get(
         **WEEK, sport="strength", complaint="1-4", limit=3, german=True
     )
-    response = client.get(path, params={**params, "pdf": True})
-    (page,) = PdfReader(BytesIO(response.content)).pages
-    text = page.extract_text()
-    assert "private" not in text
+    front, text = pdf_pages(**params)
+    assert "private" not in front + text
     assert "Unterer Rücken · Schmerz" in text
     assert "vor 2 · nach 4" in text
     assert "0/10" in text.splitlines() and "Nicht bewertet" in text
@@ -364,9 +370,8 @@ def test_insights_reaches_older_training_and_preserves_explicit_zero_in_pdf():
         rate(c, today, 0)
     (day,) = get(limit=3)["days"]
     assert day["same"]["level"] is None and day["next"] == 7
-    response = client.get("/api/recovery/physio", params={"pdf": True, "sport": "none"})
-    (page,) = PdfReader(BytesIO(response.content)).pages
-    text = page.extract_text()
+    front, text = pdf_pages(sport="none")
+    assert "Beschwerdefrei" in front and "0/10" in front
     assert "Kein Training erfasst" in text
     assert "0/10" in text.splitlines() and "Noch nicht" in text
 
@@ -385,14 +390,26 @@ def test_day_rating_leads_everywhere_and_training_ratings_stay_visible():
     status = client.get("/api/overview").json()["rows"][0]
     assert status["level"] == status["history"][-1]["level"] == 0
     path = "/api/recovery/physio"
-    symptoms = client.get(path).json()["symptoms"]
+    report = client.get(path).json()
+    symptoms, glance = report["symptoms"], report["glance"]
     assert symptoms["maximum"] == 0 and symptoms["frequent"] == []
-    higher = "Unterer Rücken · Schmerz nach dem Training 6/10"
-    assert symptoms["lastAround"] == higher
-    (page,) = PdfReader(BytesIO(client.get(path, params={"pdf": True}).content)).pages
-    text = page.extract_text()
-    assert "vor 2 · nach 6" in text and "nach dem Training" in text
+    assert glance["now"]["level"] == glance["peak"]["level"] == 0
+    assert glance["around"] == {"day": str(today), "ratings": day["same"]["around"]}
+    front, back = pdf_pages()
+    assert "vor 2 · nach 6" in front and "vor 2 · nach 6" in back
     with db.connect() as c:
         rate(c, today, 7)
-    symptoms = client.get(path).json()["symptoms"]
-    assert symptoms["maximum"] == 7 and symptoms["lastAround"] is None
+    report = client.get(path).json()
+    assert report["symptoms"]["maximum"] == report["glance"]["now"]["level"] == 7
+
+
+def test_physio_with_ratings_around_training_only():
+    with db.connect() as c:
+        rate(c, date.today(), 4, "after")
+    report = client.get("/api/recovery/physio").json()
+    # Without a day rating, the highest rating around training stands in.
+    assert report["symptoms"]["rated"] == 1
+    assert report["history"]["complaint"] == report["glance"]["complaint"] == "1-4"
+    assert report["glance"]["now"]["level"] == 4 and report["glance"]["trend"] is None
+    front, _ = pdf_pages()
+    assert "4/10" in front and "nach 4" in front and "zu wenige Werte" in front

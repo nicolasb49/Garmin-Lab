@@ -1,33 +1,30 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CalendarDays, ChevronDown, Download } from "lucide-react";
 import { today, type View } from "./model";
-import { painStep } from "./monitoring";
 import { useLocalData } from "./useRecovery";
 import {
   ComplaintHistory,
   type ComplaintData,
   type HistoryFilters,
 } from "./ComplaintHistory";
+import { Glance, shortDate, type GlanceData } from "./PhysioGlance";
 import "./physio.css";
 
 type Volume = { sessions: number; seconds: number | null; time: string };
 type Report = {
-  history?: ComplaintData;
+  // The static build can update while an earlier Python server is still running.
+  glance?: GlanceData;
+  history: ComplaintData;
   start: string;
   end: string;
   days: number;
   split: string;
   symptoms: {
     rated: number;
-    lastDay: string | null;
-    lastLevel: number | null;
-    lastLabels?: string[];
-    lastAround?: string | null;
     maximum: number | null;
-    course?: { day: string; level: number | null; labels: string[] }[];
     average: string | null;
-    bands: { color: string; label: string; count: number }[];
-    frequent: { label: string; days: number; maximum?: number }[];
+    bands: { label: string; count: number }[];
+    frequent: { label: string; days: number; maximum: number }[];
   };
   training: Volume & {
     activeDays: number;
@@ -57,147 +54,6 @@ type Report = {
 
 const date = (day: string) => day.split("-").reverse().join(".");
 const days = (n: number) => (n === 1 ? "1 Tag" : n + " Tage");
-
-const shortDate = (day: string) => date(day).slice(0, 6);
-
-function SymptomCourse({ report }: { report: Report }) {
-  const { symptoms: s } = report;
-  const { course } = s;
-  // The static build can update while an earlier Python server is still running.
-  if (!course)
-    return (
-      <p>
-        Ø {s.average} · Max. {s.maximum}
-      </p>
-    );
-  const abbreviated = course.length < report.days;
-  const stamp = abbreviated ? date : shortDate;
-  return (
-    <figure className="physio-course">
-      <figcaption>
-        <span>Tageshöchstwerte</span>
-        <span>
-          {abbreviated && "Gesamt · "}Ø {s.average} · Max. {s.maximum}
-        </span>
-      </figcaption>
-      <ol className={course.length > 14 ? "dense" : undefined}>
-        {course.map(({ day, level, labels }) => {
-          const description = [
-            date(day),
-            level === null ? "Kein Eintrag" : level + "/10",
-            ...labels,
-          ].join(" · ");
-          return (
-            <li
-              key={day}
-              title={description}
-              aria-label={description}
-              className={day === s.lastDay ? "latest" : undefined}
-            >
-              <span aria-hidden="true">{level ?? "–"}</span>
-              {level !== null && level > 0 && (
-                <div
-                  style={{
-                    height: level * 3.6,
-                    background: `var(--pain-${painStep(level)})`,
-                  }}
-                />
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      <div className="physio-axis">
-        <span>{stamp(course[0].day)}</span>
-        {course.some((d) => d.level === null) && <span>– kein Eintrag</span>}
-        <span>{stamp(course[course.length - 1].day)}</span>
-      </div>
-    </figure>
-  );
-}
-
-function Symptoms({ report }: { report: Report }) {
-  const { symptoms: s } = report;
-  const labels =
-    s.lastLevel === 0
-      ? ["Keine Beschwerden angegeben"]
-      : (s.lastLabels ?? ["Tageshöchstwert"]);
-  return (
-    <section>
-      <div className="section-title">
-        <h2>Beschwerden</h2>
-        {s.rated > 0 && (
-          <span>
-            {report.days === 1
-              ? "1 Tag"
-              : s.rated + " von " + report.days + " Tagen"}{" "}
-            erfasst
-          </span>
-        )}
-      </div>
-      {s.lastDay ? (
-        <>
-          <div className="physio-highlight physio-latest">
-            <strong>
-              {s.lastLevel}
-              <span> / 10</span>
-            </strong>
-            <div>
-              {labels.slice(0, 2).map((label, i) => (
-                <b key={i}>{label}</b>
-              ))}
-              {labels.length > 2 && (
-                <details>
-                  <summary>+ {labels.length - 2} weitere</summary>
-                  {labels.slice(2).map((label, i) => (
-                    <b key={i}>{label}</b>
-                  ))}
-                </details>
-              )}
-              <time dateTime={s.lastDay}>Zuletzt am {date(s.lastDay)}</time>
-              {s.lastAround && <small>{s.lastAround}</small>}
-            </div>
-          </div>
-          {s.rated > 1 && <SymptomCourse report={report} />}
-          {s.frequent.length > 0 && (s.rated > 1 || s.frequent.length > 1) && (
-            <table className="physio-complaints">
-              <thead>
-                <tr>
-                  <th>
-                    {s.rated > 1 ? "Häufigste Beschwerden" : "Beschwerden"}
-                  </th>
-                  <th>Tage</th>
-                  {s.course && <th>Max.</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {s.frequent.map((item) => (
-                  <tr key={item.label}>
-                    <td>{item.label}</td>
-                    <td>{item.days}</td>
-                    {s.course && (
-                      <td>
-                        <b>{item.maximum}/10</b>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          {!s.course && (
-            <p className="mt-3">
-              Für den neuen Verlauf und das aktualisierte PDF bitte Garmin Lab
-              neu starten.
-            </p>
-          )}
-        </>
-      ) : (
-        <p>Keine Symptomwerte im Zeitraum.</p>
-      )}
-    </section>
-  );
-}
 
 function StrengthLog({
   breakdown,
@@ -282,7 +138,7 @@ function PreviousDays({
   const [visible, show] = useState(3);
   const { events, threshold, insight } = prior;
   return (
-    <section className="physio-prior">
+    <section className="physio-prior physio-block">
       <div className="section-title">
         <h2>Training vor stärkeren Beschwerden</h2>
         <label>
@@ -313,7 +169,9 @@ function PreviousDays({
           <tbody>
             {events.slice(0, visible).map((event) => (
               <tr key={event.day}>
-                <td>{long ? date(event.day) : shortDate(event.day)}</td>
+                <td>
+                  {long ? date(event.day) : shortDate(event.day, event.day)}
+                </td>
                 <td>
                   <b>{event.level}/10</b> {event.label}
                 </td>
@@ -355,7 +213,7 @@ function Recovery({ metrics }: Pick<Report, "metrics">) {
   const readings = metrics.slice(1).filter((m) => m.count);
   if (!readings.length) return null;
   return (
-    <section className="physio-recovery">
+    <section className="physio-block">
       <div className="section-title">
         <h2>Erholung</h2>
         <span>
@@ -377,7 +235,7 @@ function Recovery({ metrics }: Pick<Report, "metrics">) {
   );
 }
 
-// The PDF keeps its own print colours. Bands run from zero to 7–10.
+// Bands run from zero to 7–10.
 const bandColors = [
   "var(--usual)",
   "var(--pain-1)",
@@ -394,8 +252,25 @@ function Details({ report }: { report: Report }) {
     return bandColors[i] + " " + start + "% " + offset + "%";
   });
   return (
-    <details className="physio-details">
-      <summary>Verlauf und Details</summary>
+    <section className="physio-details physio-block">
+      <div className="section-title">
+        <h2>Alle Werte</h2>
+        <span>
+          {s.rated} von {days(report.days)} bewertet
+          {s.rated > 0 && ` · Ø ${s.average} · Max. ${s.maximum}`}
+        </span>
+      </div>
+      {s.frequent.length > 0 && (
+        <p>
+          Häufigste Beschwerden:{" "}
+          {s.frequent
+            .map(
+              (f) =>
+                `${f.label} an ${f.days === 1 ? "1 Tag" : f.days + " Tagen"}, max. ${f.maximum}/10`,
+            )
+            .join(" · ")}
+        </p>
+      )}
       {s.rated > 0 && (
         <div className="physio-distribution">
           <div
@@ -448,11 +323,12 @@ function Details({ report }: { report: Report }) {
       )}
       {prior.events.length > 0 && <p>{prior.insight}</p>}
       <p>
-        Das PDF zeigt die drei höchsten Tageswerte ab der gewählten Schwelle und
-        enthält keine Notizen. Der Verlauf im PDF zeigt einen Auszug für die
-        gewählte Beschwerde und Sportart.
+        Das PDF hat zwei Seiten. Vorne steht die Übersicht, hinten stehen die
+        drei höchsten Tageswerte ab der gewählten Schwelle, die Erholung und ein
+        Auszug für die gewählte Beschwerde und Sportart. Notizen sind nicht
+        enthalten.
       </p>
-    </details>
+    </section>
   );
 }
 
@@ -466,8 +342,19 @@ export default function Physio({
   const [until, setUntil] = useState(through);
   const end = until || today();
   const path =
-    "recovery/physio?" + new URLSearchParams({ period, end, threshold });
-  const { data, error } = useLocalData<Report>(path, activities);
+    "recovery/physio?" +
+    new URLSearchParams({
+      period,
+      end,
+      threshold,
+      ...(filters && { complaint: filters.complaint }),
+    });
+  const loaded = useLocalData<Report>(path, activities);
+  // Keep the last report in place while the next selection loads.
+  const last = useRef<Report>(undefined);
+  if (loaded.data) last.current = loaded.data;
+  const { error } = loaded;
+  const data = loaded.data ?? last.current;
   return (
     <div className="physio" lang="de">
       <div className="pagehead">
@@ -479,7 +366,9 @@ export default function Physio({
               "/api/" +
               path +
               "&pdf=true" +
-              (filters ? "&" + new URLSearchParams(filters) : "")
+              (filters
+                ? "&" + new URLSearchParams({ sport: filters.sport })
+                : "")
             }
             download
           >
@@ -536,11 +425,29 @@ export default function Physio({
         <p role="status">Bericht wird erstellt…</p>
       ) : (
         <>
-          <article className="panel physio-sheet">
-            <div className="physio-summary">
-              <Symptoms report={data} />
-              <Training training={data.training} />
-            </div>
+          <article
+            className="panel physio-sheet"
+            aria-busy={!loaded.data || undefined}
+          >
+            {data.glance ? (
+              <Glance
+                data={data.glance}
+                end={data.end}
+                days={data.days}
+                choose={(complaint) =>
+                  setFilters({
+                    complaint,
+                    sport: filters?.sport ?? data.history.sport,
+                  })
+                }
+              />
+            ) : (
+              <p>Für die neue Übersicht bitte Garmin Lab neu starten.</p>
+            )}
+          </article>
+          <details className="panel physio-more">
+            <summary>Zum Nachschlagen</summary>
+            <Training training={data.training} />
             {data.symptoms.rated > 0 && (
               <PreviousDays
                 prior={data.prior}
@@ -549,18 +456,16 @@ export default function Physio({
               />
             )}
             <Recovery metrics={data.metrics} />
-            {data.history && (
-              <ComplaintHistory
-                initial={data.history}
-                start={data.start}
-                end={data.end}
-                version={activities}
-                selection={filters}
-                onFilter={setFilters}
-              />
-            )}
-          </article>
-          <Details report={data} />
+            <ComplaintHistory
+              initial={data.history}
+              start={data.start}
+              end={data.end}
+              version={activities}
+              selection={filters}
+              onFilter={setFilters}
+            />
+            <Details report={data} />
+          </details>
         </>
       )}
     </div>

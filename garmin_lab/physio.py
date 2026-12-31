@@ -5,16 +5,12 @@ from datetime import date, timedelta
 from statistics import mean
 from typing import NamedTuple
 
-from .complaints import LABELS, MOMENTS, SPORTS, history
+from .complaints import LABELS, SPORTS, history
+from .physio_glance import RESPONSE_DAYS, all_levels, glance, main_complaint
 from .strength_focus import strength_focus
 
 DAY = timedelta(days=1)
-BANDS = (
-    (0, 0, "#138678"),
-    (1, 3, "#5489d8"),
-    (4, 6, "#e29c31"),
-    (7, 10, "#c84f63"),
-)
+BANDS = ((0, 0), (1, 3), (4, 6), (7, 10))
 FOCUS = {
     "upper": "Oberkörper",
     "lower": "Unterkörper",
@@ -81,27 +77,6 @@ def metric(label, samples, split, display, unit=""):
     }
 
 
-def higher_around(conn, day, peak):
-    """The day's highest rating around training, if it exceeds the day's own value."""
-    row = conn.execute(
-        """SELECT o.phase, o.level, r.name AS region, s.name AS symptom
-           FROM observations o
-           JOIN recovery_labels r ON r.id=o.region
-           JOIN recovery_labels s ON s.id=o.symptom
-           WHERE o.day=? AND o.phase!='daily' AND o.level>?
-           ORDER BY o.level DESC, o.id DESC LIMIT 1""",
-        (str(day), peak["level"]),
-    ).fetchone()
-    if not row:
-        return None
-    moment = MOMENTS[row["phase"]]
-    if row["phase"] in ("before", "during", "after"):
-        moment += " dem Training"
-    pair = " · ".join(LABELS.get(row[k], row[k]) for k in ("region", "symptom"))
-    prefix = "" if peak["labels"] == [pair] else pair + " "
-    return f"{prefix}{moment} {row['level']}/10"
-
-
 def symptoms(conn, start, end):
     # One value per complaint and day, so repeated ratings carry no extra weight.
     rows = conn.execute(
@@ -127,23 +102,16 @@ def symptoms(conn, start, end):
                 peaks[day]["labels"].append(pair)
             positive[pair].setdefault(day, row["level"])
     levels = [p["level"] for p in peaks.values()]
-    last = max(peaks, default=None)
     return peaks, {
         "rated": len(peaks),
-        "lastDay": last,
-        "lastLevel": peaks[last]["level"] if last else None,
-        "lastLabels": peaks[last]["labels"] if last else [],
-        "lastAround": higher_around(conn, last, peaks[last]) if last else None,
         "maximum": max(levels, default=None),
-        "recent": levels[-5:],
         "average": decimal(mean(levels)) if levels else None,
         "bands": [
             {
                 "label": str(low) if low == high else f"{low}-{high}",
-                "color": color,
                 "count": sum(low <= value <= high for value in levels),
             }
-            for low, high, color in BANDS
+            for low, high in BANDS
         ],
         "frequent": [
             {
@@ -158,20 +126,6 @@ def symptoms(conn, start, end):
             )[:2]
         ],
     }
-
-
-def symptom_course(peaks, start, end):
-    if not peaks:
-        return []
-    # Keep every calendar slot, including gaps. For long histories zoom in on
-    # the last 30 days up to the latest observation, even if logging has stopped.
-    if (end - start).days >= 30:
-        end = max(peaks)
-        start = max(start, end - 29 * DAY)
-    return [
-        {"day": day, **peaks.get(day, {"level": None, "labels": []})}
-        for day in (start + i * DAY for i in range((end - start).days + 1))
-    ]
 
 
 def training(conn, start, end):
@@ -285,7 +239,7 @@ def summary(conn, period, end, threshold, complaint=None, sport=None):
     start = end - (int(period) - 1) * DAY if period != "all" else date.min
     bounds = (str(start), str(end))
     peaks, ratings = symptoms(conn, start, end)
-    by_day = training(conn, start, end)
+    by_day = training(conn, min(start, end - (RESPONSE_DAYS - 1) * DAY), end)
     rehab = conn.execute(
         "SELECT min(day), count(*) FROM rehab WHERE day BETWEEN ? AND ?", bounds
     ).fetchone()
@@ -316,14 +270,17 @@ def summary(conn, period, end, threshold, complaint=None, sport=None):
     days = (end - start).days + 1
     split = start + (days // 2) * DAY
     levels = {day: p["level"] for day, p in peaks.items()}
+    complaint = complaint or main_complaint(all_levels(conn, end), start, end)
+    details = history(conn, start, end, complaint, sport, limit=3, german=True)
     return {
         "start": start,
         "end": end,
         "days": days,
         "split": split,
-        "symptoms": {**ratings, "course": symptom_course(peaks, start, end)},
+        "glance": glance(conn, start, end, by_day, details["complaint"]),
+        "symptoms": ratings,
         "training": training_summary(by_day, start, rehab[1]),
-        "history": history(conn, start, end, complaint, sport, limit=3, german=True),
+        "history": details,
         "prior": prior_training(peaks, by_day, threshold),
         "metrics": [
             metric("Symptome", levels, split, lambda v: decimal(v) + " / 10"),

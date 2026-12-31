@@ -52,7 +52,7 @@ export type ComplaintData = {
   more: boolean;
 };
 
-const germanMoments = {
+export const germanMoments = {
   morning: "morgens",
   before: "vor",
   during: "während",
