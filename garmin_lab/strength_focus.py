@@ -29,22 +29,34 @@ UPPER_BODY = re.compile(
 FULL_BODY = re.compile(r"\b(?:full ?body|ganzkoerper(?:training)?)\b")
 
 
-def strength_focus(local: str | None) -> Literal["upper", "lower", "mixed", "unknown"]:
-    """Use only the saved exercise names from working sets, never titles or notes."""
-    if not local:
-        return "unknown"
-    names = {
-        exercise_key(re.sub(r"[\W_]+", " ", item["exercise"]))
+Focus = Literal["upper", "lower", "mixed", "unknown"]
+
+
+def exercise_focus(exercise: str) -> Focus:
+    name = (
+        exercise_key(re.sub(r"[\W_]+", " ", exercise))
         .replace("ö", "oe")
         .replace("ü", "ue")
-        for item in working_sets(json.loads(local))
-    }
-    upper = any(UPPER_BODY.search(name) for name in names)
-    lower = any(LOWER_BODY.search(name) for name in names)
-    if (upper and lower) or any(FULL_BODY.search(name) for name in names):
+    )
+    upper = UPPER_BODY.search(name)
+    lower = LOWER_BODY.search(name)
+    if (upper and lower) or FULL_BODY.search(name):
         return "mixed"
     if upper:
         return "upper"
     if lower:
         return "lower"
     return "unknown"
+
+
+def strength_focus(local: str | None) -> Focus:
+    """Use only the saved exercise names from working sets, never titles or notes."""
+    if not local:
+        return "unknown"
+    focuses = {
+        exercise_focus(item["exercise"]) for item in working_sets(json.loads(local))
+    }
+    focuses.discard("unknown")
+    if len(focuses) > 1:
+        return "mixed"
+    return next(iter(focuses), "unknown")

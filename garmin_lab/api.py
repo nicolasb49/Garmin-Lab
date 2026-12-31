@@ -25,6 +25,7 @@ from .metrics import calculate, rows_for, weekly
 from .overview import overview
 from .planning import Plan, Profile, analysis_profile
 from .progress import period_progress, progress, records_for_sport
+from .recent_training import recent_training
 from .review import DEFAULT_WEEKS, last_completed_day, periods, review
 from .swim_progress import swimming_progress
 from .sync import Sync
@@ -161,6 +162,13 @@ def dashboard():
     with db.connect() as conn:
         conn.execute("BEGIN")
         return overview(conn, days(conn), date.today())
+
+
+@app.get("/api/recent-training")
+def last_seven_days():
+    with db.connect() as conn:
+        conn.execute("BEGIN")
+        return recent_training(conn, date.today())
 
 
 @app.get("/api/progress")

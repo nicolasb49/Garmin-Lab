@@ -15,9 +15,7 @@ import {
   dateText,
   duration,
   label,
-  monday,
   num,
-  sum,
   today,
 } from "./model";
 import { Sport } from "./components";
@@ -48,6 +46,7 @@ import {
   verdict,
 } from "./overviewData";
 import { type Progress, type RangeProps, weeklyReadings } from "./progress";
+import { RecentTraining } from "./RecentTraining";
 import { ReturnLine } from "./ReturnToSport";
 import { awaitingSets } from "./strength";
 import { metres } from "./swimData";
@@ -346,7 +345,7 @@ function More({
   children,
 }: {
   name: string;
-  hint: string;
+  hint?: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -358,7 +357,7 @@ function More({
       }}
     >
       <summary>
-        {name} <span>{hint}</span>
+        {name} {hint && <span>{hint}</span>}
       </summary>
       {open && children}
     </details>
@@ -382,9 +381,6 @@ export default function Overview({
   const { data, error } = useLocalData<OverviewData>("overview", version);
   const done = data?.checkedIn;
   const pending = awaitingSets(activities, today());
-  const week = activities.filter(
-    (a) => a.start.slice(0, 10) >= monday(today()),
-  );
   return (
     <div className="progress-workspace overview">
       <div className="pagehead">
@@ -438,14 +434,8 @@ export default function Overview({
       ) : (
         <StatusBoard data={data} />
       )}
-      <More
-        name="Weekly overview"
-        hint={
-          week.length
-            ? duration(sum(week.map((a) => a.duration))) + " this week so far"
-            : "No sessions yet this week"
-        }
-      >
+      <RecentTraining version={version} view={view} />
+      <More name="Weekly overview">
         <WeeklyOverview activities={activities} days={days} profile={profile} />
       </More>
       <More name="Volume and recovery history" hint={rangeLabel(weeks)}>

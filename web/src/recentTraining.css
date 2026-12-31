@@ -1,0 +1,50 @@
+.recent-training {
+  overflow-wrap: anywhere;
+}
+.recent-training details {
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.recent-training summary {
+  display: grid;
+  grid-template-columns: 120px 145px 1fr 16px;
+  gap: 4px 12px;
+  align-items: center;
+}
+.recent-training summary::-webkit-details-marker {
+  display: none;
+}
+.recent-training summary span:last-of-type {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 450;
+}
+.recent-training summary small {
+  grid-column: 1 / -1;
+  font-weight: 450;
+}
+.recent-training details[open] svg {
+  transform: rotate(90deg);
+}
+.recent-training details div {
+  margin-top: 8px;
+}
+.recent-training button {
+  display: block;
+  max-width: 100%;
+  white-space: normal;
+  padding-block: 4px;
+  text-align: left;
+}
+.recent-training details + p {
+  margin-top: 12px;
+}
+@media (max-width: 760px) {
+  .recent-training summary {
+    grid-template-columns: 1fr auto 16px;
+  }
+  .recent-training summary span:last-of-type {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
