@@ -81,6 +81,13 @@
 .status-readings b.outside {
   color: #87500a;
 }
+.status-readings p {
+  grid-column: 1/-1;
+}
+.status-readings p b {
+  color: #87500a;
+  font-size: inherit;
+}
 .status-symptom {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 140px;

@@ -33,6 +33,7 @@ import {
   rangeLabel,
 } from "./ProgressUI";
 import {
+  type NightSign,
   type OverviewData,
   type RecoveryRow,
   type SportRow,
@@ -59,6 +60,16 @@ const readings = [
   ["hrv", "Overnight HRV", Activity, "#2174db", " ms"],
   ["resting", "Resting HR", HeartPulse, "#cf596c", " bpm"],
 ] as const;
+const nightSigns: Record<
+  NightSign["key"],
+  [name: string, format: (v: number) => string]
+> = {
+  respiration: ["breathing rate", (v) => num(v, "/min")],
+  awake: ["awake", (v) => (v < 60 ? "0m" : duration(v))],
+  sleepStress: ["sleep stress", (v) => num(v)],
+  hrv: ["HRV", (v) => num(v, " ms")],
+  resting: ["resting HR", (v) => num(v, " bpm")],
+};
 type ReadingKey = (typeof readings)[number][0];
 const reading = (key: ReadingKey, unit: string, v?: number | null) =>
   key === "sleep" ? duration(v) : num(v, unit, 1);
@@ -154,6 +165,17 @@ function RecoveryDetail({ row }: { row: RecoveryRow }) {
         {second && <small>{second}</small>}
         {feeling && <small>{when(feeling.day)}</small>}
       </span>
+      {row.night && (
+        <p>
+          <b>Last night stood out</b>{" "}
+          {row.night
+            .map(({ key, value, usual }) => {
+              const [name, format] = nightSigns[key];
+              return `${name} ${format(value)} (usually ${format(usual)})`;
+            })
+            .join(" · ")}
+        </p>
+      )}
     </div>
   );
 }
@@ -254,9 +276,16 @@ function StatusBoard({ data }: { data: OverviewData }) {
         <p>
           Recovery compares seven nights with the 28 before. A measure stands
           out once its average shifts by your usual night-to-night variation in
-          the less favourable direction. Two of them ask for a look. High
-          fatigue or poor wellbeing in your latest check-in counts as one of
-          them and shows as mixed signals next to usual nights.
+          the less favourable direction. An unusual last night and high fatigue
+          or poor wellbeing in your latest check-in each count as one more sign.
+          Two signs ask for a look. Either of them next to a usual week shows as
+          mixed signals.
+        </p>
+        <p>
+          Last night stands out when at least two of breathing rate, time awake,
+          sleep stress, HRV and resting HR move 1.5 times your usual variation
+          or more in the less favourable direction. It says nothing about the
+          reason.
         </p>
         <p>
           Symptoms combine level and direction. Ratings of 3 or more, or a rise

@@ -19,11 +19,18 @@ export type Feeling = {
   fatigue: number | null;
   poor: ("wellbeing" | "fatigue")[];
 };
+export type NightSign = {
+  key: "respiration" | "awake" | "sleepStress" | "hrv" | "resting";
+  value: number;
+  usual: number;
+};
 export type RecoveryRow = {
   kind: "recovery";
-  // Mixed means usual nights next to a poor self-rating.
+  // Mixed means a usual week next to an unusual last night or a poor self-rating.
   status: "usual" | "mixed" | "changed" | "watch" | "open";
   readings: Record<NightlyKey, Nightly>;
+  // Set only when at least two measures of last night stood out.
+  night: NightSign[] | null;
   feeling: Feeling | null;
 };
 export type SymptomRow = {
@@ -183,9 +190,13 @@ export function headline(rows: StatusRow[]) {
       if (row.status === "open") gaps.push(name);
     } else if (row.kind === "symptoms") gaps.push("symptoms");
     else if (row.kind === "recovery") {
-      if (["usual", "mixed"].includes(row.status))
-        good.push("overnight readings are in their usual range");
-      if (row.status === "open") gaps.push("overnight readings");
+      const nights = Object.values(row.readings).map((r) => r.status);
+      if (!nights.includes("outside")) {
+        if (nights.includes("open")) gaps.push("overnight readings");
+        else if (!row.night)
+          good.push("overnight readings are in their usual range");
+      }
+      if (row.night) watch.push("an unusual last night");
       for (const key of row.feeling?.poor ?? [])
         watch.push(felt(row.feeling!, key));
       for (const key of Object.keys(shifts) as NightlyKey[])

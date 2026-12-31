@@ -185,6 +185,30 @@ def test_bad_update_preserves_previously_valid_fit():
         assert conn.execute("select count(*) from issues").fetchone()[0] == 1
 
 
+def test_sleep_keeps_breathing_stress_and_a_night_without_waking():
+    from garmin_lab.health import rebuild_days
+
+    d = date(2026, 1, 1)
+    night = {
+        "calendarDate": str(d),
+        "sleepTimeSeconds": 21000,
+        "averageRespirationValue": 14.0,
+        "avgSleepStress": 16.0,
+        "awakeSleepSeconds": 0,
+    }
+    with db.connect() as conn:
+        save(conn, "Sleep", d, d, [night])
+        # Stored responses fill the new measures for the whole history.
+        conn.execute("DELETE FROM days")
+        rebuild_days(conn)
+        assert json.loads(conn.execute("select metrics from days").fetchone()[0]) == {
+            "sleep": 21000,
+            "respiration": 14,
+            "sleepStress": 16,
+            "awake": 0,
+        }
+
+
 def test_undated_sleep_metadata_is_not_a_measurement():
     from garmin_lab.health import fields
 

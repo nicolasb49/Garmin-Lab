@@ -25,11 +25,18 @@ const symptom = (name, status, more = {}) => ({
 const recovery = (status, ...outside) => ({
   kind: "recovery",
   status,
+  night: null,
   feeling: null,
   readings: Object.fromEntries(
     ["sleep", "hrv", "resting"].map((k) => [
       k,
-      { status: outside.includes(k) ? "outside" : "usual" },
+      {
+        status: outside.includes(k)
+          ? "outside"
+          : status === "open"
+            ? "open"
+            : "usual",
+      },
     ]),
   ),
 });
@@ -86,6 +93,21 @@ test("a poor self-rating is named next to usual nights", () => {
     headline([{ ...row, feeling: { ...feeling, fatigue: 3, poor: [] } }]).title,
     "Overnight readings are in their usual range.",
   );
+});
+
+test("an unusual last night replaces the claim of usual nights", () => {
+  const night = [
+    { key: "respiration", value: 18, usual: 14 },
+    { key: "awake", value: 3600, usual: 600 },
+  ];
+  assert.deepEqual(headline([{ ...recovery("mixed"), night }]), {
+    title: "Keep an eye on an unusual last night.",
+    gaps: "",
+  });
+  assert.deepEqual(headline([{ ...recovery("open"), night }]), {
+    title: "Keep an eye on an unusual last night.",
+    gaps: "No verdict yet for overnight readings.",
+  });
 });
 
 test("missing data never reads as fine", () => {

@@ -53,7 +53,8 @@ def test_empty_overview_has_no_inferred_zeroes_or_verdicts():
     assert data["focus"].startswith("Reduce existing symptoms")
     symptoms, nights, *sports = data["rows"]
     assert symptoms == {"kind": "symptoms", "status": "none"}
-    assert nights["status"] == "open" and nights["feeling"] is None
+    assert nights["status"] == "open"
+    assert nights["feeling"] is None and nights["night"] is None
     for r in nights["readings"].values():
         assert r == {
             "day": None,
@@ -154,6 +155,71 @@ def test_usual_nights_never_overrule_a_poor_self_rating():
         nights(c, "hrv", 50, 48)
     row = recovery()
     assert row["status"] == "watch" and row["feeling"]["poor"] == ["wellbeing"]
+
+
+def test_last_night_stands_out_only_when_two_signs_agree():
+    def tonight(c, **metrics):
+        c.execute(
+            "INSERT OR REPLACE INTO days VALUES(?,?)", (ago(0), db.encode(metrics))
+        )
+
+    with db.connect() as c:
+        for key, usual in {
+            "respiration": 14,
+            "awake": 600,
+            "sleepStress": 15,
+            "hrv": 50,
+            "resting": 50,
+            "sleep": 28000,
+        }.items():
+            nights(c, key, usual, usual)
+        # Each usual spread is just below one. Better values never count.
+        tonight(c, respiration=17, awake=500, sleepStress=10, hrv=60, resting=40)
+    assert recovery()["night"] is None
+    with db.connect() as c:
+        tonight(c, respiration=17, awake=700, hrv=50)
+    row = recovery()
+    assert row["night"] == [
+        {"key": "respiration", "value": 17, "usual": pytest.approx(14, abs=0.1)},
+        {"key": "awake", "value": 700, "usual": pytest.approx(600, abs=0.1)},
+    ]
+    assert row["status"] == "mixed"
+    with db.connect() as c:
+        feel(c, 0, 4, 4)
+    assert recovery()["status"] == "watch"
+
+
+def test_last_night_needs_a_reading_from_today_and_21_of_28_dates():
+    with db.connect() as c:
+        for i in range(1, 29):
+            # Whole breaths barely vary, so one extra breath stays unremarkable.
+            c.execute(
+                "INSERT INTO days VALUES(?,?)",
+                (ago(i), db.encode({"respiration": 14, "hrv": 50 + i % 2, "awake": 0})),
+            )
+    # An unusual night two mornings ago is no longer last night.
+    with db.connect() as c:
+        c.execute(
+            "UPDATE days SET metrics=? WHERE day=?",
+            (db.encode({"respiration": 20, "hrv": 20}), ago(1)),
+        )
+    assert recovery()["night"] is None
+    with db.connect() as c:
+        c.execute("DELETE FROM days WHERE day=?", (ago(1),))
+        c.execute(
+            "INSERT INTO days VALUES(?,?)",
+            (ago(0), db.encode({"respiration": 15, "hrv": 40})),
+        )
+    assert recovery()["night"] is None
+    with db.connect() as c:
+        c.execute(
+            "UPDATE days SET metrics=json_set(metrics,'$.respiration',16) WHERE day=?",
+            (ago(0),),
+        )
+    assert [s["key"] for s in recovery()["night"]] == ["respiration", "hrv"]
+    with db.connect() as c:
+        c.execute("DELETE FROM days WHERE day<?", (ago(21),))
+    assert recovery()["night"] is None
 
 
 def test_ratings_around_a_workout_do_not_complete_the_check_in():

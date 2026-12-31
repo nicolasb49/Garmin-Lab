@@ -17,6 +17,11 @@ PAUSE = 28  # days without a session
 NOTABLE = 3  # symptom rating out of 10
 # The direction that deserves a look, per nightly measure.
 ADVERSE = {"sleep": -1, "hrv": -1, "resting": 1}
+# A single night stands out when two of these leave its usual range together.
+NIGHT = {"respiration": 1, "awake": 1, "sleepStress": 1, "hrv": -1, "resting": 1}
+NIGHT_SHIFT = 1.5  # standard deviations
+# Garmin rounds breathing to whole breaths, so its spread is often near zero.
+NIGHT_SPREAD = {"respiration": 1}
 
 
 def window(values, today, n, before):
@@ -55,6 +60,26 @@ def nightly(days, key, today):
     return result
 
 
+def last_night(days, today):
+    """Last night against the 28 dates before. None unless two signs agree."""
+    by_day = {d["day"]: d for d in days}
+    night = by_day.get(str(today), {})
+    signs = []
+    for key, adverse in NIGHT.items():
+        usual = [
+            by_day[day][key]
+            for day in (str(today - i * DAY) for i in range(1, 29))
+            if by_day.get(day, {}).get(key) is not None
+        ]
+        if night.get(key) is None or len(usual) < 21:
+            continue
+        spread = max(stdev(usual), NIGHT_SPREAD.get(key, 0))
+        shift = (night[key] - mean(usual)) * adverse
+        if spread and shift >= NIGHT_SHIFT * spread:
+            signs.append({"key": key, "value": night[key], "usual": mean(usual)})
+    return signs if len(signs) > 1 else None
+
+
 def feeling(conn, today):
     """The latest self-rating from today or yesterday, and which part of it is poor."""
     row = conn.execute(
@@ -76,18 +101,22 @@ def recovery(days, today, felt):
     readings = {key: nightly(days, key, today) for key in ADVERSE}
     states = [r["status"] for r in readings.values()]
     outside = states.count("outside")
-    poor = bool(felt and felt["poor"])
-    if outside:
-        status = "watch" if outside + poor > 1 else "changed"
+    night = last_night(days, today)
+    # A usual week never overrules a bad night or how the athlete feels.
+    today_signs = bool(night) + bool(felt and felt["poor"])
+    if outside + today_signs > 1:
+        status = "watch"
+    elif outside:
+        status = "changed"
     elif "open" in states:
         status = "open"
     else:
-        # Usual nights never overrule how the athlete feels.
-        status = "mixed" if poor else "usual"
+        status = "mixed" if today_signs else "usual"
     return {
         "kind": "recovery",
         "status": status,
         "readings": readings,
+        "night": night,
         "feeling": felt,
     }
 

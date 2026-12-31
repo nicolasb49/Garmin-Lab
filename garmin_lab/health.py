@@ -27,6 +27,8 @@ RANGES = {
         28,
     ),
 }
+# Measures where Garmin reports a real zero.
+ZERO = {"steps", "stress", "charged", "drained", "hydration", "awake", "sleepStress"}
 SINGLE = {
     "Profile": ("/userprofile-service/userprofile/settings", {}),
     "Heart rate zones": (
@@ -113,6 +115,9 @@ def fields(kind, data):
                     "score": ((row.get("sleepScores") or {}).get("overall") or {}).get(
                         "value"
                     ),
+                    "respiration": row.get("averageRespirationValue"),
+                    "awake": row.get("awakeSleepSeconds"),
+                    "sleepStress": row.get("avgSleepStress"),
                 },
             )
         elif kind == "HRV":
@@ -144,9 +149,7 @@ def merge_days(db, records):
         values = {
             k: v
             for k, v in metrics.items()
-            if isinstance(v, (float, int))
-            and v >= 0
-            and (v > 0 or k in ("steps", "stress", "charged", "drained", "hydration"))
+            if isinstance(v, (float, int)) and v >= 0 and (v > 0 or k in ZERO)
         }
         if not values:
             continue
